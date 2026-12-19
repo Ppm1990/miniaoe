@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
+const CONFIG = require('../server/config');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 let failed = false;
@@ -27,6 +28,38 @@ try {
 }
 
 const jsSource = m[1];
+
+try {
+  const start = jsSource.indexOf('const UNIT_DEFS');
+  const end = jsSource.indexOf('const INTERP_DELAY');
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS };')();
+  for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
+    const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
+    assert(client, 'Client-Einheit fehlt: ' + key);
+    assert.deepStrictEqual(client.cost, def.cost, 'Einheitenkosten unterscheiden sich: ' + key);
+    assert.strictEqual(client.maxHp, def.hp, 'HP unterscheiden sich: ' + key);
+    assert.strictEqual(client.stage || 1, def.stage || 1, 'Stufe unterscheidet sich: ' + key);
+  }
+  for (const [key, def] of Object.entries(CONFIG.buildingTypes)) {
+    const client = Object.values(defs.BUILDING_DEFS).find((d) => d.key === key);
+    assert(client, 'Client-Gebäude fehlt: ' + key);
+    assert.deepStrictEqual(client.cost, def.cost, 'Gebäudekosten unterscheiden sich: ' + key);
+    assert.strictEqual(client.maxHp, def.hp, 'Gebäude-HP unterscheiden sich: ' + key);
+    assert.strictEqual(client.stage || 1, def.stage || 1, 'Gebäudestufe unterscheidet sich: ' + key);
+  }
+  for (const stage of [2, 3]) {
+    assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
+  }
+  for (const [key, def] of Object.entries(CONFIG.upgrades)) {
+    assert.deepStrictEqual(defs.UPGRADE_DEFS[key].cost, def.cost, 'Upgrade-Kosten unterscheiden sich: ' + key);
+    assert.strictEqual(defs.UPGRADE_DEFS[key].stage, def.stage, 'Upgrade-Stufe unterscheidet sich: ' + key);
+  }
+  console.log('  ok - Client- und Server-Definitionen für Kosten, HP und Stufen sind synchron');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Definitionsabgleich: ' + e.message);
+}
+
 const fnStart = jsSource.indexOf('function decodeSnapshot');
 const fnEnd = jsSource.indexOf('function onState');
 if (fnStart < 0 || fnEnd < 0) {
@@ -40,12 +73,14 @@ if (fnStart < 0 || fnEnd < 0) {
       phase: 'playing',
       mapSize: 2800,
       winner: null,
-      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, alive: true, connected: true }],
-      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0]],
+      endReason: '🏁 Testende',
+      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } }],
+      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
+        [13, 1, 6, 700, 700, 500, 500, -1, [], null],
       ],
       resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300]],
       fog: { cell: 70, cols: 2, rows: 2, data: [2, 1, 0, 2] },
@@ -74,7 +109,10 @@ if (fnStart < 0 || fnEnd < 0) {
     if (!snap.fog || !(snap.fog.data instanceof Uint8Array) || snap.fog.data[0] !== 2 || snap.fog.data[2] !== 0) {
       throw new Error('Nebel-Dekodierung fehlerhaft');
     }
-    console.log('  ok - Snapshot-Dekodierung: Gebäude, Ressourcen und Nebel korrekt');
+    if (snap.units.get(2).type !== 5 || snap.buildings.get(13).type !== 6 || snap.players.get(1).stage !== 2 || snap.endReason !== '🏁 Testende') {
+      throw new Error('Rammbock-/Silo-/Stufen-Dekodierung fehlerhaft');
+    }
+    console.log('  ok - Snapshot-Dekodierung: Gebäude, Einheiten, Stufen und Nebel korrekt');
   } catch (e) {
     failed = true;
     console.error('  FAIL - Snapshot-Dekodierung: ' + e.message);
@@ -156,7 +194,31 @@ try {
   console.error('  FAIL - Katapult-Zielbefehl: ' + e.message);
 }
 
-for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"']) {
+try {
+  const start = jsSource.indexOf('function addStopButton');
+  const end = jsSource.indexOf('function addDemolishButton');
+  const factory = new Function('document', 'selectedUnits', 'send', 'setBarrageMode', 'sound', jsSource.slice(start, end) + '\nreturn addStopButton;');
+  const sent = [];
+  let button = null;
+  const addStopButton = factory(
+    { createElement: () => ({}) },
+    new Set([1]),
+    (msg) => sent.push(msg),
+    () => {},
+    { click() {} }
+  );
+  addStopButton({ appendChild: (btn) => { button = btn; } }, [{ type: 4 }]);
+  button.onclick();
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'stop');
+  assert.deepStrictEqual(sent[0].c.ids, [1]);
+  console.log('  ok - ⏹-Button sendet den Stop-Befehl');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Stop-Button: ' + e.message);
+}
+
+for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
   if (!html.includes(id)) {
     failed = true;
     console.error('  FAIL - HTML-Element fehlt: ' + id);
@@ -170,6 +232,14 @@ if (!html.includes('@media (max-width: 700px)') || !html.includes('grid-template
 } else {
   console.log('  ok - mobiles Command-Raster für schmale Displays vorhanden');
 }
+
+for (const feature of ['navigator.wakeLock', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'"]) {
+  if (!jsSource.includes(feature)) {
+    failed = true;
+    console.error('  FAIL - Client-Funktion fehlt: ' + feature);
+  }
+}
+if (!failed) console.log('  ok - Wake Lock, neue Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {

@@ -70,7 +70,7 @@ function tryPlaceNode(game, type, x, y, gap) {
     maxAmount: def.amount,
     yields: def.yields,
   });
-  return true;
+  return id;
 }
 
 function generateResources(game, spawns) {
@@ -82,21 +82,21 @@ function generateResources(game, spawns) {
     for (const item of BASE_LAYOUT) {
       const x = s.x + item.x * cos - item.y * sin;
       const y = s.y + item.x * sin + item.y * cos;
-      tryPlaceNode(game, item.type, x, y, 10);
+      tryPlaceNode(game, item.type, x, y, 6);
     }
   }
-  const ringCount = 26;
+  const ringCount = 64;
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2 + rand(game) * 0.25;
     const radius = 240 + rand(game) * 200;
     const x = c + Math.cos(angle) * radius;
     const y = c + Math.sin(angle) * radius;
     const type = ['tree', 'tree', 'berry', 'gold', 'stone', 'iron'][i % 6];
-    tryPlaceNode(game, type, x, y, 16);
+    tryPlaceNode(game, type, x, y, 8);
   }
   let placed = 0;
   let tries = 0;
-  while (placed < 26 && tries < 500) {
+  while (placed < 80 && tries < 1600) {
     tries++;
     const x = 80 + rand(game) * (game.mapSize - 160);
     const y = 80 + rand(game) * (game.mapSize - 160);
@@ -110,7 +110,7 @@ function generateResources(game, spawns) {
     }
     if (nearSpawn) continue;
     const type = ['tree', 'tree', 'tree', 'berry', 'gold', 'stone', 'iron'][Math.floor(rand(game) * 7)];
-    if (tryPlaceNode(game, type, x, y, 30)) placed++;
+    if (tryPlaceNode(game, type, x, y, 12)) placed++;
   }
   generateForests(game, spawns);
 }
@@ -118,7 +118,7 @@ function generateResources(game, spawns) {
 function generateForests(game, spawns) {
   let clusters = 0;
   let tries = 0;
-  while (clusters < 10 && tries < 600) {
+  while (clusters < 26 && tries < 1800) {
     tries++;
     const x = 150 + rand(game) * (game.mapSize - 300);
     const y = 150 + rand(game) * (game.mapSize - 300);
@@ -131,18 +131,24 @@ function generateForests(game, spawns) {
     }
     if (nearSpawn) continue;
     let made = 0;
-    for (let i = 0; i < 5; i++) {
+    const ids = [];
+    for (let i = 0; i < 7; i++) {
       const angle = rand(game) * Math.PI * 2;
-      const distance = i === 0 ? 0 : 35 + rand(game) * 55;
-      if (tryPlaceNode(game, 'forest', x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 2)) made++;
+      const distance = i === 0 ? 0 : 26 + rand(game) * 40;
+      const id = tryPlaceNode(game, 'forest', x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 0);
+      if (id) {
+        ids.push(id);
+        made++;
+      }
     }
-    if (made >= 3) clusters++;
+    if (made >= 4) clusters++;
+    else for (const id of ids) game.resources.delete(id);
   }
   if (clusters === 0) {
     for (let y = 300; y < game.mapSize - 300 && clusters === 0; y += 300) {
       for (let x = 300; x < game.mapSize - 300 && clusters === 0; x += 300) {
         if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 650)) continue;
-        if (tryPlaceNode(game, 'forest', x, y, 2)) clusters = 1;
+        if (tryPlaceNode(game, 'forest', x, y, 0)) clusters = 1;
       }
     }
   }

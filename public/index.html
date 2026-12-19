@@ -47,6 +47,7 @@
   .cmdbtn { position: relative; background: #37474f; border: 1px solid #546e7a; border-radius: 10px; color: var(--text); padding: 8px 12px; min-width: 128px; height: 76px; cursor: pointer; text-align: left; font-size: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-family: inherit; }
   .cmdbtn:hover:not(:disabled) { background: #455a64; border-color: var(--accent); }
   .cmdbtn.active { background: #795548; border-color: var(--accent); }
+  .cmdbtn.danger { background: #5d4037; border-color: #a1887f; }
   .cmdbtn:disabled { opacity: 0.45; cursor: not-allowed; }
   .cmdbtn .cost { font-size: 12px; opacity: 0.9; display: flex; gap: 10px; align-items: center; }
   .costitem { display: inline-flex; align-items: center; gap: 4px; }
@@ -76,7 +77,7 @@
     #bottombar { left: 4px; right: 4px; bottom: 4px; height: 196px; flex-direction: column; gap: 5px; padding: 5px; }
     #selinfo { width: 100%; min-width: 0; height: 34px; flex: 0 0 34px; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; padding: 4px 6px; }
     #selinfo .selrow { display: inline-flex; flex-wrap: nowrap; margin: 0 0 0 6px; }
-    #commands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 68px; gap: 5px; width: 100%; flex: 1; overflow-y: auto; align-content: start; padding: 0; }
+    #commands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 68px; gap: 5px; width: 100%; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; align-content: start; padding: 0; }
     .cmdbtn { min-width: 0; width: 100%; height: 68px; padding: 5px 7px; font-size: 12px; gap: 2px; }
     .cmdbtn .cost { font-size: 10px; gap: 4px; flex-wrap: wrap; }
     .cmdbtn .hk { top: 2px; right: 4px; font-size: 9px; }
@@ -110,7 +111,9 @@
   <span id="topbtns">
     <button class="iconbtn hidden" id="btnAddSelect" title="Auswahl-Modus: mehrere Einheiten nacheinander antippen">➕</button>
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
+    <button class="iconbtn hidden" id="btnEndGame" title="Spiel beenden (nur Host)">🏁</button>
     <button class="iconbtn hidden" id="btnRestartGame" title="Spiel neu starten (nur Host)">↻</button>
+    <button class="iconbtn hidden" id="btnWakeLock" title="Bildschirm während des Spiels wach halten">🔆</button>
     <button class="iconbtn" id="btnHelp" title="Hilfe (H)">?</button>
     <button class="iconbtn" id="btnMute" title="Ton an/aus (M)">🔊</button>
   </span>
@@ -139,15 +142,17 @@ const UNIT_DEFS = {
   1: { key: 'swordsman', name: 'Schwertkämpfer', radius: 9, maxHp: 90, cost: { food: 50, gold: 25 } },
   2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 40, wood: 35 } },
   3: { key: 'cavalry', name: 'Reiter', radius: 10, maxHp: 120, cost: { food: 60, gold: 40 } },
-  4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, cost: { wood: 80, stone: 60, gold: 50, iron: 30 } },
+  4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, stage: 2, cost: { wood: 80, stone: 60, gold: 50, iron: 30 } },
+  5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 3, cost: { wood: 100, stone: 40, gold: 40, iron: 60 } },
 };
 const BUILDING_DEFS = {
-  0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500 },
+  0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500, dropOff: true },
   1: { key: 'barracks', name: 'Kaserne', w: 70, h: 70, maxHp: 700, cost: { wood: 175 } },
   2: { key: 'wall', name: 'Mauer', w: 40, h: 40, maxHp: 350, cost: { stone: 10 } },
   3: { key: 'stable', name: 'Stall', w: 80, h: 70, maxHp: 800, cost: { wood: 150, stone: 50 } },
-  4: { key: 'workshop', name: 'Werkstatt', w: 80, h: 70, maxHp: 800, cost: { wood: 200, stone: 80, iron: 50 } },
+  4: { key: 'workshop', name: 'Werkstatt', w: 80, h: 70, maxHp: 800, stage: 2, cost: { wood: 200, stone: 80, iron: 50 } },
   5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, cost: { stone: 15, wood: 10 } },
+  6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, dropOff: true, cost: { wood: 120, stone: 40 } },
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16 },
@@ -158,12 +163,17 @@ const RES_DEFS = {
   5: { key: 'forest', name: 'Dichter Wald', radius: 26 },
 };
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
-const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043'];
-const UPGRADE_DEFS = {
-  tools: { name: '🔧 Werkzeug', desc: '+50% Sammelrate', cost: { wood: 250, stone: 150, gold: 100 } },
-  armor: { name: '🛡️ Rüstung', desc: '+25% HP für alle Einheiten', cost: { gold: 250, stone: 200, iron: 150 } },
+const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63'];
+const AGE_DEFS = {
+  2: { name: 'Dorf', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Werkstatt, Katapulte, Werkzeug und Waffen' },
+  3: { name: 'Burg', cost: { food: 450, wood: 350, gold: 250, stone: 200, iron: 120 }, unlocks: 'Rammböcke und Rüstung' },
 };
-const BUTTON_HOTKEYS = { KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3, KeyY: 4 };
+const UPGRADE_DEFS = {
+  tools: { name: '🔧 Werkzeug', desc: '+50% Sammelrate', stage: 2, cost: { wood: 250, stone: 150, gold: 100 } },
+  armor: { name: '🛡️ Rüstung', desc: '+25% HP für alle Einheiten', stage: 3, cost: { gold: 250, stone: 200, iron: 150 } },
+  weapons: { name: '⚔️ Waffen', desc: '+25% Schaden für alle Einheiten', stage: 2, cost: { wood: 150, gold: 120, iron: 80 } },
+};
+const BUTTON_HOTKEYS = { KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3, KeyY: 4, KeyU: 5 };
 const INTERP_DELAY = 110;
 
 const canvas = document.getElementById('game');
@@ -181,6 +191,10 @@ let ws = null;
 let connected = false;
 let myId = null;
 let gameScreen = 'join';
+let wakeLock = null;
+let wakeLockPending = false;
+let wakeLockEnabled = localStorage.getItem('miniaoe-wake-lock') !== '0';
+let wakeLockWarningShown = false;
 
 let prevSnap = null;
 let curSnap = null;
@@ -344,7 +358,7 @@ function decodeSnapshot(s) {
   const players = new Map();
   for (const p of s.players) players.set(p.id, p);
   const fog = s.fog ? { cell: s.fog.cell, cols: s.fog.cols, rows: s.fog.rows, data: new Uint8Array(s.fog.data) } : null;
-  return { tick: s.tick, phase: s.phase, mapSize: s.mapSize, winner: s.winner, players, units, buildings, resources, fog };
+  return { tick: s.tick, phase: s.phase, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, buildings, resources, fog };
 }
 
 function onState(raw) {
@@ -430,6 +444,7 @@ function processEvents(events) {
     addFeedItem(text, kind);
     if (kind === 1 && playerId === myId) sound.alert();
     if (kind === 2 && playerId === myId) sound.defeat();
+    if (kind === 3 && text.includes('weiterentwickelt')) sound.ready();
   }
   if (seenEventIds.size > 1000) seenEventIds.clear();
 }
@@ -479,7 +494,71 @@ function hideBanner() {
   document.getElementById('banner').classList.add('hidden');
 }
 
+function updateWakeLockButton() {
+  const btn = document.getElementById('btnWakeLock');
+  if (!btn) return;
+  btn.classList.toggle('active', wakeLockEnabled && !!wakeLock);
+  btn.textContent = !wakeLockEnabled ? '🌙' : wakeLock ? '🔆' : '📵';
+  btn.title = !wakeLockEnabled ? 'Wake Lock ist aus' : wakeLock ? 'Bildschirm bleibt wach' : 'Wake Lock nicht aktiv – antippen zum Aktivieren';
+}
+
+async function requestWakeLock() {
+  if (!wakeLockEnabled || gameScreen !== 'playing' || document.visibilityState === 'hidden' || wakeLock || wakeLockPending) {
+    updateWakeLockButton();
+    return;
+  }
+  if (!navigator.wakeLock) {
+    if (!wakeLockWarningShown) {
+      wakeLockWarningShown = true;
+      addFeedItem('🔆 Wake Lock wird von diesem Browser/Verbindung nicht unterstützt. Für iPhone/iPad ggf. aktuelle iOS-Version und HTTPS verwenden; über 🔆 erneut versuchen.', 1);
+    }
+    updateWakeLockButton();
+    return;
+  }
+  wakeLockPending = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!wakeLockEnabled || gameScreen !== 'playing') {
+      lock.release().catch(() => {});
+      return;
+    }
+    wakeLock = lock;
+    lock.addEventListener('release', () => {
+      if (wakeLock === lock) wakeLock = null;
+      updateWakeLockButton();
+    });
+  } catch (e) {
+    wakeLock = null;
+    if (!wakeLockWarningShown) {
+      wakeLockWarningShown = true;
+      addFeedItem('🔆 Wake Lock wurde vom Browser abgelehnt. Bitte 🔆 antippen; manche Browser verlangen HTTPS oder eine direkte Berührung.', 1);
+    }
+  } finally {
+    wakeLockPending = false;
+    updateWakeLockButton();
+  }
+}
+
+function releaseWakeLock() {
+  const lock = wakeLock;
+  wakeLock = null;
+  if (lock) lock.release().catch(() => {});
+  updateWakeLockButton();
+}
+
+function toggleWakeLock() {
+  wakeLockEnabled = !wakeLockEnabled;
+  localStorage.setItem('miniaoe-wake-lock', wakeLockEnabled ? '1' : '0');
+  if (wakeLockEnabled) requestWakeLock();
+  else releaseWakeLock();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && gameScreen === 'playing') requestWakeLock();
+});
+
 function hideGameUI() {
+  releaseWakeLock();
   for (const id of ['topbar', 'bottombar', 'minimap', 'groups']) document.getElementById(id).classList.add('hidden');
   hideBanner();
   setCommandMode(false);
@@ -501,17 +580,17 @@ function showJoinScreen() {
     <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
     <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
     <div id="overlayMsg" style="color:#ff8a80;min-height:22px;margin-top:8px;font-size:14px"></div>
-    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Verbindungsverlust oder Reload einfach <b>denselben Namen</b> eingeben – du bekommst deinen Platz im laufenden Spiel zurück (2 Min. Gnadenfrist). Der Host kann mit <b>↻</b> oben jederzeit neu starten.</p>
+    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Verbindungsverlust oder Reload einfach <b>denselben Namen</b> eingeben – du bekommst deinen Platz im laufenden Spiel zurück (2 Min. Gnadenfrist). Der Host kann mit <b>↻</b> neu starten und mit <b>🏁</b> beenden. <b>🔆</b> hält den Bildschirm nach Browser-Freigabe wach.</p>
     <h2>So wird gespielt</h2>
     <div class="keys">
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
       <b>Rechtsklick</b><span>Bewegen · Ressourcen sammeln · Gegner angreifen · Sammelpunkt setzen</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mausrad = Zoom · Leertaste = zur eigenen Basis</span>
-      <b>Q / E / R / T / Y</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q–Y / U</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Auswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
-    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐, Gold 🪙, Stein 🪨 und Eisen ⚙️ sammeln und zur Basis bringen. Am Anfang liegt die Karte im <b>Nebel</b> – erkundet sie mit euren Einheiten. Wer zuletzt noch eine Basis hat, gewinnt!</p>
+    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐, Gold 🪙, Stein 🪨 und Eisen ⚙️ sammeln und zur Basis oder zu einem Silo bringen. Am Anfang liegt die Karte im <b>Nebel</b> – erkundet sie mit euren Einheiten. Wer zuletzt noch eine Basis hat, gewinnt!</p>
   </div>`;
   const input = document.getElementById('nameInput');
   const btn = document.getElementById('btnJoin');
@@ -561,11 +640,11 @@ function onLobby(msg) {
       <b>Linksklick</b><span>Auswählen · Drag = mehrere Einheiten</span>
       <b>Rechtsklick</b><span>Bewegen · Sammeln · Angreifen · Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q / E / R / T / Y</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q–Y / U</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = Mehrfachauswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
-    <p><b>Ziel:</b> Ressourcen zur Basis bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
+    <p><b>Ziel:</b> Ressourcen zur Basis oder zum Silo bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
   </div>`;
   const btnStart = document.getElementById('btnStart');
   if (btnStart) {
@@ -589,14 +668,16 @@ function enterGame() {
   updateSelInfo();
   if (navigator.maxTouchPoints > 0 && !localStorage.getItem('miniaoe-touch-hint')) {
     localStorage.setItem('miniaoe-touch-hint', '1');
-    addFeedItem('📱 Touch: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Auswahl-Rechteck · 👉 = Befehl · Zwei Finger = Kamera/Zoom. Alle Aktionsbuttons stehen unten im Raster.', 0);
+    addFeedItem('📱 Touch: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Auswahl-Rechteck · 👉 = Befehl · Zwei Finger = Kamera/Zoom. Alle Aktionsbuttons stehen unten im Raster. 🔆 hält den Bildschirm nach Browser-Freigabe wach.', 0);
   }
+  requestWakeLock();
   sound.ready();
 }
 
 function showGameOver(snap) {
   const first = gameScreen !== 'gameover';
   gameScreen = 'gameover';
+  releaseWakeLock();
   hideBanner();
   cancelPlacement();
   overlayEl.classList.remove('hidden');
@@ -604,9 +685,10 @@ function showGameOver(snap) {
   const hostId = arr.length ? arr[0].id : null;
   const isHost = hostId === myId;
   const w = snap.winner;
+  const ended = snap.endReason;
   overlayEl.innerHTML = `<div class="card" style="text-align:center">
-    <h1>${w ? '🏆 ' + escapeHtml(w.name) + ' hat gewonnen!' : '🤝 Unentschieden!'}</h1>
-    <p>${w ? 'Letzte Basis auf dem Feld – stark gespielt!' : 'Alle Basen wurden zerstört.'}</p>
+    <h1>${ended ? '🏁 Spiel beendet' : w ? '🏆 ' + escapeHtml(w.name) + ' hat gewonnen!' : '🤝 Unentschieden!'}</h1>
+    <p>${ended ? escapeHtml(ended) : w ? 'Letzte Basis auf dem Feld – stark gespielt!' : 'Alle Basen wurden zerstört.'}</p>
     ${
       isHost
         ? '<button class="bigbtn" id="btnRestart">🔁 Neues Spiel (zurück zur Lobby)</button>'
@@ -633,35 +715,30 @@ function toggleHelp() {
   overlayEl.innerHTML = `<div class="card">
     <h1>❓ Hilfe</h1>
     <div class="keys">
-      <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl mehrerer Einheiten · Shift = hinzufügen</span>
-      <b>Rechtsklick</b><span>Auf Boden: bewegen · Auf eine Ressource: Dorfbewohner sammeln · Auf Gegner: angreifen · Auf eigene Baustelle: beim Bau helfen · Mit Gebäude ausgewählt: Sammelpunkt setzen</span>
-      <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom</span>
-      <b>Leertaste</b><span>Kamera zur eigenen Basis</span>
-      <b>Q / E / R / T / Y</b><span>Buttons unten auslösen (Ausbilden, Bauen, Aufwerten) · <b>B</b> = Kaserne bauen · <b>F</b> = Katapult-Flächenbeschuss</span>
-      <b>Strg+1…9</b><span><b>Kontrollgruppen</b>: Strg+Zahl speichert die Auswahl, Zahl ruft die Gruppe ab. Touch: Gruppen-Leiste über den Buttons – 💾 antippen, dann Zahl = speichern, sonst Zahl = abrufen.</span>
-      <b>B</b><span>Kaserne bauen (Dorfbewohner müssen ausgewählt sein)</span>
-      <b>Esc</b><span>Abbrechen / Auswahl aufheben</span>
-      <b>M</b><span>Ton an/aus</span>
-      <b>Touch</b><span>iPhone/iPad: <b>Tippen</b> = auswählen · <b>➕</b> = mehrere Einheiten nacheinander auswählen · <b>Finger ziehen</b> = Rechteck-Auswahl · <b>Lange drücken (½ Sek.)</b> = Befehl wie Rechtsklick · <b>Zwei Finger</b> = Kamera/Zoom · <b>Minimap antippen</b> = Kamera dorthin. Unten stehen alle Aktionsbuttons in einem Raster; beim Bauen Button und dann Kartenpunkt antippen.</span>
-      <b>👉</b><span><b>Befehls-Modus</b> (ersetzt die rechte Maustaste, ideal auf Touch): 👉 oben antippen, dann das Ziel antippen – Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigenes Gebäude = Sammelpunkt. Führt genau <b>einen</b> Befehl aus und schaltet sich dann aus. <b>Graue Buttons unten = es fehlen Ressourcen</b> (Stand oben in der Leiste) – erst sammeln.</span>
-      <b>➕</b><span><b>Auswahl-Modus</b>: aktivieren und mehrere eigene Einheiten nacheinander antippen. Nochmal ➕ beendet den Modus.</span>
-      <b>🎯</b><span><b>Katapult-Flächenbeschuss</b>: Katapult auswählen, 🎯 unten oder <b>F</b> drücken, dann Zielpunkt oder Gegner antippen. Ein Schuss mit Umkreiswirkung; ohne Eigenbeschuss.</span>
-      <b>🌫️</b><span><b>Nebel des Krieges</b>: Schwarze Gebiete sind unerforscht, abgedunkelte wurden bereits erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich deiner Einheiten und Gebäude.</span>
-      <b>↻ (Host)</b><span>Spiel <b>jederzeit</b> neu starten – alle gehen zurück in die Lobby (mit Rückfrage). Steht oben in der Leiste, nur für den Host sichtbar.</span>
-      <b>Wiederbeitritt</b><span>Nach Verbindungsverlust oder Reload: Seite neu laden und <b>denselben Namen</b> eingeben – du übernimmst deinen Platz im laufenden Spiel wieder (Gnadenfrist 2 Minuten, siehe Meldungen).</span>
+      <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl · Shift = hinzufügen</span>
+      <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt</span>
+      <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom · Leertaste = zur Basis</span>
+      <b>Q–Y / U</b><span>Buttons unten auslösen · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
+      <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
+      <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
+      <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
+      <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
+      <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
+      <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
+      <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
+      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich.</span>
+      <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Wird nach Tab-Wechsel erneuert. Manche Browser erlauben es nur unter HTTPS oder localhost; 📵 bedeutet nicht aktiv.</span>
+      <b>↻ / 🏁</b><span>Nur Host: ↻ startet für alle neu zurück in der Lobby, 🏁 beendet die aktuelle Partie für alle mit einer Meldung.</span>
     </div>
     <h2>Tipps</h2>
     <ul>
-      <li>Dorfbewohner sammeln automatisch weiter, bis die Ressource leer ist – schicke sie mit Rechtsklick auf den Boden weg, um sie zu stoppen.</li>
-      <li>Stehende Soldaten greifen Feinde in Reichweite <b>automatisch</b> an – auch ohne Befehl.</li>
-      <li>Mit der Basis ausgewählt und Rechtsklick setzt du einen Sammelpunkt für neue Einheiten.</li>
-      <li>Zerstöre die feindliche <b>Basis</b> – dann ist dieser Spieler ausgeschieden. Wer zuletzt eine Basis hat, gewinnt!</li>
-      <li>🧱 <b>Mauern</b> (10 Stein pro Segment) blockieren alle Einheiten. Stein sammelt ihr an grauen Felsen 🪨. Beim Platzieren könnt ihr einfach weiter klicken/tippen, um eine ganze Reihe zu setzen.</li>
-      <li>🚪 <b>Tore</b> (15 Stein + 10 Holz) lassen nur <b>deine</b> Einheiten durch – <b>Mauern blockieren jetzt alle Einheiten</b>. Deine Einheiten laufen bei Bewegungsbefehlen automatisch zum nächsten Tor, wenn eine Mauer im Weg steht.</li>
-      <li>🐴 <b>Stall</b> (150 Holz + 50 Stein) bildet <b>Reiter</b> aus. 🔨 <b>Werkstatt</b> (200 Holz + 80 Stein + 50 Eisen) baut <b>Katapulte</b> – mit Bonus gegen Gebäude und 🎯-Flächenbeschuss.</li>
-      <li>🔧🛡️ <b>Werkzeug</b> und <b>Rüstung</b> sind jetzt deutlich teurer und brauchen unter anderem viel Stein, Gold und Eisen. Lohnt sich erst für eine größere Wirtschaft.</li>
-      <li>⚙️ <b>Eisen</b> gibt es an hellgrauen Vorkommen. 🌲 <b>Dichter Wald</b> ist dunkelgrün, blockiert alle Einheiten und wird von Dorfbewohnern durch Holzsammeln gerodet.</li>
-      <li>💾 <b>Kontrollgruppen</b>: Einheiten auswählen, <b>Strg+Zahl</b> drücken – mit der Zahl rufst du die Gruppe später wieder ab. Auf Touch: 💾 in der Gruppen-Leiste, dann Zahl.</li>
+      <li>📦 <b>Silo:</b> Mit Dorfbewohnern unten „Silo bauen“ (U) auswählen und nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
+      <li>⬆ <b>Stufen:</b> In der Basis entwickelst du dich weiter. Stufe 2 schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei; Stufe 3 schaltet Rammböcke und Rüstung frei. Alle Spieler erhalten eine Meldung.</li>
+      <li>🐴 <b>Stall</b> bildet Reiter aus. Die <b>Werkstatt</b> bildet ab Stufe 2 Katapulte und ab Stufe 3 Rammböcke mit hohem Schaden gegen Mauern und Gebäude aus.</li>
+      <li>🧱 <b>Mauern</b> blockieren alle Einheiten. <b>Tore</b> lassen nur eigene Einheiten durch; eigene Einheiten suchen bei Bewegungsbefehlen automatisch den nächsten Durchlass.</li>
+      <li>🌲 <b>Dichter Wald</b> blockiert und wird durch Holzsammeln gerodet. Die Karte ist absichtlich rohstoffreich, mit vielen kleinen Wegen dazwischen.</li>
+      <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%. Die Basis kann nicht abgerissen werden.</li>
+      <li>💾 <b>Kontrollgruppen:</b> Einheiten auswählen, Strg+Zahl drücken und später mit der Zahl abrufen. Auf Touch 💾 und dann die Zahl antippen.</li>
     </ul>
     <button class="bigbtn" id="btnCloseHelp">Weiter spielen</button>
     <p style="font-size:13px;opacity:.7;text-align:center">Achtung: Das Spiel läuft währenddessen weiter!</p>
@@ -670,6 +747,7 @@ function toggleHelp() {
 }
 
 function onDisconnect() {
+  releaseWakeLock();
   if (gameScreen === 'join') {
     gameScreen = 'offline';
     overlayEl.classList.remove('hidden');
@@ -699,11 +777,14 @@ function updateTopbar() {
   document.getElementById('resStone').textContent = p.stone || 0;
   document.getElementById('resIron').textContent = p.iron || 0;
   const nameEl = document.getElementById('myname');
-  nameEl.textContent = p.name + (p.alive ? '' : ' (zuschauend)');
+  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
   const isHost = arr.length > 0 && arr[0].id === myId;
   document.getElementById('btnRestartGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
+  document.getElementById('btnEndGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
+  document.getElementById('btnWakeLock').classList.toggle('hidden', gameScreen !== 'playing');
+  updateWakeLockButton();
   document.getElementById('btnCommandMode').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('btnAddSelect').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('groups').classList.toggle('hidden', gameScreen !== 'playing');
@@ -725,7 +806,7 @@ let lastBtnSig = '';
 function buttonSignature() {
   const p = me();
   const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(',')];
-  if (p) parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.alive ? 1 : 0, p.upgrades && p.upgrades.tools ? 1 : 0, p.upgrades && p.upgrades.armor ? 1 : 0);
+  if (p) parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.upgrades && p.upgrades.tools ? 1 : 0, p.upgrades && p.upgrades.armor ? 1 : 0, p.upgrades && p.upgrades.weapons ? 1 : 0);
   if (selectedBuilding && curSnap) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b) {
@@ -746,8 +827,11 @@ function addTrainButton(bar, b, unitType, hotkey) {
     `<span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span>` +
     (inQueue.length > 0 ? `<span class="queue">${inQueue.length}x in Auftrag${first ? ' – ' + first[1] + '%' : ''}</span>` : '');
   const p = me();
-  btn.disabled = !b.complete || b.queue.length >= 5 || !canAfford(def.cost) || !p || !p.alive;
-  if (btn.disabled && p && p.alive && b.complete && b.queue.length < 5 && !canAfford(def.cost)) {
+  const locked = def.stage && (!p || (p.stage || 1) < def.stage);
+  btn.disabled = locked || !b.complete || b.queue.length >= 5 || !canAfford(def.cost) || !p || !p.alive;
+  if (locked) {
+    btn.title = `${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`;
+  } else if (btn.disabled && p && p.alive && b.complete && b.queue.length < 5 && !canAfford(def.cost)) {
     btn.title = 'Nicht genug Ressourcen – erst mit Dorfbewohnern sammeln: 👉 Befehls-Modus, dann Ressource antippen.';
   }
   btn.onclick = () => {
@@ -763,8 +847,11 @@ function addBuildButton(bar, type, hotkey) {
   btn.className = 'cmdbtn';
   btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
   const p = me();
-  btn.disabled = !canAfford(def.cost) || !p || !p.alive;
-  if (btn.disabled && p && p.alive && !canAfford(def.cost)) {
+  const locked = def.stage && (!p || (p.stage || 1) < def.stage);
+  btn.disabled = locked || !canAfford(def.cost) || !p || !p.alive;
+  if (locked) {
+    btn.title = `${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`;
+  } else if (btn.disabled && p && p.alive && !canAfford(def.cost)) {
     const resName = { wood: 'Holz', food: 'Nahrung', gold: 'Gold', stone: 'Stein', iron: 'Eisen' };
     const missing = Object.entries(def.cost).map(([k, v]) => `${v} ${resName[k] || k}`).join(' + ');
     btn.title = `Nicht genug Ressourcen (${missing} nötig) – erst sammeln: Dorfbewohner auswählen, 👉 Befehls-Modus, dann Ressource antippen.`;
@@ -780,11 +867,15 @@ function addUpgradeButton(bar, key, hotkey) {
   const def = UPGRADE_DEFS[key];
   const p = me();
   const bought = p && p.upgrades && p.upgrades[key];
+  const locked = def.stage && (!p || (p.stage || 1) < def.stage);
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
-  btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${bought ? '✓ erforscht' : def.desc}</span>`;
-  btn.disabled = !!bought || !canAfford(def.cost) || !p || !p.alive;
-  if (btn.disabled && !bought && p && p.alive && !canAfford(def.cost)) {
+  const status = bought ? '✓ erforscht' : locked ? `Stufe ${def.stage} nötig` : def.desc;
+  btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span>`;
+  btn.disabled = locked || !!bought || !canAfford(def.cost) || !p || !p.alive;
+  if (locked) {
+    btn.title = `${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`;
+  } else if (btn.disabled && !bought && p && p.alive && !canAfford(def.cost)) {
     btn.title = 'Nicht genug Ressourcen für diese Aufwertung – erst sammeln.';
   }
   btn.onclick = () => {
@@ -794,11 +885,55 @@ function addUpgradeButton(bar, key, hotkey) {
   bar.appendChild(btn);
 }
 
+function addAdvanceButton(bar, stage, hotkey) {
+  const def = AGE_DEFS[stage];
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  btn.innerHTML = `<span class="hk">${hotkey}</span><b>⬆ Stufe ${stage}: ${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${def.unlocks}</span>`;
+  const p = me();
+  btn.disabled = !canAfford(def.cost) || !p || !p.alive;
+  btn.onclick = () => {
+    send({ t: 'cmd', c: { t: 'advance', stage } });
+    sound.ready();
+  };
+  bar.appendChild(btn);
+}
+
+function addStopButton(bar, units) {
+  const btn = document.createElement('button');
+  const catapults = units.some((u) => u.type === 4);
+  btn.className = 'cmdbtn';
+  btn.innerHTML = `<span class="hk">X</span><b>${catapults ? '⏹ Beschuss stoppen' : '⏹ Stop'}</b><span style="font-size:11px;opacity:.85">Aktuellen Auftrag beenden</span>`;
+  btn.onclick = () => {
+    send({ t: 'cmd', c: { t: 'stop', ids: [...selectedUnits] } });
+    setBarrageMode(false);
+    sound.click();
+  };
+  bar.appendChild(btn);
+}
+
+function addDemolishButton(bar, b) {
+  if (b.type === 0) return;
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn danger';
+  btn.innerHTML = `<b>${b.complete ? '🗑 Gebäude abreißen' : '🗑 Bau abbrechen'}</b><span style="font-size:11px;opacity:.85">${b.complete ? '25% Ressourcen zurück' : 'volle Rückerstattung'}</span>`;
+  btn.onclick = () => {
+    if (b.complete && !window.confirm(`${BUILDING_DEFS[b.type].name} wirklich abreißen?`)) return;
+    send({ t: 'cmd', c: { t: 'demolish', buildingId: b.id } });
+    selectedBuilding = null;
+    lastBtnSig = '';
+    updateButtons();
+    updateSelInfo();
+    sound.place();
+  };
+  bar.appendChild(btn);
+}
+
 function addBarrageButton(bar) {
   const btn = document.createElement('button');
   btn.id = 'btnBarrageMode';
   btn.className = 'cmdbtn' + (barrageMode ? ' active' : '');
-  btn.innerHTML = '<span class="hk">F</span><b>🎯 Flächenbeschuss</b><span style="font-size:11px;opacity:.85">Einmal auf Zielpunkt feuern</span>';
+  btn.innerHTML = '<span class="hk">F</span><b>🎯 Flächenbeschuss</b><span style="font-size:11px;opacity:.85">Dauerhaft auf Zielpunkt feuern</span>';
   btn.onclick = () => {
     setBarrageMode(!barrageMode);
     sound.click();
@@ -825,20 +960,36 @@ function updateButtons() {
     if (b && b.owner === myId) {
       if (b.type === 0) {
         addTrainButton(bar, b, 0, 'Q');
-        addUpgradeButton(bar, 'tools', 'E');
-        addUpgradeButton(bar, 'armor', 'R');
+        if ((p.stage || 1) === 1) {
+          addAdvanceButton(bar, 2, 'E');
+        } else if (p.stage === 2) {
+          addAdvanceButton(bar, 3, 'E');
+          addUpgradeButton(bar, 'tools', 'R');
+          addUpgradeButton(bar, 'weapons', 'T');
+        } else {
+          addUpgradeButton(bar, 'tools', 'E');
+          addUpgradeButton(bar, 'weapons', 'R');
+          addUpgradeButton(bar, 'armor', 'T');
+        }
       } else if (b.type === 1) {
         addTrainButton(bar, b, 1, 'Q');
         addTrainButton(bar, b, 2, 'E');
         const info = document.createElement('div');
         info.className = 'hint';
-        info.textContent = '💡 Dorfbewohner erstellt die Basis (Basis antippen). Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Ressource antippen.';
+        info.textContent = '💡 Dorfbewohner baut die Kaserne. Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Ressource antippen.';
         bar.appendChild(info);
       } else if (b.type === 3) {
         addTrainButton(bar, b, 3, 'Q');
       } else if (b.type === 4) {
         addTrainButton(bar, b, 4, 'Q');
+        addTrainButton(bar, b, 5, 'E');
+      } else if (b.type === 6) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '📦 Dorfbewohner bringen Rohstoffe automatisch zur nächstgelegenen Basis oder zum nächstgelegenen Silo.';
+        bar.appendChild(info);
       }
+      addDemolishButton(bar, b);
       if (!b.complete) {
         const info = document.createElement('div');
         info.className = 'hint';
@@ -857,12 +1008,14 @@ function updateButtons() {
       addBuildButton(bar, 5, 'R');
       addBuildButton(bar, 3, 'T');
       addBuildButton(bar, 4, 'Y');
+      addBuildButton(bar, 6, 'U');
     }
     if (units.some((u) => u.type === 4)) addBarrageButton(bar);
+    if (units.length > 0) addStopButton(bar, units);
     if (units.length > 0 && villagers.length === 0) {
       const info = document.createElement('div');
       info.className = 'hint';
-      info.textContent = 'Rechtsklick/👉: bewegen oder angreifen. Mit Katapulten: 🎯 = ein Flächenbeschuss auf einen Zielpunkt.';
+      info.textContent = 'Rechtsklick/👉: bewegen oder angreifen. Mit Katapulten: 🎯 = Dauerbeschuss, ⏹ = stoppen.';
       bar.appendChild(info);
     }
     return;
@@ -889,7 +1042,8 @@ function updateSelInfo() {
         `<b style="color:${owner ? owner.color : '#fff'}">${def.name}</b> (${owner ? escapeHtml(owner.name) : '?'})<br>HP ${Math.ceil(b.hp)}/${b.maxHp}` +
         (b.progress >= 0 ? `<br>Baustelle: ${b.progress}%` : '') +
         (b.queue.length ? `<br>Auftrag: ${b.queue.map((q) => UNIT_DEFS[q[0]].name + ' ' + q[1] + '%').join(', ')}` : '') +
-        '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>';
+        (def.dropOff ? '<br><span style="opacity:.7">📦 Rohstoff-Abgabe</span>' : '<br><span style="opacity:.7">Unten: Aktionen und Abriss</span>') +
+        ([0, 1, 3, 4].includes(b.type) ? '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>' : '');
       return;
     }
   }
@@ -1037,6 +1191,10 @@ function issueRightClick(w) {
   if (selectedBuilding && selectedUnits.size === 0) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b && b.owner === myId) {
+      if (![0, 1, 3, 4].includes(b.type)) {
+        showError('Dieses Gebäude hat keinen Sammelpunkt.');
+        return;
+      }
       send({ t: 'cmd', c: { t: 'rally', buildingId: b.id, x: w.x, y: w.y } });
       pingAt(w.x, w.y, '#ffd54a');
       sound.click();
@@ -1097,7 +1255,7 @@ function refreshModeHint() {
   const hint = document.getElementById('ghostHint');
   if (placementMode) return;
   if (barrageMode) {
-    hint.innerHTML = '🎯 <b>Flächenbeschuss</b>: Zielpunkt oder Gegner antippen – ein Schuss im Umkreis, danach endet der Modus. <button id="btnCancelBarrage" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;">✕</button>';
+    hint.innerHTML = '🎯 <b>Dauerbeschuss</b>: Zielpunkt oder Gegner antippen – feuert weiter, bis ⏹ Stop oder ein neuer Befehl kommt. <button id="btnCancelBarrage" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;">✕</button>';
     hint.style.display = 'block';
     document.getElementById('btnCancelBarrage').onclick = () => setBarrageMode(false);
   } else if (commandMode) {
@@ -1166,11 +1324,16 @@ function startPlacement(type) {
     showError('Wähle zuerst Dorfbewohner aus (Tippen oder Drag).');
     return;
   }
+  const def = BUILDING_DEFS[type];
+  const p = me();
+  if (def.stage && (!p || (p.stage || 1) < def.stage)) {
+    showError(`${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`);
+    return;
+  }
   setCommandMode(false);
   setAddSelectMode(false);
   setBarrageMode(false);
   placementMode = { type };
-  const def = BUILDING_DEFS[type];
   const hint = document.getElementById('ghostHint');
   const multi = type === 2 ? ' Weitere Segmente: einfach weiter klicken/tippen.' : '';
   hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
@@ -1255,6 +1418,7 @@ function touchPointers() {
 
 canvas.addEventListener('pointerdown', (e) => {
   if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
+  requestWakeLock();
   if (e.pointerType !== 'mouse') e.preventDefault();
   const pos = { x: e.clientX, y: e.clientY };
   mousePos = pos;
@@ -1459,12 +1623,18 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     toggleHelp();
   } else if (e.code === 'KeyM') toggleMute();
+  else if (e.code === 'KeyL') toggleWakeLock();
   else if (e.code.startsWith('Digit')) {
     const n = Number(e.code.slice(5));
     if (n >= 1 && n <= 9) {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) assignGroup(n);
       else recallGroup(n);
+    }
+  } else if (e.code === 'KeyX') {
+    if (selectedUnits.size > 0) {
+      send({ t: 'cmd', c: { t: 'stop', ids: [...selectedUnits] } });
+      setBarrageMode(false);
     }
   } else if (e.code === 'KeyF') {
     setBarrageMode(!barrageMode);
@@ -1727,6 +1897,73 @@ function drawResources(view) {
   }
 }
 
+function drawFlag(x, y, color, now, id) {
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - 25);
+  ctx.stroke();
+  const wave = Math.sin(now / 260 + id) * 2;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 25);
+  ctx.lineTo(x + 17, y - 21 + wave);
+  ctx.lineTo(x, y - 15);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawWheel(x, y, r) {
+  ctx.fillStyle = '#3e2723';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#8d6e63';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#b0bec5';
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(1.5, r * 0.25), 0, 7);
+  ctx.fill();
+}
+
+function drawHouse(b, def, color, roofColor) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.fillStyle = '#d7ccc8';
+  ctx.fillRect(x + 5, y + def.h * 0.35, def.w - 10, def.h * 0.6);
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 5, y + def.h * 0.35, def.w - 10, def.h * 0.6);
+  ctx.fillStyle = roofColor;
+  ctx.beginPath();
+  ctx.moveTo(x, y + def.h * 0.42);
+  ctx.lineTo(b.x, y - 5);
+  ctx.lineTo(x + def.w, y + def.h * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = hexA(color, 0.85);
+  ctx.beginPath();
+  ctx.moveTo(x + 8, y + def.h * 0.38);
+  ctx.lineTo(b.x, y + 1);
+  ctx.lineTo(x + def.w - 8, y + def.h * 0.38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#4e342e';
+  ctx.fillRect(b.x - def.w * 0.11, y + def.h * 0.62, def.w * 0.22, def.h * 0.33);
+  ctx.fillStyle = '#ffd54a';
+  for (const wx of [x + def.w * 0.2, x + def.w * 0.68]) {
+    ctx.fillRect(wx, y + def.h * 0.52, def.w * 0.12, def.h * 0.14);
+    ctx.strokeStyle = '#6d4c41';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(wx, y + def.h * 0.52, def.w * 0.12, def.h * 0.14);
+  }
+}
+
 function drawBuildings(view, now) {
   for (const b of view.buildings.values()) {
     const def = BUILDING_DEFS[b.type];
@@ -1745,51 +1982,51 @@ function drawBuildings(view, now) {
       drawBar(x, y - 12, def.w, 6, b.progress / 100, '#ffd54a');
       continue;
     }
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(b.x + 4, b.y + def.h * 0.38, def.w * 0.55, def.h * 0.22, 0, 0, 7);
+    ctx.fill();
     if (b.type === 0) {
+      drawHouse(b, def, color, '#795548');
       ctx.fillStyle = '#a1887f';
-      ctx.fillRect(x, y, def.w, def.h);
-      ctx.strokeStyle = '#5d4037';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x, y, def.w, def.h);
-      ctx.fillStyle = shade(color, -25);
-      ctx.fillRect(x + 10, y + 10, def.w - 20, def.h - 20);
-      ctx.fillStyle = '#8d6e63';
-      for (const c of [[x, y], [x + def.w - 14, y], [x, y + def.h - 14], [x + def.w - 14, y + def.h - 14]]) {
-        ctx.fillRect(c[0], c[1], 14, 14);
-      }
-      const fx = b.x;
-      const fy = y - 2;
+      ctx.fillRect(b.x - 13, y - 10, 26, 35);
       ctx.strokeStyle = '#5d4037';
       ctx.lineWidth = 2;
+      ctx.strokeRect(b.x - 13, y - 10, 26, 35);
+      ctx.fillStyle = shade(color, -20);
       ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(fx, fy - 26);
-      ctx.stroke();
-      ctx.fillStyle = color;
-      const wave = Math.sin(now / 250 + b.id) * 3;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy - 26);
-      ctx.lineTo(fx + 18, fy - 22 + wave);
-      ctx.lineTo(fx, fy - 16);
+      ctx.moveTo(b.x - 18, y - 8);
+      ctx.lineTo(b.x, y - 25);
+      ctx.lineTo(b.x + 18, y - 8);
       ctx.closePath();
       ctx.fill();
+      drawFlag(b.x, y - 24, color, now, b.id);
     } else if (b.type === 1) {
-      ctx.fillStyle = '#795548';
-      ctx.fillRect(x, y, def.w, def.h);
-      ctx.strokeStyle = '#4e342e';
+      drawHouse(b, def, color, '#5d4037');
+      ctx.strokeStyle = '#cfd8dc';
       ctx.lineWidth = 3;
-      ctx.strokeRect(x, y, def.w, def.h);
-      ctx.fillStyle = shade(color, -15);
-      ctx.fillRect(x + 4, y + 4, def.w - 8, 16);
-      ctx.fillStyle = '#3e2723';
-      ctx.fillRect(b.x - 9, y + def.h - 18, 18, 18);
+      ctx.beginPath();
+      ctx.moveTo(b.x - 15, y + def.h * 0.55);
+      ctx.lineTo(b.x + 12, y + def.h * 0.82);
+      ctx.moveTo(b.x + 15, y + def.h * 0.55);
+      ctx.lineTo(b.x - 12, y + def.h * 0.82);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd54a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 18, y + def.h * 0.68);
+      ctx.lineTo(b.x - 10, y + def.h * 0.61);
+      ctx.moveTo(b.x + 18, y + def.h * 0.68);
+      ctx.lineTo(b.x + 10, y + def.h * 0.61);
+      ctx.stroke();
+      drawFlag(x + def.w - 5, y + 4, color, now, b.id);
     } else if (b.type === 2) {
-      ctx.fillStyle = '#8d8d8d';
+      ctx.fillStyle = '#9e9e9e';
       ctx.fillRect(x, y, def.w, def.h);
-      ctx.strokeStyle = '#5f5f5f';
+      ctx.strokeStyle = '#616161';
       ctx.lineWidth = 2;
       ctx.strokeRect(x, y, def.w, def.h);
-      ctx.strokeStyle = 'rgba(95,95,95,0.8)';
+      ctx.strokeStyle = 'rgba(97,97,97,0.75)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, y + def.h / 2);
@@ -1801,58 +2038,122 @@ function drawBuildings(view, now) {
       ctx.moveTo(x + (def.w * 3) / 4, y + def.h / 2);
       ctx.lineTo(x + (def.w * 3) / 4, y + def.h);
       ctx.stroke();
-      ctx.fillStyle = shade(color, -20);
-      ctx.fillRect(x + 4, y + 4, def.w - 8, 5);
-    } else if (b.type === 3) {
-      ctx.fillStyle = '#a1887f';
-      ctx.fillRect(x, y, def.w, def.h);
-      ctx.strokeStyle = '#5d4037';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillRect(x + 3, y + 3, def.w - 6, 4);
       ctx.fillStyle = shade(color, -15);
-      ctx.fillRect(x + 4, y + 4, def.w - 8, 14);
+      ctx.fillRect(x + 4, y + def.h - 8, def.w - 8, 5);
+    } else if (b.type === 3) {
+      drawHouse(b, def, color, '#6d4c41');
       ctx.strokeStyle = '#efebe9';
       ctx.lineWidth = 2;
-      for (let i = 1; i < 4; i++) {
-        const fx = x + (def.w / 4) * i;
+      for (let i = 0; i < 5; i++) {
+        const fx = x + 4 + i * ((def.w - 8) / 4);
         ctx.beginPath();
-        ctx.moveTo(fx, y + def.h - 14);
-        ctx.lineTo(fx, y + def.h);
+        ctx.moveTo(fx, y + def.h - 15);
+        ctx.lineTo(fx, y + def.h + 3);
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.moveTo(x + 6, y + def.h - 10);
-      ctx.lineTo(x + def.w - 6, y + def.h - 10);
+      ctx.moveTo(x + 3, y + def.h - 9);
+      ctx.lineTo(x + def.w - 3, y + def.h - 9);
       ctx.stroke();
+      ctx.fillStyle = '#4e342e';
+      ctx.beginPath();
+      ctx.ellipse(b.x - 4, y + def.h * 0.58, 10, 6, 0, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(b.x + 7, y + def.h * 0.48, 4, 0, 7);
+      ctx.fill();
+      drawFlag(x + 5, y + 5, color, now, b.id);
     } else if (b.type === 4) {
-      ctx.fillStyle = '#6d4c41';
-      ctx.fillRect(x, y, def.w, def.h);
-      ctx.strokeStyle = '#4e342e';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x, y, def.w, def.h);
-      ctx.fillStyle = shade(color, -15);
-      ctx.fillRect(x + 4, y + 4, def.w - 8, 14);
-      ctx.fillStyle = '#9e9e9e';
-      ctx.fillRect(x + def.w - 22, y - 12, 12, 16);
-      ctx.strokeStyle = '#616161';
+      drawHouse(b, def, color, shade(color, -35));
+      ctx.fillStyle = '#757575';
+      ctx.fillRect(x + def.w - 23, y - 13, 11, 22);
+      ctx.strokeStyle = '#424242';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(x + def.w - 22, y - 12, 12, 16);
-    } else {
+      ctx.strokeRect(x + def.w - 23, y - 13, 11, 22);
+      for (let i = 0; i < 3; i++) {
+        const smoke = (now / 18 + i * 7 + b.id) % 22;
+        ctx.fillStyle = `rgba(189,189,189,${0.35 * (1 - smoke / 22)})`;
+        ctx.beginPath();
+        ctx.arc(x + def.w - 17 + Math.sin(now / 300 + i) * 3, y - 16 - smoke, 3 + smoke / 8, 0, 7);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#ffd54a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, y + def.h * 0.58, 8, 0, 7);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x + Math.cos(a) * 8, y + def.h * 0.58 + Math.sin(a) * 8);
+        ctx.lineTo(b.x + Math.cos(a) * 11, y + def.h * 0.58 + Math.sin(a) * 11);
+        ctx.stroke();
+      }
+    } else if (b.type === 5) {
+      ctx.fillStyle = '#757575';
+      ctx.fillRect(x, y, 9, def.h);
+      ctx.fillRect(x + def.w - 9, y, 9, def.h);
       ctx.fillStyle = '#8d6e63';
-      ctx.fillRect(x, y, def.w, def.h);
+      ctx.fillRect(x + 8, y + 4, def.w - 16, def.h - 8);
       ctx.strokeStyle = '#4e342e';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.strokeRect(x + 8, y + 4, def.w - 16, def.h - 8);
       ctx.fillStyle = '#5d4037';
-      ctx.fillRect(x + 5, y + 5, def.w / 2 - 7, def.h - 10);
-      ctx.fillRect(x + def.w / 2 + 2, y + 5, def.w / 2 - 7, def.h - 10);
+      ctx.fillRect(x + 10, y + 6, def.w / 2 - 12, def.h - 12);
+      ctx.fillRect(x + def.w / 2 + 2, y + 6, def.w / 2 - 12, def.h - 12);
+      ctx.fillStyle = '#ffd54a';
+      for (const dx of [15, def.w - 15]) {
+        for (const dy of [13, def.h - 13]) {
+          ctx.beginPath();
+          ctx.arc(x + dx, y + dy, 1.8, 0, 7);
+          ctx.fill();
+        }
+      }
       ctx.fillStyle = shade(color, -10);
-      ctx.fillRect(x + 4, y + 4, def.w - 8, 5);
-      ctx.strokeStyle = '#ffd54a';
-      ctx.lineWidth = 1.5;
+      ctx.fillRect(x + 3, y + 2, def.w - 6, 5);
+    } else {
+      ctx.fillStyle = '#b0bec5';
+      ctx.fillRect(x + 9, y + 13, def.w - 18, def.h - 17);
       ctx.beginPath();
-      ctx.arc(b.x, b.y + 2, 4, 0, 7);
+      ctx.ellipse(b.x, y + 13, (def.w - 18) / 2, 8, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#607d8b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 9, y + 13, def.w - 18, def.h - 17);
+      ctx.beginPath();
+      ctx.ellipse(b.x, y + def.h - 4, (def.w - 18) / 2, 7, 0, 0, 7);
       ctx.stroke();
+      ctx.fillStyle = shade(color, -15);
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y + 15);
+      ctx.lineTo(b.x, y - 5);
+      ctx.lineTo(x + def.w - 5, y + 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4e342e';
+      ctx.stroke();
+      ctx.fillStyle = '#795548';
+      ctx.fillRect(b.x - 8, y + def.h * 0.55, 16, def.h * 0.4);
+      ctx.strokeStyle = 'rgba(96,125,139,0.7)';
+      ctx.lineWidth = 1;
+      for (const dy of [0.35, 0.55, 0.75]) {
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + def.h * dy);
+        ctx.lineTo(x + def.w - 10, y + def.h * dy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = shade(color, -10);
+      ctx.fillRect(x + 10, y + 17, def.w - 20, 5);
+      ctx.fillStyle = '#a1887f';
+      for (const dx of [-5, def.w - 13]) {
+        ctx.beginPath();
+        ctx.ellipse(x + dx, y + def.h - 2, 8, 6, 0, 0, 7);
+        ctx.fill();
+        ctx.strokeStyle = '#6d4c41';
+        ctx.stroke();
+      }
     }
     if (b.hp < b.maxHp || selectedBuilding === b.id) {
       drawBar(x, y + def.h + 5, def.w, 5, b.hp / b.maxHp, null);
@@ -1904,6 +2205,38 @@ function drawBuildings(view, now) {
   }
 }
 
+function drawUnitLegs(x, y, r, color) {
+  ctx.strokeStyle = color || '#4e342e';
+  ctx.lineWidth = Math.max(2, r * 0.22);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.3, y + r * 0.35);
+  ctx.lineTo(x - r * 0.45, y + r * 0.95);
+  ctx.moveTo(x + r * 0.3, y + r * 0.35);
+  ctx.lineTo(x + r * 0.45, y + r * 0.95);
+  ctx.stroke();
+}
+
+function drawUnitHead(x, y, r, helmetColor) {
+  ctx.fillStyle = '#ffcc80';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = helmetColor || '#6d4c41';
+  ctx.beginPath();
+  ctx.arc(x, y - r * 0.15, r * 1.05, Math.PI, Math.PI * 2);
+  ctx.fill();
+  if (helmetColor) {
+    ctx.fillRect(x - r * 0.12, y - r * 0.2, r * 0.24, r * 1.1);
+  }
+  ctx.fillStyle = '#263238';
+  ctx.beginPath();
+  ctx.arc(x + r * 0.35, y, Math.max(0.8, r * 0.12), 0, 7);
+  ctx.fill();
+}
+
 function drawUnits(view, now) {
   for (const u of view.units.values()) {
     const def = UNIT_DEFS[u.type];
@@ -1913,95 +2246,232 @@ function drawUnits(view, now) {
     const bob = u.state === 1 ? Math.sin(now / 90 + u.id) * 1.5 : 0;
     const x = u.x;
     const y = u.y + bob;
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
     ctx.beginPath();
-    ctx.ellipse(u.x + 2, u.y + r * 0.7, r * 0.9, r * 0.4, 0, 0, 7);
+    ctx.ellipse(u.x + 2, u.y + r * 0.85, r * 1.15, r * 0.42, 0, 0, 7);
     ctx.fill();
     if (selectedUnits.has(u.id)) {
+      const selR = r + (u.type >= 3 ? 7 : 4);
       ctx.strokeStyle = '#76ff03';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(u.x, u.y + r * 0.6, r + 4, (r + 4) * 0.45, 0, 0, 7);
+      ctx.ellipse(u.x, u.y + r * 0.65, selR, selR * 0.45, 0, 0, 7);
       ctx.stroke();
     }
-    ctx.fillStyle = color;
     ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     if (u.type === 0) {
+      drawUnitLegs(x, y, r);
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, 7);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.beginPath();
-      ctx.arc(x, y - 1, 2.4, 0, 7);
-      ctx.fill();
-    } else if (u.type === 1) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
-      ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
-      ctx.restore();
-      ctx.strokeStyle = '#cfd8dc';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y - 2);
-      ctx.lineTo(x + r + 4, y - r - 4);
-      ctx.stroke();
-    } else if (u.type === 2) {
-      ctx.beginPath();
-      ctx.moveTo(x, y - r - 1);
-      ctx.lineTo(x + r * 0.9, y + r * 0.8);
-      ctx.lineTo(x - r * 0.9, y + r * 0.8);
+      ctx.moveTo(x - r * 0.65, y - r * 0.25);
+      ctx.lineTo(x + r * 0.65, y - r * 0.25);
+      ctx.lineTo(x + r * 0.5, y + r * 0.55);
+      ctx.lineTo(x - r * 0.5, y + r * 0.55);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      drawUnitHead(x, y - r * 0.75, r * 0.42, null);
+      ctx.strokeStyle = '#6d4c41';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.55, y + r * 0.45);
+      ctx.lineTo(x + r * 1.05, y - r * 0.85);
+      ctx.stroke();
+      ctx.fillStyle = '#b0bec5';
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.85, y - r * 0.75);
+      ctx.lineTo(x + r * 1.35, y - r * 0.95);
+      ctx.lineTo(x + r * 1.05, y - r * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    } else if (u.type === 1) {
+      drawUnitLegs(x, y, r, '#37474f');
+      ctx.fillStyle = '#78909c';
+      ctx.fillRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
+      ctx.strokeRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - r * 0.18, y - r * 0.35, r * 0.36, r * 0.95);
+      drawUnitHead(x, y - r * 0.8, r * 0.43, '#90a4ae');
+      ctx.fillStyle = shade(color, -15);
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.85, y + r * 0.05, r * 0.48, r * 0.68, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#cfd8dc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.55, y + r * 0.35);
+      ctx.lineTo(x + r * 1.25, y - r * 1.05);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd54a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.35, y + r * 0.05);
+      ctx.lineTo(x + r * 0.85, y + r * 0.35);
+      ctx.stroke();
+    } else if (u.type === 2) {
+      drawUnitLegs(x, y, r);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 0.55);
+      ctx.lineTo(x + r * 0.65, y + r * 0.55);
+      ctx.lineTo(x - r * 0.65, y + r * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawUnitHead(x, y - r * 0.72, r * 0.38, shade(color, -25));
       ctx.strokeStyle = '#8d6e63';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x + r + 2, y, r * 0.7, -Math.PI / 2, Math.PI / 2);
+      ctx.arc(x + r * 0.85, y - r * 0.05, r * 0.85, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.85, y - r * 0.9);
+      ctx.lineTo(x + r * 0.85, y + r * 0.8);
+      ctx.moveTo(x + r * 0.25, y);
+      ctx.lineTo(x + r * 1.55, y);
       ctx.stroke();
     } else if (u.type === 3) {
+      const step = u.state === 1 ? Math.sin(now / 85 + u.id) * 2 : 0;
+      ctx.strokeStyle = '#5d4037';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(x, y, r * 1.25, r * 0.85, 0, 0, 7);
+      for (const lx of [-0.75, -0.35, 0.35, 0.75]) {
+        ctx.moveTo(x + lx * r, y + r * 0.35);
+        ctx.lineTo(x + (lx + (lx > 0 ? step : -step) * 0.08) * r, y + r * 1.15);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.15, y - r * 0.25);
+      ctx.quadraticCurveTo(x - r * 1.75, y, x - r * 1.45, y + r * 0.75);
+      ctx.stroke();
+      ctx.fillStyle = '#8d6e63';
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.15, y, r * 1.2, r * 0.65, 0, 0, 7);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = shade(color, -30);
       ctx.beginPath();
-      ctx.arc(x + r * 0.9, y - r * 0.7, r * 0.45, 0, 7);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(x - r * 1.1, y + r * 0.5);
-      ctx.lineTo(x - r * 1.5, y + r * 0.9);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, 7);
+      ctx.moveTo(x + r * 0.55, y - r * 0.25);
+      ctx.lineTo(x + r * 0.85, y - r * 1.05);
+      ctx.lineTo(x + r * 1.2, y - r * 0.95);
+      ctx.lineTo(x + r * 0.95, y + r * 0.15);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = '#6d4c41';
+      ctx.beginPath();
+      ctx.ellipse(x + r * 1.15, y - r * 1.05, r * 0.48, r * 0.3, -0.2, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.95, y - r * 1.3);
+      ctx.lineTo(x + r * 1.0, y - r * 1.65);
+      ctx.lineTo(x + r * 1.15, y - r * 1.32);
+      ctx.fill();
+      ctx.fillStyle = '#263238';
+      ctx.beginPath();
+      ctx.arc(x + r * 1.32, y - r * 1.12, 1.2, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.25, y - r * 0.45, r * 0.65, r * 0.28, 0, 0, 7);
+      ctx.fill();
+      ctx.fillRect(x - r * 0.45, y - r * 1.15, r * 0.55, r * 0.75);
+      ctx.strokeRect(x - r * 0.45, y - r * 1.15, r * 0.55, r * 0.75);
+      drawUnitHead(x - r * 0.18, y - r * 1.45, r * 0.35, shade(color, -20));
+      ctx.strokeStyle = '#4e342e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.15, y - r * 0.45);
+      ctx.lineTo(x + r * 0.25, y + r * 0.45);
+      ctx.stroke();
+    } else if (u.type === 4) {
+      ctx.fillStyle = '#795548';
+      ctx.fillRect(x - r * 1.2, y + r * 0.25, r * 2.4, r * 0.55);
+      ctx.strokeRect(x - r * 1.2, y + r * 0.25, r * 2.4, r * 0.55);
+      drawWheel(x - r * 0.8, y + r * 0.9, r * 0.35);
+      drawWheel(x + r * 0.8, y + r * 0.9, r * 0.35);
+      ctx.strokeStyle = '#5d4037';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(x - r * 0.6, y + r * 0.6);
-      ctx.lineTo(x + r * 0.9, y - r * 0.9);
+      ctx.moveTo(x - r * 0.85, y + r * 0.3);
+      ctx.lineTo(x, y - r * 0.85);
+      ctx.lineTo(x + r * 0.85, y + r * 0.3);
+      ctx.moveTo(x - r * 0.45, y + r * 0.3);
+      ctx.lineTo(x + r * 0.45, y - r * 0.55);
       ctx.stroke();
-      ctx.fillStyle = '#5d4037';
+      ctx.strokeStyle = '#8d6e63';
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(x + r * 0.9, y - r * 0.9, r * 0.35, 0, 7);
+      ctx.moveTo(x - r * 0.85, y - r * 0.15);
+      ctx.lineTo(x + r * 0.85, y - r * 1.25);
+      ctx.stroke();
+      ctx.fillStyle = '#616161';
+      ctx.beginPath();
+      ctx.arc(x + r * 0.95, y - r * 1.3, r * 0.28, 0, 7);
       ctx.fill();
+      ctx.strokeStyle = '#4e342e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + r * 0.75, y - r * 1.05, r * 0.38, 0, Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillRect(x - r * 1.1, y + r * 0.3, r * 0.35, r * 0.45);
+    } else {
+      drawWheel(x - r * 0.75, y + r * 0.75, r * 0.34);
+      drawWheel(x + r * 0.75, y + r * 0.75, r * 0.34);
+      ctx.fillStyle = '#795548';
+      ctx.fillRect(x - r * 1.1, y + r * 0.15, r * 2.2, r * 0.55);
+      ctx.strokeRect(x - r * 1.1, y + r * 0.15, r * 2.2, r * 0.55);
+      ctx.strokeStyle = '#5d4037';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.85, y + r * 0.2);
+      ctx.lineTo(x - r * 0.65, y - r * 0.75);
+      ctx.moveTo(x + r * 0.85, y + r * 0.2);
+      ctx.lineTo(x + r * 0.65, y - r * 0.75);
+      ctx.stroke();
+      ctx.fillStyle = shade(color, -20);
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.05, y - r * 0.65);
+      ctx.lineTo(x, y - r * 1.35);
+      ctx.lineTo(x + r * 1.05, y - r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4e342e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#6d4c41';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.35, y - r * 0.15);
+      ctx.lineTo(x + r * 1.25, y - r * 0.15);
+      ctx.stroke();
+      ctx.fillStyle = '#b0bec5';
+      ctx.beginPath();
+      ctx.moveTo(x + r * 1.15, y - r * 0.45);
+      ctx.lineTo(x + r * 1.65, y - r * 0.15);
+      ctx.lineTo(x + r * 1.15, y + r * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#616161';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
     if (u.hp < def.maxHp) {
-      drawBar(u.x - 11, u.y - r - 10, 22, 3.5, u.hp / def.maxHp, null);
+      const barW = u.type >= 3 ? 28 : 22;
+      drawBar(u.x - barW / 2, u.y - r - 12, barW, 3.5, u.hp / def.maxHp, null);
     }
     if (u.carryType >= 0 && u.carryAmt > 0) {
       ctx.fillStyle = CARRY_COLORS[u.carryType];
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
       ctx.lineWidth = 1;
-      ctx.fillRect(u.x - 3.5, u.y - r - 19, 7, 7);
-      ctx.strokeRect(u.x - 3.5, u.y - r - 19, 7, 7);
+      ctx.fillRect(u.x - 3.5, u.y - r - 21, 7, 7);
+      ctx.strokeRect(u.x - 3.5, u.y - r - 21, 7, 7);
     }
   }
 }
@@ -2236,6 +2706,13 @@ document.getElementById('btnCommandMode').onclick = () => {
   setCommandMode(!commandMode);
   sound.click();
 };
+document.getElementById('btnEndGame').onclick = () => {
+  if (window.confirm('Spiel wirklich für alle beenden?')) {
+    send({ t: 'end' });
+    sound.click();
+  }
+};
+document.getElementById('btnWakeLock').onclick = toggleWakeLock;
 document.getElementById('btnRestartGame').onclick = () => {
   if (window.confirm('Spiel wirklich neu starten? Alle Spieler gehen zurück in die Lobby.')) {
     send({ t: 'restart' });

@@ -108,6 +108,8 @@ async function main() {
     assert(state.resources.length > 0, 'keine sichtbaren Ressourcen');
     assert(state.fog && state.fog.data.length > 0, 'Nebel fehlt im WebSocket-Snapshot');
     assert(state.players[0].upgrades && state.players[0].upgrades.tools === false, 'Upgrades fehlen im Snapshot');
+    assert.strictEqual(state.players[0].stage, 1, 'Startstufe fehlt im Snapshot');
+    assert.strictEqual(state.players[0].upgrades.weapons, false);
     console.log('  ok - Spielstart mit individuellen Nebel-Snapshots für alle Clients');
 
     const ownState = await c1.waitFor((m) => m.t === 'state' && m.phase === 'playing');
@@ -171,6 +173,14 @@ async function main() {
     await new Promise((r) => setTimeout(r, 600));
     assert.strictEqual(c2.ws.readyState, 1, 'Verbindung nach großer Client-Nachricht geschlossen');
     console.log('  ok - große Client-Nachricht (>64KB, maskiert) wird verarbeitet');
+
+    c2.send({ t: 'end' });
+    await new Promise((r) => setTimeout(r, 250));
+    assert(!c2.messages.some((m) => m.t === 'state' && m.phase === 'gameover'), 'Nicht-Host konnte das Spiel beenden');
+    c1.send({ t: 'end' });
+    const ended = await c2.waitFor((m) => m.t === 'state' && m.phase === 'gameover');
+    assert(ended.endReason && ended.endReason.includes('Anna'), 'Host-Beenden ohne Begründung');
+    console.log('  ok - nur der Host darf beenden; Ende geht mit Begründung an alle');
 
     c1.send({ t: 'restart' });
     const lobbyAgain = await c2.waitFor((m) => m.t === 'lobby' && m.phase === 'lobby');
