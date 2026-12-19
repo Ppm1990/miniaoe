@@ -127,6 +127,11 @@ function createApp(options = {}) {
           return;
         }
         broadcastSnapshot();
+      } else if (msg.t === 'end') {
+        if (playerId == null || playerId !== hostId() || game.phase !== 'playing') return;
+        const err = Game.endGame(game, playerId);
+        if (err) send(conn, { t: 'error', msg: err });
+        broadcastSnapshot();
       } else if (msg.t === 'restart') {
         if (playerId == null || playerId !== hostId()) return;
         if (game.phase === 'lobby') return;
