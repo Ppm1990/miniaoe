@@ -44,14 +44,18 @@ node server/server.js        # oder: npm start
 
 **Variante A – Web-Editor (Stack-YAML einfügen):**
 
-1. Auf dem Docker-Host das Image einmal bauen:
+1. Auf dem Docker-Host – also der Maschine, deren Docker-Daemon Portainer verwaltet – das Image einmal bauen:
    ```bash
    git clone https://github.com/Ppm1990/miniaoe.git
    cd miniaoe
+   git checkout vibe/miniaoe-b3efa4   # bis der PR gemergt ist; danach reicht main
    docker build -t mini-aoe:latest .
+   docker images | grep mini-aoe      # Kontrolle: mini-aoe:latest muss auftauchen
    ```
-2. In Portainer: **Stacks → Add stack → Web editor**, Namen vergeben (z. B. `miniaoe`), den Inhalt von [`portainer.yml`](portainer.yml) einfügen → **Deploy the stack**.
+2. In Portainer: **Stacks → Add stack → Web editor**, Namen vergeben (z. B. `miniaoe`), den Inhalt von [`portainer.yml`](portainer.yml) einfügen → **Deploy the stack**. Die Datei setzt `pull_policy: never`, damit Portainer das lokale Image verwendet und nicht versucht, aus einer Registry zu ziehen.
 3. Das Spiel läuft danach auf Port **3000** des Hosts (im WLAN über `http://<Host-IP>:3000` erreichbar).
+
+**Fehler „pull access denied for mini-aoe“:** Das Image existiert nicht auf dem Docker-Host. Schritt 1 auf genau der Maschine nachholen, deren Docker Portainer verwaltet (bei Remote-/Edge-Agents auf dem Agent-Host), dann den Stack erneut deployen.
 
 **Variante B – Repository (Portainer klont und baut selbst):**
 
