@@ -40,10 +40,26 @@ const BASE_LAYOUT = [
   { type: 'gold', x: 330, y: -140 },
 ];
 
-function getSpawnPoints(count, mapSize) {
-  const table = SPAWNS[count] || SPAWNS[6];
-  const scale = mapSize / 2800;
-  return table.slice(0, count).map(([x, y]) => ({ x: x * scale, y: y * scale }));
+function getSpawnPoints(game, count) {
+  const mapSize = game.mapSize;
+  const center = mapSize / 2;
+  if (count === 1) return [{ x: center, y: center }];
+  if (game.config.randomSpawns === false) {
+    const table = SPAWNS[count] || SPAWNS[6];
+    const scale = mapSize / 2800;
+    return table.slice(0, count).map(([x, y]) => ({ x: x * scale, y: y * scale }));
+  }
+  const offset = rand(game) * Math.PI * 2;
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const angle = offset + (i / count) * Math.PI * 2 + (rand(game) - 0.5) * 0.16;
+    const radius = mapSize * (0.34 + (rand(game) - 0.5) * 0.06);
+    points.push({
+      x: clamp(center + Math.cos(angle) * radius, mapSize * 0.12, mapSize * 0.88),
+      y: clamp(center + Math.sin(angle) * radius, mapSize * 0.12, mapSize * 0.88),
+    });
+  }
+  return points;
 }
 
 function tryPlaceNode(game, type, x, y, gap) {
@@ -74,8 +90,25 @@ function tryPlaceNode(game, type, x, y, gap) {
   return id;
 }
 
+function ensureResourceMinimum(game, type, minCount, spawns) {
+  let count = [...game.resources.values()].filter((r) => r.type === type).length;
+  const areaScale = (game.mapSize / 2800) ** 2;
+  const maxTries = Math.round(2000 * areaScale);
+  let tries = 0;
+  while (count < minCount && tries < maxTries) {
+    tries++;
+    const x = 80 + rand(game) * (game.mapSize - 160);
+    const y = 80 + rand(game) * (game.mapSize - 160);
+    if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 450)) continue;
+    if (tryPlaceNode(game, type, x, y, 10)) count++;
+  }
+}
+
 function generateResources(game, spawns) {
   const c = game.mapSize / 2;
+  const areaScale = (game.mapSize / 2800) ** 2;
+  const randomTarget = Math.round(140 * areaScale);
+  const randomTries = Math.round(2400 * areaScale);
   for (const s of spawns) {
     const angle = Math.atan2(c - s.y, c - s.x);
     const cos = Math.cos(angle);
@@ -86,7 +119,7 @@ function generateResources(game, spawns) {
       tryPlaceNode(game, item.type, x, y, 6);
     }
   }
-  const ringCount = 96;
+  const ringCount = Math.round(96 * areaScale);
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2 + rand(game) * 0.25;
     const radius = 240 + rand(game) * 200;
@@ -97,7 +130,7 @@ function generateResources(game, spawns) {
   }
   let placed = 0;
   let tries = 0;
-  while (placed < 140 && tries < 2400) {
+  while (placed < randomTarget && tries < randomTries) {
     tries++;
     const x = 80 + rand(game) * (game.mapSize - 160);
     const y = 80 + rand(game) * (game.mapSize - 160);
@@ -113,6 +146,7 @@ function generateResources(game, spawns) {
     const type = ['tree', 'tree', 'tree', 'berry', 'gold', 'stone', 'iron'][Math.floor(rand(game) * 7)];
     if (tryPlaceNode(game, type, x, y, 12)) placed++;
   }
+  ensureResourceMinimum(game, 'gold', Math.round(30 * areaScale), spawns);
   generateForests(game, spawns);
 }
 
@@ -150,9 +184,12 @@ function generateForests(game, spawns) {
   let forestCount = belts.count;
   const gaps = belts.gaps;
   const target = Math.round((game.mapSize * game.mapSize) / 26000);
+  const areaScale = (game.mapSize / 2800) ** 2;
+  const maxClusters = Math.round(36 * areaScale);
+  const maxTries = Math.round(3600 * areaScale);
   let clusters = 0;
   let tries = 0;
-  while (forestCount < target && clusters < 36 && tries < 3600) {
+  while (forestCount < target && clusters < maxClusters && tries < maxTries) {
     tries++;
     const x = 150 + rand(game) * (game.mapSize - 300);
     const y = 150 + rand(game) * (game.mapSize - 300);
