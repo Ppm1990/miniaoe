@@ -23,6 +23,7 @@
   #topbtns { display: flex; gap: 6px; margin-left: 6px; }
   .iconbtn { background: #2c343d; border: 1px solid var(--edge); color: var(--text); border-radius: 8px; width: 32px; height: 32px; font-size: 16px; cursor: pointer; }
   .iconbtn:hover { background: #3a4450; }
+  .iconbtn.active { background: var(--accent); color: #20260c; border-color: var(--accent); }
   #minimap { position: fixed; top: 56px; right: 8px; z-index: 5; cursor: crosshair; }
   #banner { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 18px; font-size: 16px; font-weight: 600; border-color: #ff5252; }
   #ghostHint { position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 16px; font-size: 15px; display: none; border-color: var(--accent); }
@@ -68,6 +69,8 @@
   <span class="res"><span class="dot food"></span><span id="resFood">0</span></span>
   <span class="res"><span class="dot gold"></span><span id="resGold">0</span></span>
   <span id="topbtns">
+    <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
+    <button class="iconbtn hidden" id="btnRestartGame" title="Spiel neu starten (nur Host)">↻</button>
     <button class="iconbtn" id="btnHelp" title="Hilfe (H)">?</button>
     <button class="iconbtn" id="btnMute" title="Ton an/aus (M)">🔊</button>
   </span>
@@ -128,6 +131,7 @@ const camera = { x: 1400, y: 1400, zoom: 1 };
 let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
+let commandMode = false;
 let mousePos = null;
 let middleDrag = null;
 let mouseDownInfo = null;
@@ -428,6 +432,7 @@ function showJoinScreen() {
     <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
     <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
     <div id="overlayMsg" style="color:#ff8a80;min-height:22px;margin-top:8px;font-size:14px"></div>
+    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Verbindungsverlust oder Reload einfach <b>denselben Namen</b> eingeben – du bekommst deinen Platz im laufenden Spiel zurück (2 Min. Gnadenfrist). Der Host kann mit <b>↻</b> oben jederzeit neu starten.</p>
     <h2>So wird gespielt</h2>
     <div class="keys">
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
@@ -566,6 +571,9 @@ function toggleHelp() {
       <b>Esc</b><span>Abbrechen / Auswahl aufheben</span>
       <b>M</b><span>Ton an/aus</span>
       <b>Touch</b><span>iPad/Tablet: <b>Tippen</b> = auswählen · <b>Finger ziehen</b> = Rechteck-Auswahl · <b>Lange drücken (½ Sek.)</b> = Befehl wie Rechtsklick (bewegen / sammeln / angreifen / Sammelpunkt / Bauhilfe) · <b>Zwei Finger ziehen</b> = Kamera bewegen · <b>Auseinanderziehen</b> = Zoom · <b>Minimap antippen</b> = Kamera dorthin springen. Beim Bauen: Gebäude-Button antippen, dann auf die Karte tippen – „✕ Abbrechen“ bricht ab.</span>
+      <b>👉</b><span><b>Befehls-Modus</b> (ersetzt die rechte Maustaste, ideal auf Touch): 👉 oben antippen, dann das Ziel antippen – Boden = bewegen · Baum/Beeren/Gold = sammeln · Gegner = angreifen · eigenes Gebäude = Sammelpunkt. Führt genau <b>einen</b> Befehl aus und schaltet sich dann aus. <b>Graue Buttons unten = es fehlen Ressourcen</b> (Stand oben in der Leiste) – erst sammeln.</span>
+      <b>↻ (Host)</b><span>Spiel <b>jederzeit</b> neu starten – alle gehen zurück in die Lobby (mit Rückfrage). Steht oben in der Leiste, nur für den Host sichtbar.</span>
+      <b>Wiederbeitritt</b><span>Nach Verbindungsverlust oder Reload: Seite neu laden und <b>denselben Namen</b> eingeben – du übernimmst deinen Platz im laufenden Spiel wieder (Gnadenfrist 2 Minuten, siehe Meldungen).</span>
     </div>
     <h2>Tipps</h2>
     <ul>
@@ -610,6 +618,10 @@ function updateTopbar() {
   const nameEl = document.getElementById('myname');
   nameEl.textContent = p.name + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
+  const arr = [...curSnap.players.values()];
+  const isHost = arr.length > 0 && arr[0].id === myId;
+  document.getElementById('btnRestartGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
+  document.getElementById('btnCommandMode').classList.toggle('hidden', gameScreen !== 'playing');
 }
 
 function costHtml(cost) {
@@ -650,6 +662,9 @@ function addTrainButton(bar, b, unitType, hotkey) {
     (inQueue.length > 0 ? `<span class="queue">${inQueue.length}x in Auftrag${first ? ' – ' + first[1] + '%' : ''}</span>` : '');
   const p = me();
   btn.disabled = !b.complete || b.queue.length >= 5 || !canAfford(def.cost) || !p || !p.alive;
+  if (btn.disabled && p && p.alive && b.complete && b.queue.length < 5 && !canAfford(def.cost)) {
+    btn.title = 'Nicht genug Ressourcen – erst mit Dorfbewohnern sammeln: 👉 Befehls-Modus, dann Baum/Beeren/Gold antippen.';
+  }
   btn.onclick = () => {
     send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
     sound.click();
@@ -664,6 +679,9 @@ function addBuildButton(bar) {
   btn.innerHTML = `<span class="hk">B</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
   const p = me();
   btn.disabled = !canAfford(def.cost) || !p || !p.alive;
+  if (btn.disabled && p && p.alive && !canAfford(def.cost)) {
+    btn.title = 'Nicht genug Holz (175 nötig) – erst Bäume sammeln: Dorfbewohner auswählen, 👉 Befehls-Modus, dann Baum antippen.';
+  }
   btn.onclick = () => {
     startPlacement();
     sound.click();
@@ -692,6 +710,10 @@ function updateButtons() {
       else if (b.type === 1) {
         addTrainButton(bar, b, 1, '1');
         addTrainButton(bar, b, 2, '2');
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '💡 Dorfbewohner erstellt die Basis (Basis antippen). Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Baum/Beeren antippen.';
+        bar.appendChild(info);
       }
       if (!b.complete) {
         const info = document.createElement('div');
@@ -928,11 +950,26 @@ function anyVillagerSelected() {
   return false;
 }
 
+function setCommandMode(on) {
+  commandMode = on;
+  const btn = document.getElementById('btnCommandMode');
+  btn.classList.toggle('active', on);
+  const hint = document.getElementById('ghostHint');
+  if (on) {
+    if (placementMode) cancelPlacement();
+    hint.innerHTML = '👉 <b>Befehls-Modus</b>: jetzt Ziel antippen/klicken – Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigenes Gebäude = Sammelpunkt · 👉 nochmal = abbrechen';
+    hint.style.display = 'block';
+  } else if (!placementMode) {
+    hint.style.display = 'none';
+  }
+}
+
 function startPlacement() {
   if (!anyVillagerSelected()) {
     showError('Wähle zuerst Dorfbewohner aus (Tippen oder Drag).');
     return;
   }
+  if (commandMode) setCommandMode(false);
   placementMode = { type: 1 };
   const hint = document.getElementById('ghostHint');
   hint.innerHTML = '🏗️ Kaserne platzieren: auf die Karte tippen/klicken · <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>';
@@ -997,6 +1034,7 @@ function fireLongPress(p) {
     cancelPlacement();
     return;
   }
+  if (commandMode) setCommandMode(false);
   if (gameScreen === 'playing') {
     issueRightClick(w);
     if (navigator.vibrate) {
@@ -1123,6 +1161,13 @@ window.addEventListener('pointerup', (e) => {
     }
     if (e.button !== 0 || !mouseDownInfo) return;
     const w = screenToWorld(e.clientX, e.clientY);
+    if (commandMode) {
+      setCommandMode(false);
+      mouseDownInfo = null;
+      selectionDrag = null;
+      if (gameScreen === 'playing') issueRightClick(w);
+      return;
+    }
     if (mouseDownInfo.dragging && selectionDrag) boxSelect({ x: selectionDrag.wx, y: selectionDrag.wy }, w, mouseDownInfo.shift || e.shiftKey);
     else if (gameScreen === 'playing') clickSelect(w, mouseDownInfo.shift || e.shiftKey);
     mouseDownInfo = null;
@@ -1145,6 +1190,12 @@ window.addEventListener('pointerup', (e) => {
   if (p.gestureUsed || p.longPressFired) return;
   if (gameScreen !== 'playing') return;
   const w = screenToWorld(e.clientX, e.clientY);
+  if (commandMode) {
+    setCommandMode(false);
+    selectionDrag = null;
+    issueRightClick(w);
+    return;
+  }
   if (placementMode) {
     tryPlaceAt(w);
     return;
@@ -1183,6 +1234,7 @@ window.addEventListener('keydown', (e) => {
   const overlayHidden = overlayEl.classList.contains('hidden');
   if (e.code === 'Escape') {
     if (placementMode) cancelPlacement();
+    if (commandMode) setCommandMode(false);
     if (!overlayHidden && gameScreen === 'playing') overlayEl.classList.add('hidden');
     selectedUnits = new Set();
     selectedBuilding = null;
@@ -1687,6 +1739,16 @@ window.addEventListener('resize', resize);
 showJoinScreen();
 connect();
 document.getElementById('btnHelp').onclick = toggleHelp;
+document.getElementById('btnCommandMode').onclick = () => {
+  setCommandMode(!commandMode);
+  sound.click();
+};
+document.getElementById('btnRestartGame').onclick = () => {
+  if (window.confirm('Spiel wirklich neu starten? Alle Spieler gehen zurück in die Lobby.')) {
+    send({ t: 'restart' });
+    sound.click();
+  }
+};
 document.getElementById('btnMute').onclick = toggleMute;
 document.getElementById('btnMute').textContent = sound.isMuted() ? '🔇' : '🔊';
 wireMinimap();

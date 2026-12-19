@@ -121,12 +121,26 @@ async function main() {
     c4.close();
     console.log('  ok - Join während des Spiels wird abgelehnt');
 
+    const claraWelcome = await c3.waitFor((m) => m.t === 'welcome');
     c3.close();
     const evState = await c1.waitFor(
-      (m) => m.t === 'state' && Array.isArray(m.events) && m.events.some((e) => String(e[2]).includes('Clara'))
+      (m) => m.t === 'state' && Array.isArray(m.events) && m.events.some((e) => String(e[2]).includes('Clara') && String(e[2]).includes('offline'))
     );
-    assert(evState, 'kein Verlassen-Event empfangen');
-    console.log('  ok - Disconnect eliminiert Spieler mit Event an alle');
+    assert(evState, 'kein Offline-Event empfangen');
+    const claraOffline = evState.players.find((p) => p.name === 'Clara');
+    assert(claraOffline && claraOffline.alive === true && claraOffline.connected === false, 'Clara sollte in der Gnadenfrist noch leben');
+    console.log('  ok - Disconnect: Gnadenfrist statt sofortigem Ausscheiden');
+
+    const c5 = new TestClient(port);
+    clients.push(c5);
+    await c5.open;
+    c5.send({ t: 'join', name: 'Clara' });
+    const rejoinWelcome = await c5.waitFor((m) => m.t === 'welcome');
+    assert.strictEqual(rejoinWelcome.id, claraWelcome.id, 'Rejoin sollte denselben Platz uebernehmen');
+    const rejoinState = await c5.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    const claraBack = rejoinState.players.find((p) => p.name === 'Clara');
+    assert(claraBack && claraBack.connected === true, 'Clara sollte nach Rejoin wieder verbunden sein');
+    console.log('  ok - Wiederbeitritt mit gleichem Namen uebernimmt den Platz');
 
     c2.send('das ist kein json');
     c2.send({ t: 'cmd', c: { t: 'move', ids: 'kaputt', x: 1, y: 1 } });
@@ -152,6 +166,11 @@ async function main() {
     await new Promise((r) => setTimeout(r, 600));
     assert.strictEqual(c2.ws.readyState, 1, 'Verbindung nach großer Client-Nachricht geschlossen');
     console.log('  ok - große Client-Nachricht (>64KB, maskiert) wird verarbeitet');
+
+    c1.send({ t: 'restart' });
+    const lobbyAgain = await c2.waitFor((m) => m.t === 'lobby' && m.phase === 'lobby');
+    assert(lobbyAgain, 'kein Lobby-Broadcast nach Neustart mitten im Spiel');
+    console.log('  ok - Host kann mitten im Spiel neu starten (Zurück zur Lobby)');
   } finally {
     for (const c of clients) c.close();
     app.close();
