@@ -2,6 +2,7 @@ services:
   mini-aoe:
     build: .
     image: mini-aoe:latest
+    pull_policy: build
     container_name: mini-aoe
     ports:
       - "3000:3000"

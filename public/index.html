@@ -7,8 +7,10 @@
 <style>
   :root { --panel: rgba(20, 24, 28, 0.88); --edge: #3a4450; --text: #e8eef2; --accent: #ffd54a; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1f24; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1f24; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #game { position: fixed; inset: 0; cursor: default; touch-action: none; }
+  button, .bigbtn, .iconbtn, .cmdbtn { touch-action: manipulation; }
+  #minimap { touch-action: none; }
   .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
   .hidden { display: none !important; }
   #topbar { position: fixed; top: 8px; left: 8px; display: flex; gap: 12px; align-items: center; padding: 6px 10px; z-index: 5; font-size: 15px; }
@@ -126,9 +128,12 @@ const camera = { x: 1400, y: 1400, zoom: 1 };
 let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
-let mouseDown = null;
 let mousePos = null;
 let middleDrag = null;
+let mouseDownInfo = null;
+let selectionDrag = null;
+let pinchGesture = null;
+const pointers = new Map();
 const keysDown = new Set();
 
 const liveFx = [];
@@ -429,6 +434,7 @@ function showJoinScreen() {
       <b>Rechtsklick</b><span>Bewegen · Ressourcen sammeln · Gegner angreifen · Sammelpunkt setzen</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mausrad = Zoom · Leertaste = zur eigenen Basis</span>
       <b>1 / 2 / B</b><span>Einheiten ausbilden · Kaserne bauen · Esc = abbrechen</span>
+      <b>Touch</b><span>iPad/Tablet: Tippen = auswählen · Finger ziehen = Auswahl · Lange drücken = Befehl (wie Rechtsklick) · Zwei Finger = Kamera/Zoom</span>
     </div>
     <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐 und Gold 🪙 sammeln und zur Basis bringen. Dorfbewohner sammeln und bauen, die Kaserne bildet Soldaten aus. Wer zuletzt noch eine Basis hat, gewinnt!</p>
   </div>`;
@@ -481,6 +487,7 @@ function onLobby(msg) {
       <b>Rechtsklick</b><span>Bewegen · Sammeln · Angreifen · Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera · Mausrad = Zoom · Leertaste = zur Basis</span>
       <b>1 / 2 / B</b><span>Ausbilden · Kaserne bauen · Esc = abbrechen</span>
+      <b>Touch</b><span>iPad: Tippen = auswählen · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
     <p><b>Ziel:</b> Ressourcen zur Basis bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
   </div>`;
@@ -504,6 +511,10 @@ function enterGame() {
   updateTopbar();
   updateButtons();
   updateSelInfo();
+  if (navigator.maxTouchPoints > 0 && !localStorage.getItem('miniaoe-touch-hint')) {
+    localStorage.setItem('miniaoe-touch-hint', '1');
+    addFeedItem('📱 Touch-Steuerung: Tippen = auswählen · Finger ziehen = Auswahl-Rechteck · Lange drücken (½ Sek.) = Befehl wie Rechtsklick · Zwei Finger ziehen = Kamera · Pinch = Zoom', 0);
+  }
   sound.ready();
 }
 
@@ -554,6 +565,7 @@ function toggleHelp() {
       <b>B</b><span>Kaserne bauen (Dorfbewohner müssen ausgewählt sein)</span>
       <b>Esc</b><span>Abbrechen / Auswahl aufheben</span>
       <b>M</b><span>Ton an/aus</span>
+      <b>Touch</b><span>iPad/Tablet: <b>Tippen</b> = auswählen · <b>Finger ziehen</b> = Rechteck-Auswahl · <b>Lange drücken (½ Sek.)</b> = Befehl wie Rechtsklick (bewegen / sammeln / angreifen / Sammelpunkt / Bauhilfe) · <b>Zwei Finger ziehen</b> = Kamera bewegen · <b>Auseinanderziehen</b> = Zoom · <b>Minimap antippen</b> = Kamera dorthin springen. Beim Bauen: Gebäude-Button antippen, dann auf die Karte tippen – „✕ Abbrechen“ bricht ab.</span>
     </div>
     <h2>Tipps</h2>
     <ul>
@@ -918,13 +930,14 @@ function anyVillagerSelected() {
 
 function startPlacement() {
   if (!anyVillagerSelected()) {
-    showError('Wähle zuerst Dorfbewohner aus (Linksklick oder Drag).');
+    showError('Wähle zuerst Dorfbewohner aus (Tippen oder Drag).');
     return;
   }
   placementMode = { type: 1 };
   const hint = document.getElementById('ghostHint');
-  hint.textContent = '🏗️ Kaserne platzieren: Linksklick auf die Karte · Rechtsklick oder Esc zum Abbrechen';
+  hint.innerHTML = '🏗️ Kaserne platzieren: auf die Karte tippen/klicken · <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>';
   hint.style.display = 'block';
+  document.getElementById('btnCancelPlace').onclick = cancelPlacement;
 }
 
 function cancelPlacement() {
@@ -974,50 +987,184 @@ function toggleMute() {
   document.getElementById('btnMute').textContent = m ? '🔇' : '🔊';
 }
 
-canvas.addEventListener('mousedown', (e) => {
+function fireLongPress(p) {
+  p.timer = null;
+  if (p.moved || p.longPressFired || p.gestureUsed || !pointers.has(p.id)) return;
   if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
-  const w = screenToWorld(e.clientX, e.clientY);
-  if (e.button === 0) {
-    if (placementMode && gameScreen === 'playing') {
-      tryPlaceAt(w);
-      return;
-    }
-    mouseDown = { x: e.clientX, y: e.clientY, w, dragging: false, shift: e.shiftKey };
-  } else if (e.button === 1) {
-    e.preventDefault();
-    middleDrag = { x: e.clientX, y: e.clientY };
-  } else if (e.button === 2) {
-    if (placementMode) {
-      cancelPlacement();
-      return;
-    }
-    if (gameScreen === 'playing') issueRightClick(w);
-  }
-});
-
-window.addEventListener('mousemove', (e) => {
-  mousePos = { x: e.clientX, y: e.clientY };
-  if (middleDrag) {
-    camera.x -= (e.clientX - middleDrag.x) / camera.zoom;
-    camera.y -= (e.clientY - middleDrag.y) / camera.zoom;
-    middleDrag = { x: e.clientX, y: e.clientY };
-    clampCamera();
-  }
-  if (mouseDown && !mouseDown.dragging && Math.hypot(e.clientX - mouseDown.x, e.clientY - mouseDown.y) > 6) {
-    mouseDown.dragging = true;
-  }
-});
-
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 1) {
-    middleDrag = null;
+  p.longPressFired = true;
+  const w = screenToWorld(p.x, p.y);
+  if (placementMode) {
+    cancelPlacement();
     return;
   }
-  if (e.button !== 0 || !mouseDown) return;
+  if (gameScreen === 'playing') {
+    issueRightClick(w);
+    if (navigator.vibrate) {
+      try { navigator.vibrate(30); } catch (err) {}
+    }
+  }
+}
+
+function touchPointers() {
+  return [...pointers.values()].filter((p) => p.type !== 'mouse');
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
+  if (e.pointerType !== 'mouse') e.preventDefault();
+  const pos = { x: e.clientX, y: e.clientY };
+  mousePos = pos;
+  pointers.set(e.pointerId, { id: e.pointerId, type: e.pointerType, x: pos.x, y: pos.y, sx: pos.x, sy: pos.y, moved: false, longPressFired: false, gestureUsed: false, timer: null });
+
+  if (e.pointerType === 'mouse') {
+    const w = screenToWorld(pos.x, pos.y);
+    if (e.button === 0) {
+      if (placementMode && gameScreen === 'playing') {
+        tryPlaceAt(w);
+        return;
+      }
+      mouseDownInfo = { x: pos.x, y: pos.y, w, shift: e.shiftKey, dragging: false };
+    } else if (e.button === 1) {
+      e.preventDefault();
+      middleDrag = { x: pos.x, y: pos.y };
+    } else if (e.button === 2) {
+      if (placementMode) {
+        cancelPlacement();
+        return;
+      }
+      if (gameScreen === 'playing') issueRightClick(w);
+    }
+    return;
+  }
+
+  const touches = touchPointers();
+  if (touches.length === 2) {
+    for (const p of touches) {
+      if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+      p.gestureUsed = true;
+    }
+    selectionDrag = null;
+    mouseDownInfo = null;
+    const a = touches[0];
+    const b = touches[1];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const w = screenToWorld(mid.x, mid.y);
+    pinchGesture = { wx: w.x, wy: w.y, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: camera.zoom };
+  } else if (touches.length === 1) {
+    const p = touches[0];
+    p.timer = setTimeout(() => fireLongPress(p), 550);
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  const pos = { x: e.clientX, y: e.clientY };
+  mousePos = pos;
+  const p = pointers.get(e.pointerId);
+  if (p) {
+    p.x = pos.x;
+    p.y = pos.y;
+  }
+
+  if (e.pointerType === 'mouse') {
+    if (middleDrag) {
+      camera.x -= (pos.x - middleDrag.x) / camera.zoom;
+      camera.y -= (pos.y - middleDrag.y) / camera.zoom;
+      middleDrag = { x: pos.x, y: pos.y };
+      clampCamera();
+    }
+    if (mouseDownInfo && !mouseDownInfo.dragging && Math.hypot(pos.x - mouseDownInfo.x, pos.y - mouseDownInfo.y) > 6) {
+      mouseDownInfo.dragging = true;
+      selectionDrag = { sx: mouseDownInfo.x, sy: mouseDownInfo.y, cx: pos.x, cy: pos.y, wx: mouseDownInfo.w.x, wy: mouseDownInfo.w.y };
+    }
+    if (mouseDownInfo && mouseDownInfo.dragging && selectionDrag) {
+      selectionDrag.cx = pos.x;
+      selectionDrag.cy = pos.y;
+    }
+    return;
+  }
+
+  if (!p) return;
+  const touches = touchPointers();
+  if (pinchGesture && touches.length >= 2) {
+    const a = touches[0];
+    const b = touches[1];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const newZoom = Math.max(0.45, Math.min(2.2, pinchGesture.zoom * (dist / pinchGesture.dist)));
+    camera.zoom = newZoom;
+    camera.x = pinchGesture.wx - (mid.x - viewW / 2) / newZoom;
+    camera.y = pinchGesture.wy - (mid.y - viewH / 2) / newZoom;
+    clampCamera();
+    return;
+  }
+  if (p.gestureUsed || p.longPressFired) return;
+  if (!p.moved && Math.hypot(pos.x - p.sx, pos.y - p.sy) > 10) {
+    p.moved = true;
+    if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+    if (!placementMode && gameScreen === 'playing') {
+      const w = screenToWorld(p.sx, p.sy);
+      selectionDrag = { sx: p.sx, sy: p.sy, cx: pos.x, cy: pos.y, wx: w.x, wy: w.y };
+    }
+  }
+  if (p.moved && selectionDrag) {
+    selectionDrag.cx = pos.x;
+    selectionDrag.cy = pos.y;
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  const p = pointers.get(e.pointerId);
+
+  if (e.pointerType === 'mouse') {
+    pointers.delete(e.pointerId);
+    if (e.button === 1) {
+      middleDrag = null;
+      return;
+    }
+    if (e.button !== 0 || !mouseDownInfo) return;
+    const w = screenToWorld(e.clientX, e.clientY);
+    if (mouseDownInfo.dragging && selectionDrag) boxSelect({ x: selectionDrag.wx, y: selectionDrag.wy }, w, mouseDownInfo.shift || e.shiftKey);
+    else if (gameScreen === 'playing') clickSelect(w, mouseDownInfo.shift || e.shiftKey);
+    mouseDownInfo = null;
+    selectionDrag = null;
+    return;
+  }
+
+  if (!p) return;
+  if (p.timer) { clearTimeout(p.timer); p.timer = null; }
+  pointers.delete(e.pointerId);
+  const remaining = touchPointers();
+
+  if (pinchGesture) {
+    if (remaining.length < 2) {
+      pinchGesture = null;
+      for (const q of remaining) q.gestureUsed = true;
+    }
+    return;
+  }
+  if (p.gestureUsed || p.longPressFired) return;
+  if (gameScreen !== 'playing') return;
   const w = screenToWorld(e.clientX, e.clientY);
-  if (mouseDown.dragging) boxSelect(mouseDown.w, w, mouseDown.shift || e.shiftKey);
-  else if (gameScreen === 'playing') clickSelect(w, mouseDown.shift || e.shiftKey);
-  mouseDown = null;
+  if (placementMode) {
+    tryPlaceAt(w);
+    return;
+  }
+  if (p.moved && selectionDrag) {
+    boxSelect({ x: selectionDrag.wx, y: selectionDrag.wy }, w, false);
+    selectionDrag = null;
+  } else if (!p.moved) {
+    clickSelect(w, false);
+  }
+});
+
+window.addEventListener('pointercancel', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (p && p.timer) clearTimeout(p.timer);
+  pointers.delete(e.pointerId);
+  if (touchPointers().length < 2) pinchGesture = null;
+  selectionDrag = null;
+  mouseDownInfo = null;
+  middleDrag = null;
 });
 
 canvas.addEventListener('wheel', (e) => {
@@ -1071,15 +1218,21 @@ function wireMinimap() {
     camera.y = my * size;
     clampCamera();
   };
-  minimap.addEventListener('mousedown', (e) => {
+  minimap.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     dragging = true;
+    if (minimap.setPointerCapture) {
+      try { minimap.setPointerCapture(e.pointerId); } catch (err) {}
+    }
     jump(e);
   });
-  window.addEventListener('mousemove', (e) => {
+  minimap.addEventListener('pointermove', (e) => {
     if (dragging) jump(e);
   });
-  window.addEventListener('mouseup', () => {
+  minimap.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+  minimap.addEventListener('pointercancel', () => {
     dragging = false;
   });
   minimap.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1499,11 +1652,11 @@ function render(now) {
   drawFx(now);
   drawPlacementGhost();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (mouseDown && mouseDown.dragging && mousePos) {
-    const x = Math.min(mouseDown.x, mousePos.x);
-    const y = Math.min(mouseDown.y, mousePos.y);
-    const w = Math.abs(mousePos.x - mouseDown.x);
-    const h = Math.abs(mousePos.y - mouseDown.y);
+  if (selectionDrag && selectionDrag.cx !== undefined) {
+    const x = Math.min(selectionDrag.sx, selectionDrag.cx);
+    const y = Math.min(selectionDrag.sy, selectionDrag.cy);
+    const w = Math.abs(selectionDrag.cx - selectionDrag.sx);
+    const h = Math.abs(selectionDrag.cy - selectionDrag.sy);
     ctx.fillStyle = 'rgba(118,255,3,0.08)';
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#76ff03';
