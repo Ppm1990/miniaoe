@@ -15,6 +15,7 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – 
 - Echtzeit-Kämpfe: stehende Einheiten greifen Feinde in Reichweite **automatisch** an
 - Sieger ist, wer als Letzter noch eine Basis hat; Besiegte können als Zuschauer weiterspielen
 - Minimap, Auswahl per Drag-Rechteck, Sammelpunkte, Baustellen-Vorschau, Soundeffekte (abschaltbar)
+- **Touch-Steuerung für iPad/Tablets**: Tippen = auswählen, Finger ziehen = Rechteck-Auswahl, **langes Drücken = Rechtsklick-Befehl**, Zwei-Finger-Kamera und Pinch-Zoom
 
 ## Schnellstart
 
@@ -80,6 +81,7 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 | **Esc** | Platzierung abbrechen / Auswahl aufheben |
 | **H** | Hilfe einblenden |
 | **M** | Ton an/aus |
+| **Touch (iPad/Tablet)** | **Tippen** = auswählen · **Finger ziehen** = Rechteck-Auswahl · **Lange drücken (½ s)** = Befehl wie Rechtsklick (bewegen / sammeln / angreifen / Sammelpunkt / Bauhilfe) · **Zwei Finger ziehen** = Kamera · **Pinch** = Zoom · **Minimap antippen** = Kamera springt dorthin · Beim Bauen: Button antippen, dann auf die Karte tippen, „✕ Abbrechen“ bricht ab |
 
 ## Spielregeln
 
@@ -153,7 +155,7 @@ Getestet werden u. a.: Ressourcen sammeln, Ausbilden mit Kostenabzug, Kasernenba
 - **Verbindungsverlust = Ausscheiden** in der laufenden Runde (danach geht es in der Lobby weiter)
 - **Basis zerstörtern = raus** – es gibt keinen Basis-Neubau
 - Start schon ab **2 Spielern** möglich (zum Testen zu zweit); ausgewogen sind vor allem 3, 4 und 6 Spieler
-- Nur Maus/Tastatur-Bedienung (kein Touch)
+- Touch-Steuerung ist vorhanden (Tippen, langes Drücken, Zwei-Finger-Gesten) – auf sehr kleinen Displays bleibt Maus/Tastatur komfortabler
 
 ## Ideen für Erweiterungen
 
