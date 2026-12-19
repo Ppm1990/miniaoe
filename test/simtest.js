@@ -56,11 +56,11 @@ test('Lobby: 3 Spieler beitreten und Host startet', () => {
   assert.strictEqual(game.phase, 'playing');
   for (const p of players(game)) {
     assert(p.baseId, 'Basis fehlt');
-    assert.strictEqual(p.wood, 400);
-    assert.strictEqual(p.food, 400);
-    assert.strictEqual(p.gold, 200);
-    assert.strictEqual(p.stone, 200);
-    assert.strictEqual(p.iron, 50);
+    assert.strictEqual(p.wood, 200);
+    assert.strictEqual(p.food, 200);
+    assert.strictEqual(p.gold, 100);
+    assert.strictEqual(p.stone, 100);
+    assert.strictEqual(p.iron, 0);
     assert.strictEqual(p.stage, 1);
     assert.strictEqual(p.upgrades.weapons, false);
     assert.strictEqual(unitsOf(game, p.id).length, 3);
@@ -68,7 +68,7 @@ test('Lobby: 3 Spieler beitreten und Host startet', () => {
   assert(game.resources.size > 40, 'zu wenige Ressourcen: ' + game.resources.size);
 });
 
-test('Ressourcen: hohe Startvorräte, Erträge und Traglast', () => {
+test('Ressourcen: ergiebige Karte und große Traglast bei unverändertem Start', () => {
   const game = makeGame(2);
   assert.strictEqual(game.config.unitTypes.villager.gatherRate, 6);
   assert.strictEqual(game.config.unitTypes.villager.carryCapacity, 20);
@@ -78,11 +78,11 @@ test('Ressourcen: hohe Startvorräte, Erträge und Traglast', () => {
   assert.strictEqual(game.config.resourceTypes.iron.amount, 360);
   Game.startGame(game);
   const p1 = players(game)[0];
-  assert.strictEqual(p1.wood, 400);
-  assert.strictEqual(p1.food, 400);
-  assert.strictEqual(p1.gold, 200);
-  assert.strictEqual(p1.stone, 200);
-  assert.strictEqual(p1.iron, 50);
+  assert.strictEqual(p1.wood, 200);
+  assert.strictEqual(p1.food, 200);
+  assert.strictEqual(p1.gold, 100);
+  assert.strictEqual(p1.stone, 100);
+  assert.strictEqual(p1.iron, 0);
 });
 
 test('Start mit zu wenigen Spielern wird abgelehnt', () => {
@@ -149,7 +149,7 @@ test('Ausbilden: Basis produziert Dorfbewohner und zieht Kosten ab', () => {
   const before = unitsOf(game, p1.id).length;
   const err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: base.id, unitType: 'villager' });
   assert.strictEqual(err, null);
-  assert.strictEqual(p1.food, 350);
+  assert.strictEqual(p1.food, 150);
   run(game, 10);
   assert.strictEqual(unitsOf(game, p1.id).length, before + 1);
 });
@@ -187,7 +187,7 @@ test('Bauen: Kaserne entsteht und bildet Soldaten aus', () => {
     }
   }
   assert(placed, 'kein gueltiger Bauplatz gefunden');
-  assert.strictEqual(p1.wood, 225);
+  assert.strictEqual(p1.wood, 25);
   run(game, 40);
   const barracks = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'barracks');
   assert(barracks, 'Kaserne fehlt');
@@ -326,7 +326,7 @@ test('Stein sammeln: Dorfbewohner bringt Stein zur Basis', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
-  assert.strictEqual(p1.stone, 200);
+  assert.strictEqual(p1.stone, 100);
   const villager = unitsOf(game, p1.id)[0];
   const stone = [...game.resources.values()]
     .filter((r) => r.type === 'stone')
@@ -347,7 +347,7 @@ test('Mauer: kostet Stein und wird fertig gebaut', () => {
   const base = game.buildings.get(p1.baseId);
   const pos = buildWallAt(game, p1, villager, base);
   assert(pos, 'kein Mauernplatz gefunden');
-  assert.strictEqual(p1.stone, 190);
+  assert.strictEqual(p1.stone, 90);
   run(game, 15);
   const wall = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'wall');
   assert(wall && wall.complete, 'Mauer nicht fertig gebaut');
@@ -390,7 +390,7 @@ test('Bau-Warteschlange: Dorfbewohner bauen mehrere Mauern nacheinander ab', () 
   const base = game.buildings.get(p1.baseId);
   const placed = placeWalls(game, p1, villager, base, 3);
   assert(placed >= 2, 'zu wenige Mauern platziert: ' + placed);
-  assert.strictEqual(p1.stone, 200 - placed * 10);
+  assert.strictEqual(p1.stone, 100 - placed * 10);
   assert.strictEqual(villager.buildQueue.length + 1, placed, 'Warteschlange unvollständig');
   run(game, 90);
   const walls = [...game.buildings.values()].filter((b) => b.owner === p1.id && b.type === 'wall' && b.complete);
@@ -640,15 +640,15 @@ test('Abriss: Bauabbruch erstattet voll, fertige Gebäude zu 25 Prozent', () => 
     }
   }
   assert.strictEqual(sites.length, 2, 'zwei Testbaustellen nicht platzierbar');
-  assert.strictEqual(p1.stone, 180);
+  assert.strictEqual(p1.stone, 80);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: sites[0] }), null);
-  assert.strictEqual(p1.stone, 190);
+  assert.strictEqual(p1.stone, 90);
   assert.strictEqual(villager.order.siteId, sites[1], 'Bau-Warteschlange wurde beim Abbruch nicht fortgesetzt');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: sites[1] }), null);
-  assert.strictEqual(p1.stone, 200);
+  assert.strictEqual(p1.stone, 100);
   const wall = Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: wall.id }), null);
-  assert.strictEqual(p1.stone, 202);
+  assert.strictEqual(p1.stone, 102);
   const base = game.buildings.get(p1.baseId);
   const err = Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: base.id });
   assert(err && err.includes('Basis'), 'Basis konnte abgerissen werden');

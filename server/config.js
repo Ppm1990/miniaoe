@@ -12,7 +12,7 @@ const CONFIG = {
   rejoinGraceMs: 120000,
   fogEnabled: true,
   fogCellSize: 70,
-  startingResources: { wood: 400, food: 400, gold: 200, stone: 200, iron: 50 },
+  startingResources: { wood: 200, food: 200, gold: 100, stone: 100, iron: 0 },
   startingVillagers: 3,
   colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'],
   ages: {
