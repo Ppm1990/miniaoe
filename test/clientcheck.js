@@ -32,13 +32,14 @@ const jsSource = m[1];
 try {
   const start = jsSource.indexOf('const UNIT_DEFS');
   const end = jsSource.indexOf('const INTERP_DELAY');
-  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS };')();
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS, UNIT_UPGRADE_DEFS };')();
   for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
     const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Einheit fehlt: ' + key);
     assert.deepStrictEqual(client.cost, def.cost, 'Einheitenkosten unterscheiden sich: ' + key);
     assert.strictEqual(client.maxHp, def.hp, 'HP unterscheiden sich: ' + key);
     assert.strictEqual(client.stage || 1, def.stage || 1, 'Stufe unterscheidet sich: ' + key);
+    assert.strictEqual(client.upgradeCost || 0, def.upgradeCost || 0, 'Einzelupgrade-Kosten unterscheiden sich: ' + key);
   }
   for (const [key, def] of Object.entries(CONFIG.buildingTypes)) {
     const client = Object.values(defs.BUILDING_DEFS).find((d) => d.key === key);
@@ -47,12 +48,19 @@ try {
     assert.strictEqual(client.maxHp, def.hp, 'Gebäude-HP unterscheiden sich: ' + key);
     assert.strictEqual(client.stage || 1, def.stage || 1, 'Gebäudestufe unterscheidet sich: ' + key);
   }
-  for (const stage of [2, 3]) {
+  for (const stage of Object.keys(CONFIG.ages)) {
     assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
+    assert.strictEqual(defs.AGE_DEFS[stage].name, CONFIG.ages[stage].name, 'Stufenname unterscheidet sich: ' + stage);
   }
   for (const [key, def] of Object.entries(CONFIG.upgrades)) {
     assert.deepStrictEqual(defs.UPGRADE_DEFS[key].cost, def.cost, 'Upgrade-Kosten unterscheiden sich: ' + key);
     assert.strictEqual(defs.UPGRADE_DEFS[key].stage, def.stage, 'Upgrade-Stufe unterscheidet sich: ' + key);
+  }
+  assert.strictEqual(defs.UNIT_UPGRADE_DEFS.maxLevel, CONFIG.unitUpgrades.maxLevel);
+  assert.deepStrictEqual(defs.UNIT_UPGRADE_DEFS.levelStages, CONFIG.unitUpgrades.levelStages);
+  assert.deepStrictEqual(defs.UNIT_UPGRADE_DEFS.costSteps, CONFIG.unitUpgrades.costSteps);
+  for (const track of ['armor', 'damage']) {
+    assert.strictEqual(defs.UNIT_UPGRADE_DEFS[track].costMultiplier, CONFIG.unitUpgrades[track].costMultiplier);
   }
   console.log('  ok - Client- und Server-Definitionen für Kosten, HP und Stufen sind synchron');
 } catch (e) {
@@ -67,7 +75,9 @@ if (fnStart < 0 || fnEnd < 0) {
   console.error('  FAIL - decodeSnapshot im Client nicht auffindbar');
 } else {
   try {
-    const decodeSnapshot = new Function(jsSource.slice(fnStart, fnEnd) + '\nreturn decodeSnapshot;')();
+    const defsStart = jsSource.indexOf('const UNIT_DEFS');
+    const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+    const decodeSnapshot = new Function(jsSource.slice(defsStart, defsEnd) + jsSource.slice(fnStart, fnEnd) + '\nreturn decodeSnapshot;')();
     const sample = {
       tick: 1,
       phase: 'playing',
@@ -75,7 +85,8 @@ if (fnStart < 0 || fnEnd < 0) {
       winner: null,
       endReason: '🏁 Testende',
       players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } }],
-      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0], [3, 1, 6, 160, 160, 90, -1, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0]],
+      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2]],
+      bombards: [[5, 500, 600, 55]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
@@ -114,6 +125,12 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.units.get(3).type !== 6 || snap.units.get(4).type !== 7) {
       throw new Error('Berittener-Bogenschütze-/Lanzenträger-Dekodierung fehlerhaft');
+    }
+    if (snap.units.get(2).maxHp !== 220 || snap.units.get(2).armorLevel !== 3 || snap.units.get(2).damageLevel !== 2) {
+      throw new Error('Einzelupgrade-Dekodierung fehlerhaft');
+    }
+    if (snap.units.get(5).damageLevel !== 2 || !snap.bombards.get(5) || snap.bombards.get(5).x !== 500 || snap.bombards.get(5).radius !== 55) {
+      throw new Error('Beschusskreis-Dekodierung fehlerhaft');
     }
     console.log('  ok - Snapshot-Dekodierung: Gebäude, Einheiten, Stufen und Nebel korrekt');
   } catch (e) {
@@ -162,6 +179,8 @@ try {
     'selectedUnits',
     'selectedBuilding',
     'hitTest',
+    'formationMode',
+    'setFormationMode',
     'barrageMode',
     'setBarrageMode',
     'send',
@@ -178,6 +197,8 @@ try {
     new Set([1]),
     null,
     () => null,
+    null,
+    () => {},
     true,
     () => {},
     (msg) => sent.push(msg),
@@ -195,6 +216,41 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Katapult-Zielbefehl: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function issueRightClick');
+  const end = jsSource.indexOf('function anyVillagerSelected');
+  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', jsSource.slice(start, end) + '\nreturn issueRightClick;');
+  const sent = [];
+  let cleared = 'nicht aufgerufen';
+  const issue = factory(
+    { units: new Map([[1, { id: 1, owner: 1, type: 1, x: 100, y: 100 }], [2, { id: 2, owner: 1, type: 1, x: 200, y: 100 }], [3, { id: 3, owner: 1, type: 1, x: 300, y: 100 }]]) },
+    'playing',
+    () => ({ alive: true }),
+    new Set([1, 2, 3]),
+    null,
+    () => null,
+    'line',
+    (mode) => { cleared = mode; },
+    false,
+    () => {},
+    (msg) => sent.push(msg),
+    () => {},
+    { click() {} },
+    1
+  );
+  issue({ x: 500, y: 600 });
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'move');
+  assert.strictEqual(sent[0].c.formation, 'line');
+  assert.strictEqual(sent[0].c.dirX, 300);
+  assert.strictEqual(sent[0].c.dirY, 500);
+  assert.strictEqual(cleared, null);
+  console.log('  ok - Formationsklick sendet Art und Blickrichtung');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Formationsklick: ' + e.message);
 }
 
 try {
@@ -258,15 +314,45 @@ try {
 }
 
 try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function unitUpgradeLevel');
+  const end = jsSource.indexOf('function addUnitUpgradeButtons');
+  const factory = new Function('me', 'canAfford', 'costHtml', 'document', 'send', 'sound', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn addUnitUpgradeButton;');
+  const sent = [];
+  let button = null;
+  const addUnitUpgradeButton = factory(
+    () => ({ stage: 5, alive: true, gold: 1000 }),
+    () => true,
+    (cost) => JSON.stringify(cost),
+    { createElement: () => ({}) },
+    (msg) => sent.push(msg),
+    { coin() {} }
+  );
+  addUnitUpgradeButton({ appendChild: (btn) => { button = btn; } }, [{ id: 9, type: 4, owner: 1, armorLevel: 0, damageLevel: 0 }], 'damage');
+  assert(button.innerHTML.includes('Feuerbälle'), 'Katapult-spezifischer Upgrade-Name fehlt');
+  assert(button.innerHTML.includes('{"gold":56}'), 'Falscher Feuerball-Preis: ' + button.innerHTML);
+  button.onclick();
+  assert.strictEqual(sent[0].c.t, 'unitUpgrade');
+  assert.strictEqual(sent[0].c.track, 'damage');
+  assert.deepStrictEqual(sent[0].c.ids, [9]);
+  console.log('  ok - Einzelupgrade-Button zeigt Feuerbälle und korrekte Goldkosten');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Einzelupgrade-Button: ' + e.message);
+}
+
+try {
   const start = jsSource.indexOf('function addStopButton');
   const end = jsSource.indexOf('function addDemolishButton');
-  const factory = new Function('document', 'selectedUnits', 'send', 'setBarrageMode', 'sound', jsSource.slice(start, end) + '\nreturn addStopButton;');
+  const factory = new Function('document', 'selectedUnits', 'send', 'setBarrageMode', 'setFormationMode', 'sound', jsSource.slice(start, end) + '\nreturn addStopButton;');
   const sent = [];
   let button = null;
   const addStopButton = factory(
     { createElement: () => ({}) },
     new Set([1]),
     (msg) => sent.push(msg),
+    () => {},
     () => {},
     { click() {} }
   );
@@ -281,7 +367,7 @@ try {
   console.error('  FAIL - Stop-Button: ' + e.message);
 }
 
-for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
+for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnVillagerRally"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
   if (!html.includes(id)) {
     failed = true;
     console.error('  FAIL - HTML-Element fehlt: ' + id);
@@ -296,7 +382,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

@@ -91,6 +91,31 @@ function canSeePoint(game, p, x, y) {
   return fogAt(computeFog(game, p), x, y) === 2;
 }
 
+function freshUpgrades() {
+  return { tools: false, speed: false, carry: false, training: false, armor: false, weapons: false };
+}
+
+function maxUnitHp(game, ownerId, type, armorLevel) {
+  const def = game.config.unitTypes[type];
+  const owner = game.players.get(ownerId);
+  const motivation = owner && owner.upgrades && owner.upgrades.armor ? 1.25 : 1;
+  const individualPercent = 100 + game.config.unitUpgrades.armor.hpPerLevel * 100 * (armorLevel || 0);
+  return Math.round((def.hp * motivation * individualPercent) / 100);
+}
+
+function unitSpeed(game, ownerId, type) {
+  const def = game.config.unitTypes[type];
+  const owner = game.players.get(ownerId);
+  return def.speed * (owner && owner.upgrades && owner.upgrades.speed ? 1.1 : 1);
+}
+
+function refreshUnitHp(game, u, healDifference) {
+  const oldMax = u.maxHp;
+  u.maxHp = maxUnitHp(game, u.owner, u.type, u.armorLevel);
+  if (healDifference) u.hp = Math.min(u.maxHp, u.hp + (u.maxHp - oldMax));
+  else u.hp = Math.min(u.hp, u.maxHp);
+}
+
 function joinGame(game, rawName) {
   let name = String(rawName == null ? '' : rawName).replace(/[<>&"']/g, '').trim().slice(0, 16);
   if (!name) name = 'Spieler';
@@ -139,7 +164,7 @@ function joinGame(game, rawName) {
     baseId: null,
     lastBaseAlert: -10000,
     disconnectedAt: null,
-    upgrades: { tools: false, armor: false, weapons: false },
+    upgrades: freshUpgrades(),
     explored: null,
     fogCache: null,
   };
@@ -227,16 +252,16 @@ function startGame(game, options = {}) {
     p.gold = game.config.startingResources.gold;
     p.stone = game.config.startingResources.stone || 0;
     p.iron = game.config.startingResources.iron || 0;
-    p.stage = 1;
+    p.stage = game.config.startingStage || 1;
     p.alive = true;
     p.baseId = null;
     p.lastBaseAlert = -10000;
     p.disconnectedAt = null;
-    p.upgrades = { tools: false, armor: false, weapons: false };
+    p.upgrades = freshUpgrades();
     p.explored = null;
     p.fogCache = null;
   }
-  const spawns = getSpawnPoints(players.length, game.mapSize);
+  const spawns = getSpawnPoints(game, players.length);
   players.forEach((p, i) => {
     const s = spawns[i];
     const base = createBuilding(game, p.id, 'base', s.x, s.y, true);
@@ -275,7 +300,7 @@ function resetToLobby(game) {
     p.stone = 0;
     p.iron = 0;
     p.stage = 1;
-    p.upgrades = { tools: false, armor: false, weapons: false };
+    p.upgrades = freshUpgrades();
     p.explored = null;
     p.fogCache = null;
   }
@@ -284,22 +309,24 @@ function resetToLobby(game) {
 function createUnit(game, owner, type, x, y) {
   const def = game.config.unitTypes[type];
   const ownerPl = game.players.get(owner);
-  const armor = ownerPl && ownerPl.upgrades && ownerPl.upgrades.armor ? 1.25 : 1;
+  const maxHp = maxUnitHp(game, owner, type, 0);
   const u = {
     id: game.nextId++,
     owner,
     type,
     x: clamp(x, def.radius, game.mapSize - def.radius),
     y: clamp(y, def.radius, game.mapSize - def.radius),
-    hp: Math.round(def.hp * armor),
-    maxHp: Math.round(def.hp * armor),
+    hp: maxHp,
+    maxHp,
     radius: def.radius,
-    speed: def.speed,
+    speed: unitSpeed(game, owner, type),
     order: { type: 'idle' },
     buildQueue: [],
     cooldown: 0,
     carry: null,
     state: 0,
+    armorLevel: 0,
+    damageLevel: 0,
     retargetIn: rand(game) * 0.5,
   };
   game.units.set(u.id, u);
@@ -370,9 +397,32 @@ function refundCost(p, cost, ratio) {
   }
 }
 
-function formationPositions(n, x, y) {
+function formationPositions(n, x, y, formation, dirX, dirY) {
   if (n === 1) return [{ x, y }];
   const spacing = 24;
+  if (formation === 'line' || formation === 'block') {
+    const length = Math.hypot(dirX, dirY) || 1;
+    const forwardX = dirX / length;
+    const forwardY = dirY / length;
+    const rightX = -forwardY;
+    const rightY = forwardX;
+    const out = [];
+    if (formation === 'line') {
+      for (let i = 0; i < n; i++) {
+        const offset = (i - (n - 1) / 2) * spacing;
+        out.push({ x: x + rightX * offset, y: y + rightY * offset });
+      }
+      return out;
+    }
+    const cols = Math.ceil(Math.sqrt(n));
+    const rows = Math.ceil(n / cols);
+    for (let i = 0; i < n; i++) {
+      const localX = ((i % cols) - (cols - 1) / 2) * spacing;
+      const localY = (Math.floor(i / cols) - (rows - 1) / 2) * spacing;
+      out.push({ x: x + rightX * localX + forwardX * localY, y: y + rightY * localX + forwardY * localY });
+    }
+    return out;
+  }
   const cols = Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n / cols);
   const out = [];
@@ -392,7 +442,21 @@ function cmdMove(game, p, c) {
   if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
   const x = clamp(Number(c.x) || 0, 20, game.mapSize - 20);
   const y = clamp(Number(c.y) || 0, 20, game.mapSize - 20);
-  const positions = formationPositions(units.length, x, y);
+  const formation = c.formation === 'line' || c.formation === 'block' ? c.formation : null;
+  let dirX = Number(c.dirX) || 0;
+  let dirY = Number(c.dirY) || 0;
+  if (formation && dirX === 0 && dirY === 0) {
+    const centerX = units.reduce((sum, u) => sum + u.x, 0) / units.length;
+    const centerY = units.reduce((sum, u) => sum + u.y, 0) / units.length;
+    dirX = x - centerX;
+    dirY = y - centerY;
+    if (dirX === 0 && dirY === 0) dirY = 1;
+  }
+  const positions = formationPositions(units.length, x, y, formation, dirX, dirY);
+  for (const position of positions) {
+    position.x = clamp(position.x, 20, game.mapSize - 20);
+    position.y = clamp(position.y, 20, game.mapSize - 20);
+  }
   units.forEach((u, i) => {
     u.order = { type: 'move', x: positions[i].x, y: positions[i].y };
     u.buildQueue = [];
@@ -557,6 +621,29 @@ function cmdRally(game, p, c) {
   return null;
 }
 
+function cmdVillagerRally(game, p) {
+  const base = p.baseId ? game.buildings.get(p.baseId) : null;
+  if (!base || !base.complete) return 'Dafür brauchst du eine fertige Basis.';
+  const villagers = [...game.units.values()].filter((u) => u.owner === p.id && u.type === 'villager' && u.hp > 0);
+  if (villagers.length === 0) return 'Du hast keine Dorfbewohner.';
+  villagers.forEach((u, i) => {
+    const ring = Math.floor(i / 12);
+    const slot = i % 12;
+    const ringCount = Math.min(12, villagers.length - ring * 12);
+    const angle = (slot / ringCount) * Math.PI * 2 + ring * 0.3;
+    const radius = 90 + ring * 28;
+    u.order = {
+      type: 'move',
+      x: clamp(base.x + Math.cos(angle) * radius, 20, game.mapSize - 20),
+      y: clamp(base.y + Math.sin(angle) * radius, 20, game.mapSize - 20),
+    };
+    u.buildQueue = [];
+    planRoute(game, u);
+  });
+  addEvent(game, 0, `🔔 ${p.name} holt ${villagers.length} Dorfbewohner zur Basis.`, p.id);
+  return null;
+}
+
 function cmdUpgrade(game, p, c) {
   const key = c.key;
   const def = game.config.upgrades[key];
@@ -570,14 +657,54 @@ function cmdUpgrade(game, p, c) {
   if (costErr) return costErr;
   payCost(p, def.cost);
   p.upgrades[key] = true;
-  if (key === 'armor') {
-    for (const u of game.units.values()) {
-      if (u.owner !== p.id) continue;
-      u.maxHp = Math.round(u.maxHp * 1.25);
-      u.hp = Math.round(u.hp * 1.25);
-    }
+  for (const u of game.units.values()) {
+    if (u.owner !== p.id) continue;
+    if (key === 'armor') refreshUnitHp(game, u, true);
+    else if (key === 'speed') u.speed = unitSpeed(game, u.owner, u.type);
   }
   addEvent(game, 0, `🔧 ${p.name} erforscht ${def.name}!`, 0);
+  return null;
+}
+
+function unitUpgradeCost(game, u, track, nextLevel) {
+  const def = game.config.unitTypes[u.type];
+  const config = game.config.unitUpgrades;
+  return Math.round((def.upgradeCost || 20) * config.costSteps[nextLevel - 1] * config[track].costMultiplier);
+}
+
+function cmdUnitUpgrade(game, p, c) {
+  const track = c.track;
+  const trackDef = game.config.unitUpgrades[track];
+  if (!trackDef) return 'Unbekannte Einzelaufrüstung.';
+  const units = ownedUnits(game, p, c.ids).filter((u) => u.type !== 'villager');
+  if (units.length === 0) return 'Wähle zuerst Kampfeinheiten aus.';
+  const levelKey = track === 'armor' ? 'armorLevel' : 'damageLevel';
+  const maxLevel = game.config.unitUpgrades.maxLevel;
+  const candidates = units.filter((u) => u[levelKey] < maxLevel);
+  if (candidates.length === 0) return 'Alle ausgewählten Einheiten haben bereits die maximale Stufe.';
+  const eligible = [];
+  let requiredStage = Infinity;
+  let total = 0;
+  for (const u of candidates) {
+    const nextLevel = u[levelKey] + 1;
+    const stage = game.config.unitUpgrades.levelStages[nextLevel - 1];
+    if (p.stage < stage) {
+      requiredStage = Math.min(requiredStage, stage);
+      continue;
+    }
+    const cost = unitUpgradeCost(game, u, track, nextLevel);
+    eligible.push({ u, nextLevel });
+    total += cost;
+  }
+  if (eligible.length === 0) return `Dafür wird Entwicklungsstufe ${requiredStage} benötigt.`;
+  const costErr = checkCost(p, { gold: total });
+  if (costErr) return costErr;
+  payCost(p, { gold: total });
+  for (const item of eligible) {
+    item.u[levelKey] = item.nextLevel;
+    if (track === 'armor') refreshUnitHp(game, item.u, true);
+  }
+  addEvent(game, 0, `${track === 'armor' ? '🛡️' : '⚔️'} ${p.name} rüstet ${eligible.length} Einheiten auf: ${trackDef.name}.`, p.id);
   return null;
 }
 
@@ -620,8 +747,12 @@ function handleCommand(game, playerId, c) {
       return cmdTrain(game, p, c);
     case 'rally':
       return cmdRally(game, p, c);
+    case 'villagerRally':
+      return cmdVillagerRally(game, p);
     case 'upgrade':
       return cmdUpgrade(game, p, c);
+    case 'unitUpgrade':
+      return cmdUnitUpgrade(game, p, c);
     case 'advance':
       return cmdAdvance(game, p, c);
     default:
@@ -720,12 +851,15 @@ function damageTarget(game, target, dmg) {
 
 function modifiedDamage(game, u, dmg) {
   const owner = game.players.get(u.owner);
-  return dmg * (owner && owner.upgrades && owner.upgrades.weapons ? 1.25 : 1);
+  const training = u.type === 'villager' && owner && owner.upgrades && owner.upgrades.training ? 4 : 0;
+  const weapons = owner && owner.upgrades && owner.upgrades.weapons ? 1.25 : 1;
+  const individual = 1 + game.config.unitUpgrades.damage.damagePerLevel * (u.damageLevel || 0);
+  return (dmg + training) * weapons * individual;
 }
 
 function dealAreaDamage(game, u, x, y, def) {
   const radius = def.splashRadius || 0;
-  addFx(game, 0, u.x, u.y, x, y);
+  addFx(game, u.type === 'catapult' && u.damageLevel > 0 ? 5 : 0, u.x, u.y, x, y);
   addFx(game, 4, x, y, x, y);
   for (const target of game.units.values()) {
     if (target.owner === u.owner || target.hp <= 0) continue;
@@ -805,6 +939,8 @@ function updateBombardOrder(game, u, dt, def) {
 
 function updateGatherOrder(game, u, dt, def) {
   const order = u.order;
+  const owner = game.players.get(u.owner);
+  const carryCapacity = def.carryCapacity + (owner && owner.upgrades && owner.upgrades.carry ? 10 : 0);
   let node = game.resources.get(order.resourceId);
   if (!node && order.phase !== 'back') {
     node = order.yieldsType ? findNearestResource(game, u.x, u.y, order.yieldsType, 600) : null;
@@ -836,17 +972,16 @@ function updateGatherOrder(game, u, dt, def) {
     if (!u.carry || u.carry.type !== node.yields) {
       u.carry = { type: node.yields, amount: 0 };
     }
-    const owner = game.players.get(u.owner);
     const tools = owner && owner.upgrades && owner.upgrades.tools ? 1.5 : 1;
     const rate = def.gatherRate * tools * dt;
-    const space = def.carryCapacity - u.carry.amount;
+    const space = carryCapacity - u.carry.amount;
     const take = Math.min(rate, space, node.amount);
     u.carry.amount += take;
     node.amount -= take;
     if (node.amount <= 0) {
       game.resources.delete(node.id);
       addFx(game, 2, node.x, node.y, node.x, node.y);
-      if (u.carry.amount >= def.carryCapacity - 0.001) {
+      if (u.carry.amount >= carryCapacity - 0.001) {
         order.phase = 'back';
       } else {
         const next = findNearestResource(game, u.x, u.y, node.yields, 600);
@@ -860,7 +995,7 @@ function updateGatherOrder(game, u, dt, def) {
           u.state = 0;
         }
       }
-    } else if (u.carry.amount >= def.carryCapacity - 0.001) {
+    } else if (u.carry.amount >= carryCapacity - 0.001) {
       order.phase = 'back';
     }
   } else if (order.phase === 'back') {
@@ -1441,7 +1576,15 @@ function buildSnapshot(game, viewerId) {
       u.carry ? CARRY_INDEX[u.carry.type] : -1,
       u.carry ? Math.round(u.carry.amount) : 0,
       u.state,
+      u.maxHp,
+      u.armorLevel || 0,
+      u.damageLevel || 0,
     ]),
+    bombards: [...game.units.values()]
+      .filter(visibleToViewer)
+      .map((u) => ({ u, order: finalOrder(u) }))
+      .filter(({ u, order }) => order.type === 'bombard' && (!fog || u.owner === viewer.id || fogAt(fog, order.x, order.y) === 2))
+      .map(({ u, order }) => [u.id, Math.round(order.x), Math.round(order.y), game.config.unitTypes[u.type].splashRadius]),
     buildings: [...game.buildings.values()].filter(visibleToViewer).map((b) => [
       b.id,
       b.owner,

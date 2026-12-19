@@ -5,7 +5,7 @@ const Game = require('../server/game');
 const CONFIG = require('../server/config');
 
 function makeGame(playerCount, overrides = {}) {
-  const game = Game.createGame({ ...CONFIG, minPlayers: 2, ...overrides });
+  const game = Game.createGame({ ...CONFIG, minPlayers: 2, mapSize: 2800, randomSpawns: false, startingStage: 3, ...overrides });
   for (let i = 0; i < playerCount; i++) {
     const res = Game.joinGame(game, 'P' + (i + 1));
     assert(!res.error, res.error);
@@ -48,7 +48,7 @@ function test(name, fn) {
 }
 
 test('Lobby: 3 Spieler beitreten und Host startet', () => {
-  const game = makeGame(3);
+  const game = makeGame(3, { startingStage: 1 });
   assert.strictEqual(game.phase, 'lobby');
   assert.strictEqual(game.players.size, 3);
   const err = Game.startGame(game);
@@ -517,7 +517,7 @@ test('Stall und Werkstatt: bauen, Reiter, berittene Bogenschützen und Katapulte
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
-  p1.stage = 2;
+  p1.stage = 3;
   p1.wood = 1000;
   p1.stone = 1000;
   p1.food = 1000;
@@ -603,11 +603,11 @@ test('Katapult: Bonus schaden gegen Gebäude, Schwertkämpfer ohne Bonus', () =>
   assert(wall2.hp > 350 - 60, 'Schwertkämpfer sollte keinen Belagerungsbonus haben: ' + wall2.hp);
 });
 
-test('Upgrades: Werkzeug und Rüstung in der Basis', () => {
+test('Upgrades: Werkzeug und Motivation in der Basis', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
-  p1.stage = 3;
+  p1.stage = 4;
   const villager = unitsOf(game, p1.id)[0];
   assert.strictEqual(villager.maxHp, 50);
   p1.wood = 250;
@@ -637,33 +637,195 @@ test('Upgrades: Werkzeug und Rüstung in der Basis', () => {
   assert.strictEqual(fresh.maxHp, 63, 'neue Einheiten sollten Rüstung erhalten');
 });
 
-test('Stufen: schalten Inhalte frei und melden die Entwicklung an alle', () => {
+test('Einzelupgrades: drei Stufen, Goldkosten, HP und Schaden', () => {
+  const game = makeGame(2, { startingStage: 1, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.resources.clear();
+  game.buildings.clear();
+  p1.gold = 1000;
+  const unit = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'armor' }), null);
+  assert.strictEqual(unit.armorLevel, 1);
+  assert.strictEqual(unit.maxHp, 104);
+  assert.strictEqual(unit.hp, 104);
+  assert.strictEqual(p1.gold, 980);
+  const locked = Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'armor' });
+  assert(locked && locked.includes('Entwicklungsstufe 3'));
+  assert.strictEqual(p1.gold, 980);
+  p1.stage = 5;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'armor' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'armor' }), null);
+  assert.strictEqual(unit.armorLevel, 3);
+  assert.strictEqual(unit.maxHp, 131);
+  assert.strictEqual(p1.gold, 860);
+  assert(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'armor' }).includes('maximale'));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [unit.id], track: 'damage' }), null);
+  assert.strictEqual(p1.gold, 835);
+  const target = Game.createUnit(game, p2.id, 'swordsman', 1400, 1330);
+  target.retargetIn = 999;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [unit.id], targetId: target.id }), null);
+  run(game, 0.1);
+  assert(Math.abs(target.hp - 79.2) < 0.001, 'Einzelangriffsstufe erhöht den Schaden nicht: ' + target.hp);
+  const snapshotUnit = Game.buildSnapshot(game, p1.id).units.find((u) => u[0] === unit.id);
+  assert.strictEqual(snapshotUnit.length, 12);
+  assert.strictEqual(snapshotUnit[9], 131);
+  assert.strictEqual(snapshotUnit[10], 3);
+  assert.strictEqual(snapshotUnit[11], 1);
+});
+
+test('Katapult: Feuerbälle erhöhen Schaden und haben einen eigenen Effekt', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.resources.clear();
+  game.buildings.clear();
+  p1.gold = 1000;
+  const catapult = Game.createUnit(game, p1.id, 'catapult', 1400, 1250);
+  const wall = Game.createBuilding(game, p2.id, 'wall', 1400, 1400, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [catapult.id], track: 'damage' }), null);
+  assert.strictEqual(p1.gold, 944);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [catapult.id], targetId: wall.id }), null);
+  run(game, 0.1);
+  assert(wall.hp <= 278, 'Feuerball verursacht nicht den erhöhten Schaden: ' + wall.hp);
+  assert(game.fx.some((f) => f[1] === 5), 'Feuerball-Effekt fehlt');
+});
+
+test('Einzelupgrades: Gemischte Gruppen zahlen nur für berechtigte Einheiten', () => {
+  const game = makeGame(2, { startingStage: 1 });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  game.units.clear();
+  p1.gold = 1000;
+  const sword = Game.createUnit(game, p1.id, 'swordsman', 1400, 1400);
+  const archer = Game.createUnit(game, p1.id, 'archer', 1450, 1400);
+  sword.armorLevel = 1;
+  sword.maxHp = 104;
+  sword.hp = 104;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [sword.id, archer.id], track: 'armor' }), null);
+  assert.strictEqual(sword.armorLevel, 1, 'gesperrte Einheit wurde trotz fehlender Stufe aufgewertet');
+  assert.strictEqual(archer.armorLevel, 1);
+  assert.strictEqual(archer.maxHp, 69);
+  assert.strictEqual(p1.gold, 980);
+  p1.stage = 3;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [sword.id, archer.id], track: 'armor' }), null);
+  assert.strictEqual(sword.armorLevel, 2);
+  assert.strictEqual(archer.armorLevel, 2);
+  assert.strictEqual(p1.gold, 900);
+});
+
+test('Dorf-Upgrades: Tempo, Traglast, Kampfausbildung und Motivation', () => {
+  const game = makeGame(2, { startingStage: 4, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.resources.clear();
+  game.buildings.clear();
+  p1.baseId = Game.createBuilding(game, p1.id, 'base', 400, 400, true).id;
+  fillResources(p1);
+  const villager = Game.createUnit(game, p1.id, 'villager', 1400, 1400);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'speed' }), null);
+  assert(Math.abs(villager.speed - 68.2) < 0.001);
+  const fresh = Game.createUnit(game, p1.id, 'villager', 1500, 1500);
+  assert(Math.abs(fresh.speed - 68.2) < 0.001);
+  game.units.delete(fresh.id);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'carry' }), null);
+  const node = { id: game.nextId++, type: 'tree', x: 1400, y: 1400, radius: 16, amount: 100, maxAmount: 100, yields: 'wood' };
+  game.resources.set(node.id, node);
+  villager.order = { type: 'gather', resourceId: node.id, phase: 'gather', yieldsType: 'wood' };
+  villager.carry = { type: 'wood', amount: 29 };
+  run(game, 0.2);
+  assert.strictEqual(villager.carry.amount, 30);
+  assert.strictEqual(villager.order.phase, 'back');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'training' }), null);
+  const target = Game.createUnit(game, p2.id, 'swordsman', 1400, 1420);
+  target.retargetIn = 999;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [villager.id], targetId: target.id }), null);
+  run(game, 0.1);
+  assert.strictEqual(target.hp, 84, 'Kampfausbildung gibt nicht +4 Schaden: ' + target.hp);
+  const soldier = Game.createUnit(game, p1.id, 'swordsman', 1500, 1500);
+  soldier.armorLevel = 2;
+  soldier.maxHp = 117;
+  soldier.hp = 117;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' }), null);
+  assert.strictEqual(soldier.maxHp, 146);
+  assert.strictEqual(soldier.hp, 146);
+});
+
+test('Glocke: Alle Dorfbewohner werden zur Basis geholt', () => {
   const game = makeGame(2);
+  Game.startGame(game);
+  game.resources.clear();
+  const p1 = players(game)[0];
+  const base = game.buildings.get(p1.baseId);
+  const villagers = unitsOf(game, p1.id).filter((u) => u.type === 'villager');
+  villagers.forEach((u, i) => {
+    u.x = 1000 + i * 30;
+    u.y = 1000;
+    u.buildQueue = [999];
+    u.order = { type: 'gather', resourceId: 999, phase: 'to', yieldsType: 'wood' };
+  });
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'villagerRally' }), null);
+  for (const u of villagers) {
+    assert.strictEqual(u.buildQueue.length, 0);
+    assert.strictEqual(u.order.type, 'move');
+  }
+  assert(game.events.some((e) => String(e[2]).includes('🔔')));
+  run(game, 25);
+  for (const u of villagers) assert(Math.hypot(u.x - base.x, u.y - base.y) < 150, 'Dorfbewohner kam nicht zur Basis');
+});
+
+test('Formationen: Linie und Block werden zur Zielrichtung ausgerichtet', () => {
+  const game = makeGame(2, { fogEnabled: false });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  game.units.clear();
+  game.resources.clear();
+  game.buildings.clear();
+  const line = [0, 1, 2].map((i) => Game.createUnit(game, p1.id, 'swordsman', 1200 + i * 20, 1200));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: line.map((u) => u.id), x: 1600, y: 1200, formation: 'line' }), null);
+  assert.deepStrictEqual(line.map((u) => [u.order.x, u.order.y]), [[1600, 1176], [1600, 1200], [1600, 1224]]);
+  const block = [0, 1, 2, 3].map(() => Game.createUnit(game, p1.id, 'swordsman', 1200, 1200));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: block.map((u) => u.id), x: 1600, y: 1200, formation: 'block' }), null);
+  assert.deepStrictEqual(block.map((u) => [u.order.x, u.order.y]), [[1588, 1188], [1588, 1212], [1612, 1188], [1612, 1212]]);
+});
+
+test('Stufen 1 bis 5: Gebäude, Einheiten und globale Meldungen', () => {
+  const game = makeGame(2, { startingStage: 1 });
   Game.startGame(game);
   const p1 = players(game)[0];
   fillResources(p1);
   const villager = unitsOf(game, p1.id)[0];
-  let err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'workshop', x: 0, y: 0 });
-  assert(err && err.includes('Stufe 2'), 'Werkstatt war in Stufe 1 nicht gesperrt');
-  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
+  for (const [buildingType, stage] of [['stable', 2], ['silo', 2], ['workshop', 3], ['wall', 3], ['gate', 3]]) {
+    const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType, x: 0, y: 0 });
+    assert(err && err.includes('Stufe ' + stage), buildingType + ' war in Stufe 1 nicht gesperrt');
+  }
+  let err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
   assert(err && err.includes('Stufe 2'), 'Werkzeug war in Stufe 1 nicht gesperrt');
+  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'training' });
+  assert(err && err.includes('Stufe 3'), 'Kampfausbildung war in Stufe 1 nicht gesperrt');
+  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' });
+  assert(err && err.includes('Stufe 4'), 'Motivation war in Stufe 1 nicht gesperrt');
   const workshop = Game.createBuilding(game, p1.id, 'workshop', 1400, 1400, true);
   err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' });
-  assert(err && err.includes('Stufe 2'), 'Katapult war in Stufe 1 nicht gesperrt');
-  err = Game.handleCommand(game, p1.id, { t: 'advance', stage: 3 });
-  assert(err, 'Stufe 3 konnte ohne Stufe 2 erreicht werden');
-  err = Game.handleCommand(game, p1.id, { t: 'advance', stage: 2 });
-  assert.strictEqual(err, null);
-  assert.strictEqual(p1.stage, 2);
-  assert(game.events.some((e) => String(e[2]).includes(p1.name) && String(e[2]).includes('Stufe 2') && e[3] === 0), 'globale Stufen-2-Nachricht fehlt');
-  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' }), null);
+  assert(err && err.includes('Stufe 3'), 'Katapult war in Stufe 1 nicht gesperrt');
   err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'ram' });
-  assert(err && err.includes('Stufe 3'), 'Rammbock war in Stufe 2 nicht gesperrt');
-  err = Game.handleCommand(game, p1.id, { t: 'advance', stage: 3 });
-  assert.strictEqual(err, null);
-  assert.strictEqual(p1.stage, 3);
-  assert(game.events.some((e) => String(e[2]).includes(p1.name) && String(e[2]).includes('Stufe 3') && e[3] === 0), 'globale Stufen-3-Nachricht fehlt');
-  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'ram' }), null);
+  assert(err && err.includes('Stufe 4'), 'Rammbock war in Stufe 1 nicht gesperrt');
+  assert(Game.handleCommand(game, p1.id, { t: 'advance', stage: 3 }), 'Stufe 3 konnte ohne Stufe 2 erreicht werden');
+  for (let stage = 2; stage <= 5; stage++) {
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'advance', stage }), null);
+    assert.strictEqual(p1.stage, stage);
+    assert(game.events.some((e) => String(e[2]).includes(p1.name) && String(e[2]).includes('Stufe ' + stage) && e[3] === 0), 'globale Meldung für Stufe ' + stage + ' fehlt');
+    if (stage === 2) {
+      err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' });
+      assert(err && err.includes('Stufe 3'), 'Katapult war in Stufe 2 nicht gesperrt');
+    }
+    if (stage === 3) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' }), null);
+    if (stage === 4) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'ram' }), null);
+  }
+  assert(Game.handleCommand(game, p1.id, { t: 'advance', stage: 6 }), 'Stufe 6 sollte nicht verfügbar sein');
   run(game, 45);
   assert(unitsOf(game, p1.id).some((u) => u.type === 'catapult'), 'Katapult wurde nach Freischaltung nicht ausgebildet');
   assert(unitsOf(game, p1.id).some((u) => u.type === 'ram'), 'Rammbock wurde nach Freischaltung nicht ausgebildet');
@@ -674,7 +836,7 @@ test('Waffen und Rammbock: mehr Schaden beziehungsweise Belagerungsbonus', () =>
   Game.startGame(game);
   game.resources.clear();
   const [p1, p2] = players(game);
-  p1.stage = 3;
+  p1.stage = 4;
   fillResources(p1);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'weapons' }), null);
   const target = Game.createUnit(game, p2.id, 'swordsman', 1400, 1400);
@@ -769,12 +931,14 @@ test('Katapult: Dauerbeschuss feuert wiederholt und Stop beendet ihn', () => {
   run(game, 0.2);
   assert.strictEqual(target.hp, 65);
   assert.strictEqual(cat.order.type, 'bombard');
+  assert.deepStrictEqual(Game.buildSnapshot(game, p1.id).bombards, [[cat.id, 1400, 1400, 55]]);
   run(game, 3);
   assert.strictEqual(target.hp, 40, 'zweiter Schuss ohne neuen Befehl fehlt: ' + target.hp);
   assert.strictEqual(cat.order.type, 'bombard');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'stop', ids: [cat.id] }), null);
   assert.strictEqual(cat.order.type, 'idle');
   assert.strictEqual(cat.order.hold, true);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).bombards.length, 0);
   run(game, 4);
   assert.strictEqual(target.hp, 40, 'Beschuss lief nach Stop weiter');
 });
@@ -873,6 +1037,36 @@ test('Karten: 1 bis 6 Spieler haben sichtbare Basis, Eisen und sehr viel Wald', 
   }
 });
 
+test('Produktionskarte: 4200er Karte, neue Startplätze und dichte Ressourcen', () => {
+  const create = (seed, count) => {
+    const game = makeGame(count, { mapSize: 4200, randomSpawns: true, startingStage: 1 });
+    game.rngState = seed;
+    Game.startGame(game);
+    return game;
+  };
+  const first = create(111, 2);
+  const second = create(222, 2);
+  const bases = (game) => [...game.buildings.values()].filter((b) => b.type === 'base');
+  assert.strictEqual(first.mapSize, 4200);
+  assert.notDeepStrictEqual(bases(first).map((b) => [b.x, b.y]), bases(second).map((b) => [b.x, b.y]), 'Startplätze wiederholen sich');
+  for (const game of [first, second]) {
+    const [a, b] = bases(game);
+    assert(Math.hypot(a.x - b.x, a.y - b.y) > game.mapSize * 0.4, 'Startplätze liegen zu nah beieinander');
+    assert(game.resources.size > 1000, 'Produktionskarte ist zu leer: ' + game.resources.size);
+    assert([...game.resources.values()].filter((r) => r.type === 'forest').length > 550, 'Auf der Produktionskarte fehlt Wald');
+    assert(JSON.stringify(Game.buildSnapshot(game)).length < 200000, 'Snapshot ist zu groß');
+    for (const p of players(game)) assert.deepStrictEqual([p.wood, p.food, p.gold, p.stone, p.iron], [200, 200, 100, 100, 0]);
+  }
+  const six = create(333, 6);
+  const spawnPoints = bases(six);
+  assert.strictEqual(spawnPoints.length, 6);
+  for (let i = 0; i < spawnPoints.length; i++) {
+    for (let j = i + 1; j < spawnPoints.length; j++) {
+      assert(Math.hypot(spawnPoints[i].x - spawnPoints[j].x, spawnPoints[i].y - spawnPoints[j].y) > six.mapSize * 0.2, 'Sechs Startplätze sind nicht genug verteilt');
+    }
+  }
+});
+
 function fogState(snap, x, y) {
   const fog = snap.fog;
   const col = Math.max(0, Math.min(fog.cols - 1, Math.floor(x / fog.cell)));
@@ -914,7 +1108,7 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert.strictEqual(back.players.length, 3);
   assert.strictEqual(back.units.length, 9);
   assert(Array.isArray(back.units[0]));
-  assert.strictEqual(back.units[0].length, 9);
+  assert.strictEqual(back.units[0].length, 12);
   assert.strictEqual(back.buildings.length, 3);
   assert.strictEqual(typeof back.players[0].stone, 'number');
   assert.strictEqual(typeof back.players[0].iron, 'number');

@@ -42,7 +42,7 @@
   #selinfo { width: 250px; min-width: 200px; overflow: hidden; padding: 6px 8px; font-size: 13px; line-height: 1.45; }
   #selinfo .selrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .selchip { background: #2c343d; border-radius: 6px; padding: 2px 7px; font-size: 12px; border: 1px solid var(--edge); }
-  #commands { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px; }
+  #commands { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px; overflow-y: auto; align-content: flex-start; }
   .hint { opacity: .75; font-size: 14px; padding: 0 8px; line-height: 1.5; }
   .cmdbtn { position: relative; background: #37474f; border: 1px solid #546e7a; border-radius: 10px; color: var(--text); padding: 8px 12px; min-width: 128px; height: 76px; cursor: pointer; text-align: left; font-size: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-family: inherit; }
   .cmdbtn:hover:not(:disabled) { background: #455a64; border-color: var(--accent); }
@@ -113,6 +113,7 @@
   <span id="topbtns">
     <button class="iconbtn hidden" id="btnAddSelect" title="Auswahl-Modus: mehrere Einheiten nacheinander antippen">➕</button>
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
+    <button class="iconbtn hidden" id="btnVillagerRally" title="Glocke: Alle Dorfbewohner zur Basis holen">🔔</button>
     <button class="iconbtn hidden" id="btnEndGame" title="Spiel beenden (nur Host)">🏁</button>
     <button class="iconbtn hidden" id="btnRestartGame" title="Spiel neu starten (nur Host)">↻</button>
     <button class="iconbtn hidden" id="btnWakeLock" title="Bildschirm während des Spiels wach halten">🔆</button>
@@ -140,23 +141,23 @@
 'use strict';
 
 const UNIT_DEFS = {
-  0: { key: 'villager', name: 'Dorfbewohner', radius: 8, maxHp: 50, cost: { food: 50 } },
-  1: { key: 'swordsman', name: 'Schwertkämpfer', radius: 9, maxHp: 90, cost: { food: 50, gold: 25 } },
-  2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 40, wood: 35 } },
-  3: { key: 'cavalry', name: 'Reiter', radius: 10, maxHp: 120, cost: { food: 60, gold: 40 } },
-  4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, stage: 2, cost: { wood: 80, stone: 60, gold: 50, iron: 30 } },
-  5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 3, cost: { wood: 100, stone: 40, gold: 40, iron: 60 } },
-  6: { key: 'horseArcher', name: 'Berittener Bogenschütze', radius: 10, maxHp: 90, stage: 2, cost: { food: 70, wood: 50, gold: 60 }, hint: 'Schneller Fernkampf zu Pferd' },
-  7: { key: 'spearman', name: 'Lanzenträger', radius: 9, maxHp: 80, cost: { food: 50, wood: 40 }, hint: 'Bonusschaden gegen Reiter und berittene Bogenschützen' },
+  0: { key: 'villager', name: 'Dorfbewohner', radius: 8, maxHp: 50, cost: { food: 50 }, upgradeCost: 0 },
+  1: { key: 'swordsman', name: 'Schwertkämpfer', radius: 9, maxHp: 90, cost: { food: 50, gold: 25 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Bessere Klingen' },
+  2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 40, wood: 35 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Bessere Spitzen' },
+  3: { key: 'cavalry', name: 'Reiter', radius: 10, maxHp: 120, cost: { food: 60, gold: 40 }, upgradeCost: 30, armorName: 'Pferdepanzer', damageName: 'Schwere Lanzen' },
+  4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, stage: 3, cost: { wood: 80, stone: 60, gold: 50, iron: 30 }, upgradeCost: 45, armorName: 'Panzerung', damageName: 'Feuerbälle' },
+  5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 4, cost: { wood: 100, stone: 40, gold: 40, iron: 60 }, upgradeCost: 45, armorName: 'Panzerplatten', damageName: 'Verstärkte Ramme' },
+  6: { key: 'horseArcher', name: 'Berittener Bogenschütze', radius: 10, maxHp: 90, stage: 2, cost: { food: 70, wood: 50, gold: 60 }, upgradeCost: 30, armorName: 'Pferdepanzer', damageName: 'Bessere Spitzen', hint: 'Schneller Fernkampf zu Pferd' },
+  7: { key: 'spearman', name: 'Lanzenträger', radius: 9, maxHp: 80, cost: { food: 50, wood: 40 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Geschärfte Lanzen', hint: 'Bonusschaden gegen Reiter und berittene Bogenschützen' },
 };
 const BUILDING_DEFS = {
   0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500, dropOff: true },
   1: { key: 'barracks', name: 'Kaserne', w: 70, h: 70, maxHp: 700, cost: { wood: 175 } },
-  2: { key: 'wall', name: 'Mauer', w: 40, h: 40, maxHp: 350, cost: { stone: 10 } },
-  3: { key: 'stable', name: 'Stall', w: 80, h: 70, maxHp: 800, cost: { wood: 150, stone: 50 } },
-  4: { key: 'workshop', name: 'Werkstatt', w: 80, h: 70, maxHp: 800, stage: 2, cost: { wood: 200, stone: 80, iron: 50 } },
-  5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, cost: { stone: 15, wood: 10 } },
-  6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, dropOff: true, cost: { wood: 120, stone: 40 } },
+  2: { key: 'wall', name: 'Mauer', w: 40, h: 40, maxHp: 350, stage: 3, cost: { stone: 10 } },
+  3: { key: 'stable', name: 'Stall', w: 80, h: 70, maxHp: 800, stage: 2, cost: { wood: 150, stone: 50 } },
+  4: { key: 'workshop', name: 'Werkstatt', w: 80, h: 70, maxHp: 800, stage: 3, cost: { wood: 200, stone: 80, iron: 50 } },
+  5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, stage: 3, cost: { stone: 15, wood: 10 } },
+  6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, stage: 2, dropOff: true, cost: { wood: 120, stone: 40 } },
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16 },
@@ -169,15 +170,27 @@ const RES_DEFS = {
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
 const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342'];
 const AGE_DEFS = {
-  2: { name: 'Dorf', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Werkstatt, Katapulte, Berittene Bogenschützen, Werkzeug und Waffen' },
-  3: { name: 'Burg', cost: { food: 450, wood: 350, gold: 250, stone: 200, iron: 120 }, unlocks: 'Rammböcke und Rüstung' },
+  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Werkzeug, Schnelle Füße und Größere Körbe' },
+  3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
+  4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation und Waffen' },
+  5: { name: 'Königreich', cost: { food: 700, wood: 600, gold: 450, stone: 350, iron: 220 }, unlocks: 'Einzelaufrüstung III und goldene Rüstungen' },
 };
 const UPGRADE_DEFS = {
   tools: { name: '🔧 Werkzeug', desc: '+50% Sammelrate', stage: 2, cost: { wood: 250, stone: 150, gold: 100 } },
-  armor: { name: '🛡️ Rüstung', desc: '+25% HP für alle Einheiten', stage: 3, cost: { gold: 250, stone: 200, iron: 150 } },
-  weapons: { name: '⚔️ Waffen', desc: '+25% Schaden für alle Einheiten', stage: 2, cost: { wood: 150, gold: 120, iron: 80 } },
+  speed: { name: '👟 Schnelle Füße', desc: '+10% Tempo für alle Einheiten', stage: 2, cost: { food: 150, gold: 80 } },
+  carry: { name: '🧺 Größere Körbe', desc: '+10 Traglast für Dorfbewohner', stage: 2, cost: { wood: 180, gold: 60 } },
+  training: { name: '⚔️ Kampfausbildung', desc: '+4 Schaden für Dorfbewohner', stage: 3, cost: { food: 200, gold: 120, iron: 40 } },
+  armor: { name: '💪 Motivation', desc: '+25% max. HP für alle Einheiten', stage: 4, cost: { gold: 250, stone: 200, iron: 150 } },
+  weapons: { name: '⚔️ Waffen', desc: '+25% Schaden für alle Einheiten', stage: 4, cost: { wood: 150, gold: 120, iron: 80 } },
 };
-const BUTTON_HOTKEYS = { KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3, KeyY: 4, KeyU: 5 };
+const UNIT_UPGRADE_DEFS = {
+  maxLevel: 3,
+  levelStages: [1, 3, 5],
+  costSteps: [1, 2, 4],
+  armor: { name: 'Rüstung', icon: '🛡️', hpPerLevel: 0.15, costMultiplier: 1 },
+  damage: { name: 'Angriff', icon: '⚔️', damagePerLevel: 0.2, costMultiplier: 1.25 },
+};
+const BUTTON_HOTKEYS = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU'];
 const INTERP_DELAY = 110;
 
 const canvas = document.getElementById('game');
@@ -214,13 +227,14 @@ let prevRecv = 0;
 let curRecv = 0;
 let cameraInitialized = false;
 
-const camera = { x: 1400, y: 1400, zoom: 1 };
+const camera = { x: 2100, y: 2100, zoom: 1 };
 let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
 let commandMode = false;
 let addSelectMode = false;
 let barrageMode = false;
+let formationMode = null;
 let mousePos = null;
 let middleDrag = null;
 let mouseDownInfo = null;
@@ -357,8 +371,10 @@ function me() {
 function decodeSnapshot(s) {
   const units = new Map();
   for (const a of s.units) {
-    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8] });
+    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8], maxHp: a[9] || UNIT_DEFS[a[2]].maxHp, armorLevel: a[10] || 0, damageLevel: a[11] || 0 });
   }
+  const bombards = new Map();
+  for (const a of s.bombards || []) bombards.set(a[0], { id: a[0], x: a[1], y: a[2], radius: a[3] });
   const buildings = new Map();
   for (const a of s.buildings) {
     buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], complete: a[7] < 0, queue: a[8], rally: a[9] });
@@ -370,7 +386,7 @@ function decodeSnapshot(s) {
   const players = new Map();
   for (const p of s.players) players.set(p.id, p);
   const fog = s.fog ? { cell: s.fog.cell, cols: s.fog.cols, rows: s.fog.rows, data: new Uint8Array(s.fog.data) } : null;
-  return { tick: s.tick, phase: s.phase, solo: !!s.solo, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, buildings, resources, fog };
+  return { tick: s.tick, phase: s.phase, solo: !!s.solo, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, bombards, buildings, resources, fog };
 }
 
 function onState(raw) {
@@ -691,6 +707,7 @@ function hideGameUI() {
   setCommandMode(false);
   setAddSelectMode(false);
   setBarrageMode(false);
+  setFormationMode(false);
   cancelPlacement();
 }
 
@@ -868,12 +885,16 @@ function toggleHelp() {
     </div>
     <h2>Tipps</h2>
     <ul>
-      <li>📦 <b>Silo:</b> Mit Dorfbewohnern unten „Silo bauen“ (U) oder im Menü 🏗️ / G auswählen und nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
-      <li>⬆ <b>Stufen:</b> In der Basis entwickelst du dich weiter. Stufe 2 schaltet Werkstatt, Katapulte, berittene Bogenschützen, Werkzeug und Waffen frei; Stufe 3 schaltet Rammböcke und Rüstung frei. Alle Spieler erhalten eine Meldung.</li>
-      <li>🐴 <b>Stall</b> bildet Reiter und ab Stufe 2 berittene Bogenschützen aus. Die <b>Kaserne</b> bildet zusätzlich Lanzenträger aus; diese verursachen Bonusschaden gegen beide Berittenen. Die <b>Werkstatt</b> bildet Katapulte und Rammböcke aus.</li>
-      <li>🧱 <b>Mauern und Gebäude</b> werden bei Bewegungs-, Sammel- und Bauaufträgen automatisch umlaufen. <b>Tore</b> lassen nur eigene Einheiten direkt durch und können bündig an Mauern platziert werden; gegnerische Tore bleiben geschlossen.</li>
-      <li>🌲 <b>Dichter Wald</b> bildet breite Hindernisgürtel mit kleinen Durchlässen und wird durch Holzsammeln gerodet. Die automatische Umgehung gilt Gebäuden; dichten Wald musst du roden oder manuell umfahren.</li>
-      <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%. Die Basis kann nicht abgerissen werden.</li>
+      <li>📦 <b>Silo ab Stufe 2:</b> Nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
+      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit Stall/Silo und Dorf-Upgrades · 3 Werkstadt mit Werkstatt/Katapulten/Mauern · 4 Burg mit Rammböcken/Motivation/Waffen · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
+      <li>🛡️ <b>Einzelaufrüstungen:</b> Kampfeinheiten einzeln oder als Gruppe auswählen und unten Rüstung oder Angriff kaufen. Kosten nur Gold und steigen pro Stufe. Stufe II ab Werkstadt, Stufe III ab Königreich; die dritte Rüstungsstufe leuchtet golden. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.</li>
+      <li>🐴 <b>Armee:</b> Die Kaserne bildet Schwertkämpfer, Bogenschützen und Lanzenträger aus. Der Stall ab Stufe 2 bildet Reiter und berittene Bogenschützen aus. Die Werkstatt ab Stufe 3 bildet Katapulte und ab Stufe 4 Rammböcke aus.</li>
+      <li>🔔 <b>Glocke:</b> Der Button oben holt alle eigenen Dorfbewohner zur Basis und bricht deren aktuelle Sammel- oder Bauaufträge ab.</li>
+      <li>↔️ <b>Formationen:</b> Kampfeinheiten auswählen, „Linie“ oder „Block“ wählen und einen freien Zielpunkt antippen. Die Richtung ergibt sich aus Gruppenmittelpunkt → Ziel.</li>
+      <li>🎯 <b>Katapulte:</b> Der aktive Flächenbeschuss zeigt dauerhaft einen dezenten Zielkreis. ⏹ oder ein neuer Befehl entfernt ihn.</li>
+      <li>🧱 <b>Mauern ab Stufe 3:</b> Gebäude werden automatisch umlaufen. Eigene Tore sind passierbar und lassen sich bündig an Mauern setzen.</li>
+      <li>🌲 <b>Dichter Wald</b> blockiert und wird durch Holzsammeln gerodet. Die Karte ist jetzt 4200×4200 groß; Multiplayer-Startplätze werden pro Partie neu ausgewürfelt.</li>
+      <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%.</li>
       <li>💾 <b>Kontrollgruppen:</b> Einheiten auswählen, Strg+Zahl drücken und später mit der Zahl abrufen. Auf Touch 💾 und dann die Zahl antippen.</li>
     </ul>
     <button class="bigbtn" id="btnCloseHelp">Weiter spielen</button>
@@ -922,6 +943,7 @@ function updateTopbar() {
   document.getElementById('btnWakeLock').classList.toggle('hidden', gameScreen !== 'playing');
   updateWakeLockButton();
   document.getElementById('btnCommandMode').classList.toggle('hidden', gameScreen !== 'playing');
+  document.getElementById('btnVillagerRally').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('btnAddSelect').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('groups').classList.toggle('hidden', gameScreen !== 'playing');
 }
@@ -941,13 +963,22 @@ function canAfford(cost) {
 let lastBtnSig = '';
 function buttonSignature() {
   const p = me();
-  const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(',')];
-  if (p) parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.upgrades && p.upgrades.tools ? 1 : 0, p.upgrades && p.upgrades.armor ? 1 : 0, p.upgrades && p.upgrades.weapons ? 1 : 0);
+  const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(','), formationMode || '', barrageMode ? 1 : 0];
+  if (p) {
+    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0);
+    for (const key of Object.keys(UPGRADE_DEFS)) parts.push(p.upgrades && p.upgrades[key] ? 1 : 0);
+  }
   if (selectedBuilding && curSnap) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b) {
       parts.push(b.complete ? 1 : 0, Math.round(b.progress / 5));
       for (const q of b.queue) parts.push(q[0] + ':' + Math.round(q[1] / 10));
+    }
+  }
+  if (curSnap) {
+    for (const id of selectedUnits) {
+      const u = curSnap.units.get(id);
+      if (u) parts.push(u.maxHp, u.armorLevel || 0, u.damageLevel || 0);
     }
   }
   return parts.join('|');
@@ -957,6 +988,7 @@ function addTrainButton(bar, b, unitType, hotkey) {
   const def = UNIT_DEFS[unitType];
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
+  btn.dataset.hotkey = hotkey ? 'Key' + hotkey : '';
   const inQueue = b.queue.filter((q) => q[0] === unitType);
   const first = inQueue[0];
   btn.innerHTML =
@@ -990,7 +1022,8 @@ function showBuildMenu() {
     const locked = def.stage && (!p || (p.stage || 1) < def.stage);
     const affordable = canAfford(def.cost);
     const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : 'Auswählen';
-    return `<button class="cmdbtn" data-build="${type}" ${locked || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : 'U'}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
+    const hotkey = type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : 'U';
+    return `<button class="cmdbtn" data-build="${type}" data-hotkey="Key${hotkey}" ${locked || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
   }).join('');
   overlayEl.classList.remove('hidden');
   overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle Gebäude</h1><p>Auswahl mit Dorfbewohnern · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
@@ -1019,6 +1052,7 @@ function addBuildButton(bar, type, hotkey) {
   const def = BUILDING_DEFS[type];
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
+  btn.dataset.hotkey = hotkey ? 'Key' + hotkey : '';
   btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
   const p = me();
   const locked = def.stage && (!p || (p.stage || 1) < def.stage);
@@ -1044,6 +1078,7 @@ function addUpgradeButton(bar, key, hotkey) {
   const locked = def.stage && (!p || (p.stage || 1) < def.stage);
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
+  btn.dataset.hotkey = hotkey ? 'Key' + hotkey : '';
   const status = bought ? '✓ erforscht' : locked ? `Stufe ${def.stage} nötig` : def.desc;
   btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span>`;
   btn.disabled = locked || !!bought || !canAfford(def.cost) || !p || !p.alive;
@@ -1063,6 +1098,7 @@ function addAdvanceButton(bar, stage, hotkey) {
   const def = AGE_DEFS[stage];
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
+  btn.dataset.hotkey = hotkey ? 'Key' + hotkey : '';
   btn.innerHTML = `<span class="hk">${hotkey}</span><b>⬆ Stufe ${stage}: ${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${def.unlocks}</span>`;
   const p = me();
   btn.disabled = !canAfford(def.cost) || !p || !p.alive;
@@ -1073,6 +1109,95 @@ function addAdvanceButton(bar, stage, hotkey) {
   bar.appendChild(btn);
 }
 
+function addBaseDevelopmentButtons(bar, p) {
+  const stage = p.stage || 1;
+  if (stage < 5) {
+    addAdvanceButton(bar, stage + 1, 'E');
+  } else {
+    const info = document.createElement('div');
+    info.className = 'hint';
+    info.textContent = '👑 Königreich erreicht: Einzelaufrüstungen III und goldene Rüstungen sind freigeschaltet.';
+    bar.appendChild(info);
+  }
+  const hotkeys = ['R', 'T', 'Y', 'U'];
+  let index = 0;
+  for (const [key, def] of Object.entries(UPGRADE_DEFS)) {
+    if (stage < def.stage || (p.upgrades && p.upgrades[key])) continue;
+    addUpgradeButton(bar, key, hotkeys[index] || '');
+    index++;
+  }
+}
+
+function unitUpgradeLevel(u, track) {
+  return track === 'armor' ? u.armorLevel || 0 : u.damageLevel || 0;
+}
+
+function unitUpgradeCost(u, track, nextLevel) {
+  const def = UNIT_DEFS[u.type];
+  return Math.round(def.upgradeCost * UNIT_UPGRADE_DEFS.costSteps[nextLevel - 1] * UNIT_UPGRADE_DEFS[track].costMultiplier);
+}
+
+function addUnitUpgradeButton(bar, units, track) {
+  const p = me();
+  const stage = p ? p.stage || 1 : 1;
+  const trackDef = UNIT_UPGRADE_DEFS[track];
+  const candidates = units.filter((u) => u.type !== 0 && unitUpgradeLevel(u, track) < UNIT_UPGRADE_DEFS.maxLevel);
+  const eligible = [];
+  const locked = [];
+  let total = 0;
+  let minNext = Infinity;
+  let maxNext = 0;
+  let requiredStage = Infinity;
+  for (const u of candidates) {
+    const nextLevel = unitUpgradeLevel(u, track) + 1;
+    const required = UNIT_UPGRADE_DEFS.levelStages[nextLevel - 1];
+    if (stage < required) {
+      locked.push(u);
+      requiredStage = Math.min(requiredStage, required);
+      continue;
+    }
+    eligible.push(u);
+    total += unitUpgradeCost(u, track, nextLevel);
+    minNext = Math.min(minNext, nextLevel);
+    maxNext = Math.max(maxNext, nextLevel);
+  }
+  const sameType = eligible.length > 0 && eligible.every((u) => u.type === eligible[0].type);
+  const label = sameType ? UNIT_DEFS[eligible[0].type][track + 'Name'] : trackDef.name;
+  const levelText = eligible.length > 0 ? `${eligible.length}x · Stufe ${minNext}${maxNext !== minNext ? '–' + maxNext : ''}` : locked.length > 0 ? `Entwicklungsstufe ${requiredStage} nötig` : 'Maximale Stufe';
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  btn.innerHTML = `<b>${trackDef.icon} ${label}</b><span class="cost">${eligible.length > 0 ? costHtml({ gold: total }) : ''}</span><span style="font-size:11px;opacity:.85">${levelText}${eligible.length > 0 && locked.length > 0 ? ` · ${locked.length} gesperrt` : ''}</span>`;
+  btn.disabled = eligible.length === 0 || !canAfford({ gold: total }) || !p || !p.alive;
+  btn.title = track === 'armor' ? '+15% max. HP pro Stufe; Stufe III ist golden.' : '+20% Schaden pro Stufe. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.';
+  btn.onclick = () => {
+    send({ t: 'cmd', c: { t: 'unitUpgrade', ids: eligible.map((u) => u.id), track } });
+    sound.coin();
+  };
+  bar.appendChild(btn);
+}
+
+function addUnitUpgradeButtons(bar, units) {
+  const combat = units.filter((u) => u.type !== 0 && u.owner === myId);
+  if (combat.length === 0) return;
+  addUnitUpgradeButton(bar, combat, 'armor');
+  addUnitUpgradeButton(bar, combat, 'damage');
+}
+
+function addFormationButtons(bar, units) {
+  if (!units.some((u) => u.type !== 0 && u.owner === myId)) return;
+  for (const mode of ['line', 'block']) {
+    const btn = document.createElement('button');
+    btn.className = 'cmdbtn' + (formationMode === mode ? ' active' : '');
+    btn.dataset.formation = mode;
+    btn.innerHTML = `<b>${mode === 'line' ? '↔️ Linie' : '▦ Block'}</b><span style="font-size:11px;opacity:.85">${formationMode === mode ? 'Jetzt Zielpunkt antippen' : 'Formation wählen, dann Zielrichtung'}</span>`;
+    btn.onclick = () => {
+      setFormationMode(formationMode === mode ? null : mode);
+      sound.click();
+    };
+    bar.appendChild(btn);
+  }
+}
+
 function addStopButton(bar, units) {
   const btn = document.createElement('button');
   const catapults = units.some((u) => u.type === 4);
@@ -1081,6 +1206,7 @@ function addStopButton(bar, units) {
   btn.onclick = () => {
     send({ t: 'cmd', c: { t: 'stop', ids: [...selectedUnits] } });
     setBarrageMode(false);
+    setFormationMode(false);
     sound.click();
   };
   bar.appendChild(btn);
@@ -1134,17 +1260,7 @@ function updateButtons() {
     if (b && b.owner === myId) {
       if (b.type === 0) {
         addTrainButton(bar, b, 0, 'Q');
-        if ((p.stage || 1) === 1) {
-          addAdvanceButton(bar, 2, 'E');
-        } else if (p.stage === 2) {
-          addAdvanceButton(bar, 3, 'E');
-          addUpgradeButton(bar, 'tools', 'R');
-          addUpgradeButton(bar, 'weapons', 'T');
-        } else {
-          addUpgradeButton(bar, 'tools', 'E');
-          addUpgradeButton(bar, 'weapons', 'R');
-          addUpgradeButton(bar, 'armor', 'T');
-        }
+        addBaseDevelopmentButtons(bar, p);
       } else if (b.type === 1) {
         addTrainButton(bar, b, 1, 'Q');
         addTrainButton(bar, b, 2, 'E');
@@ -1187,6 +1303,8 @@ function updateButtons() {
       addBuildButton(bar, 4, 'Y');
       addBuildButton(bar, 6, 'U');
     }
+    addUnitUpgradeButtons(bar, units);
+    addFormationButtons(bar, units);
     if (units.some((u) => u.type === 4)) addBarrageButton(bar);
     if (units.length > 0) addStopButton(bar, units);
     if (units.length > 0 && villagers.length === 0) {
@@ -1225,6 +1343,14 @@ function updateSelInfo() {
     }
   }
   if (selectedUnits.size > 0) {
+    if (selectedUnits.size === 1) {
+      const u = curSnap.units.get([...selectedUnits][0]);
+      if (u && u.type !== 0) {
+        const def = UNIT_DEFS[u.type];
+        el.innerHTML = `<b>${def.name}</b><br>HP ${Math.ceil(u.hp)}/${u.maxHp}<br>🛡️ ${def.armorName}: ${u.armorLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}<br>⚔️ ${def.damageName}: ${u.damageLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}`;
+        return;
+      }
+    }
     const counts = {};
     for (const id of selectedUnits) {
       const u = curSnap.units.get(id);
@@ -1244,7 +1370,7 @@ function screenToWorld(sx, sy) {
 }
 
 function clampCamera() {
-  const size = curSnap ? curSnap.mapSize : 2800;
+  const size = curSnap ? curSnap.mapSize : 4200;
   const margin = 200;
   camera.x = Math.max(-margin, Math.min(size + margin, camera.x));
   camera.y = Math.max(-margin, Math.min(size + margin, camera.y));
@@ -1380,6 +1506,19 @@ function issueRightClick(w) {
   }
   const ids = [...selectedUnits];
   const myUnits = ids.map((id) => curSnap.units.get(id)).filter(Boolean);
+  if (formationMode) {
+    if (hit) {
+      showError('Formationen brauchen einen freien Zielpunkt auf dem Boden.');
+      return;
+    }
+    const centerX = myUnits.reduce((sum, u) => sum + u.x, 0) / Math.max(1, myUnits.length);
+    const centerY = myUnits.reduce((sum, u) => sum + u.y, 0) / Math.max(1, myUnits.length);
+    send({ t: 'cmd', c: { t: 'move', ids, x: w.x, y: w.y, formation: formationMode, dirX: w.x - centerX, dirY: w.y - centerY } });
+    pingAt(w.x, w.y, '#ffd54a');
+    setFormationMode(null);
+    sound.click();
+    return;
+  }
   if (barrageMode) {
     const catapults = myUnits.filter((u) => u.type === 4).map((u) => u.id);
     if (catapults.length) {
@@ -1431,7 +1570,11 @@ function anyVillagerSelected() {
 function refreshModeHint() {
   const hint = document.getElementById('ghostHint');
   if (placementMode) return;
-  if (barrageMode) {
+  if (formationMode) {
+    hint.innerHTML = `${formationMode === 'line' ? '↔️ <b>Linienformation</b>' : '▦ <b>Blockformation</b>'}: freien Zielpunkt antippen. Die Richtung ergibt sich aus Gruppe → Ziel. <button id="btnCancelFormation" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;">✕</button>`;
+    hint.style.display = 'block';
+    document.getElementById('btnCancelFormation').onclick = () => setFormationMode(null);
+  } else if (barrageMode) {
     hint.innerHTML = '🎯 <b>Dauerbeschuss</b>: Zielpunkt oder Gegner antippen – feuert weiter, bis ⏹ Stop oder ein neuer Befehl kommt. <button id="btnCancelBarrage" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;">✕</button>';
     hint.style.display = 'block';
     document.getElementById('btnCancelBarrage').onclick = () => setBarrageMode(false);
@@ -1451,12 +1594,14 @@ function refreshModeButtons() {
   document.getElementById('btnAddSelect').classList.toggle('active', addSelectMode);
   const barrageBtn = document.getElementById('btnBarrageMode');
   if (barrageBtn) barrageBtn.classList.toggle('active', barrageMode);
+  document.querySelectorAll('#commands [data-formation]').forEach((btn) => btn.classList.toggle('active', btn.dataset.formation === formationMode));
 }
 
 function setCommandMode(on) {
   if (on) {
     addSelectMode = false;
     barrageMode = false;
+    formationMode = null;
     if (placementMode) cancelPlacement();
   }
   commandMode = on;
@@ -1468,6 +1613,7 @@ function setAddSelectMode(on) {
   if (on) {
     commandMode = false;
     barrageMode = false;
+    formationMode = null;
     if (placementMode) cancelPlacement();
   }
   addSelectMode = on;
@@ -1489,9 +1635,33 @@ function setBarrageMode(on) {
   if (on) {
     commandMode = false;
     addSelectMode = false;
+    formationMode = null;
     if (placementMode) cancelPlacement();
   }
   barrageMode = on;
+  refreshModeButtons();
+  refreshModeHint();
+}
+
+function setFormationMode(mode) {
+  const next = mode || null;
+  if (next && curSnap) {
+    const hasCombat = [...selectedUnits].some((id) => {
+      const u = curSnap.units.get(id);
+      return u && u.owner === myId && u.type !== 0;
+    });
+    if (!hasCombat) {
+      showError('Wähle zuerst Kampfeinheiten für eine Formation aus.');
+      return;
+    }
+  }
+  if (next) {
+    commandMode = false;
+    addSelectMode = false;
+    barrageMode = false;
+    if (placementMode) cancelPlacement();
+  }
+  formationMode = next;
   refreshModeButtons();
   refreshModeHint();
 }
@@ -1510,6 +1680,7 @@ function startPlacement(type) {
   setCommandMode(false);
   setAddSelectMode(false);
   setBarrageMode(false);
+  formationMode = null;
   placementMode = { type };
   const hint = document.getElementById('ghostHint');
   const multi = type === 2 || type === 5 ? ' Weitere Segmente: einfach weiter klicken/tippen. Mauern und Tore dürfen sich bündig berühren.' : '';
@@ -1708,7 +1879,7 @@ window.addEventListener('pointerup', (e) => {
     }
     if (e.button !== 0 || !mouseDownInfo) return;
     const w = screenToWorld(e.clientX, e.clientY);
-    if (commandMode || barrageMode) {
+    if (commandMode || barrageMode || formationMode) {
       if (commandMode) setCommandMode(false);
       mouseDownInfo = null;
       selectionDrag = null;
@@ -1738,7 +1909,7 @@ window.addEventListener('pointerup', (e) => {
   if (p.gestureUsed || p.longPressFired) return;
   if (gameScreen !== 'playing') return;
   const w = screenToWorld(e.clientX, e.clientY);
-  if (commandMode || barrageMode) {
+  if (commandMode || barrageMode || formationMode) {
     if (commandMode) setCommandMode(false);
     selectionDrag = null;
     issueRightClick(w);
@@ -1786,6 +1957,7 @@ window.addEventListener('keydown', (e) => {
     setCommandMode(false);
     setAddSelectMode(false);
     setBarrageMode(false);
+    setFormationMode(false);
     if (!overlayHidden && gameScreen === 'playing') overlayEl.classList.add('hidden');
     selectedUnits = new Set();
     selectedBuilding = null;
@@ -1793,9 +1965,8 @@ window.addEventListener('keydown', (e) => {
     updateSelInfo();
     return;
   }
-  if (!overlayEl.classList.contains('hidden') && document.getElementById('buildMenuGrid') && BUTTON_HOTKEYS[e.code] !== undefined) {
-    const btns = overlayEl.querySelectorAll('#buildMenuGrid [data-build]');
-    const btn = btns[BUTTON_HOTKEYS[e.code]];
+  if (!overlayEl.classList.contains('hidden') && document.getElementById('buildMenuGrid') && BUTTON_HOTKEYS.includes(e.code)) {
+    const btn = overlayEl.querySelector(`#buildMenuGrid [data-hotkey="${e.code}"]`);
     if (btn && !btn.disabled) btn.click();
     return;
   }
@@ -1819,13 +1990,13 @@ window.addEventListener('keydown', (e) => {
     if (selectedUnits.size > 0) {
       send({ t: 'cmd', c: { t: 'stop', ids: [...selectedUnits] } });
       setBarrageMode(false);
+      setFormationMode(false);
     }
   } else if (e.code === 'KeyF') {
     setBarrageMode(!barrageMode);
-  } else if (BUTTON_HOTKEYS[e.code] !== undefined) {
-    const idx = BUTTON_HOTKEYS[e.code];
-    const btns = document.querySelectorAll('#commands .cmdbtn');
-    if (btns[idx] && !btns[idx].disabled) btns[idx].click();
+  } else if (BUTTON_HOTKEYS.includes(e.code)) {
+    const btn = document.querySelector(`#commands [data-hotkey="${e.code}"]`);
+    if (btn && !btn.disabled) btn.click();
   }
 });
 
@@ -1895,7 +2066,7 @@ function wireMinimap() {
     const r = minimap.getBoundingClientRect();
     const mx = (e.clientX - r.left) / r.width;
     const my = (e.clientY - r.top) / r.height;
-    const size = curSnap ? curSnap.mapSize : 2800;
+    const size = curSnap ? curSnap.mapSize : 4200;
     camera.x = mx * size;
     camera.y = my * size;
     clampCamera();
@@ -2687,9 +2858,20 @@ function drawUnits(view, now) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    if (u.hp < def.maxHp) {
+    if (u.armorLevel > 0) {
+      const golden = u.armorLevel >= UNIT_UPGRADE_DEFS.maxLevel;
+      ctx.fillStyle = golden ? 'rgba(255,213,74,0.16)' : 'rgba(207,216,220,0.08)';
+      ctx.strokeStyle = golden ? '#ffd54a' : u.armorLevel === 2 ? '#cfd8dc' : '#b08d57';
+      ctx.lineWidth = golden ? 2.4 : 1.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y - r * 0.15, r * 1.05, r * 1.25, 0, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+    }
+    const maxHp = u.maxHp || def.maxHp;
+    if (u.hp < maxHp) {
       const barW = u.type >= 3 ? 28 : 22;
-      drawBar(u.x - barW / 2, u.y - r - 12, barW, 3.5, u.hp / def.maxHp, null);
+      drawBar(u.x - barW / 2, u.y - r - 12, barW, 3.5, u.hp / maxHp, null);
     }
     if (u.carryType >= 0 && u.carryAmt > 0) {
       ctx.fillStyle = CARRY_COLORS[u.carryType];
@@ -2761,6 +2943,21 @@ function drawFx(now) {
       ctx.arc(f.x1, f.y1, r, 0, 7);
       ctx.fill();
       ctx.stroke();
+    } else if (f.kind === 5) {
+      const a = Math.max(0, 1 - age / 260);
+      const travel = Math.min(1, age / 260);
+      const x = f.x1 + (f.x2 - f.x1) * travel;
+      const y = f.y1 + (f.y2 - f.y1) * travel;
+      ctx.strokeStyle = `rgba(255,112,67,${a * 0.65})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,213,74,${a})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 5 + Math.sin(age / 45) * 1.5, 0, 7);
+      ctx.fill();
     }
   }
   for (const p of pings) {
@@ -2801,6 +2998,21 @@ function drawFog(view) {
       ctx.fillRect(col * fog.cell, row * fog.cell, fog.cell + 0.6, fog.cell + 0.6);
     }
   }
+}
+
+function drawBombardTargets(view, now) {
+  for (const bombard of view.bombards.values()) {
+    const alpha = 0.38 + Math.sin(now / 420 + bombard.id) * 0.08;
+    ctx.fillStyle = `rgba(255,171,64,${alpha * 0.12})`;
+    ctx.strokeStyle = `rgba(255,171,64,${alpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.arc(bombard.x, bombard.y, bombard.radius, 0, 7);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
 }
 
 function drawBarrageGhost() {
@@ -2881,6 +3093,7 @@ function render(now) {
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, size, size);
   drawResources(view);
+  drawBombardTargets(view, now);
   drawBuildings(view, now);
   drawUnits(view, now);
   drawFx(now);
@@ -2930,6 +3143,10 @@ document.getElementById('btnAddSelect').onclick = () => {
 document.getElementById('btnCommandMode').onclick = () => {
   setCommandMode(!commandMode);
   sound.click();
+};
+document.getElementById('btnVillagerRally').onclick = () => {
+  send({ t: 'cmd', c: { t: 'villagerRally' } });
+  sound.ready();
 };
 document.getElementById('btnEndGame').onclick = () => {
   if (window.confirm('Spiel wirklich für alle beenden?')) {
