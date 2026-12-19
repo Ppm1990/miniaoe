@@ -146,6 +146,8 @@ const UNIT_DEFS = {
   3: { key: 'cavalry', name: 'Reiter', radius: 10, maxHp: 120, cost: { food: 60, gold: 40 } },
   4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, stage: 2, cost: { wood: 80, stone: 60, gold: 50, iron: 30 } },
   5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 3, cost: { wood: 100, stone: 40, gold: 40, iron: 60 } },
+  6: { key: 'horseArcher', name: 'Berittener Bogenschütze', radius: 10, maxHp: 90, stage: 2, cost: { food: 70, wood: 50, gold: 60 }, hint: 'Schneller Fernkampf zu Pferd' },
+  7: { key: 'spearman', name: 'Lanzenträger', radius: 9, maxHp: 80, cost: { food: 50, wood: 40 }, hint: 'Bonusschaden gegen Reiter und berittene Bogenschützen' },
 };
 const BUILDING_DEFS = {
   0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500, dropOff: true },
@@ -165,9 +167,9 @@ const RES_DEFS = {
   5: { key: 'forest', name: 'Dichter Wald', radius: 26 },
 };
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
-const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63'];
+const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342'];
 const AGE_DEFS = {
-  2: { name: 'Dorf', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Werkstatt, Katapulte, Werkzeug und Waffen' },
+  2: { name: 'Dorf', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Werkstatt, Katapulte, Berittene Bogenschützen, Werkzeug und Waffen' },
   3: { name: 'Burg', cost: { food: 450, wood: 350, gold: 250, stone: 200, iron: 120 }, unlocks: 'Rammböcke und Rüstung' },
 };
 const UPGRADE_DEFS = {
@@ -368,7 +370,7 @@ function decodeSnapshot(s) {
   const players = new Map();
   for (const p of s.players) players.set(p.id, p);
   const fog = s.fog ? { cell: s.fog.cell, cols: s.fog.cols, rows: s.fog.rows, data: new Uint8Array(s.fog.data) } : null;
-  return { tick: s.tick, phase: s.phase, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, buildings, resources, fog };
+  return { tick: s.tick, phase: s.phase, solo: !!s.solo, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, buildings, resources, fog };
 }
 
 function onState(raw) {
@@ -700,7 +702,7 @@ function showJoinScreen() {
   const saved = existing ? existing.value : localStorage.getItem('miniaoe-name') || '';
   overlayEl.innerHTML = `<div class="card">
     <h1>⚔️ Mini-AoE</h1>
-    <p>Das Familien-Strategiespiel für <b>2–6 Spieler</b> im gleichen WLAN – wie Age of Empires, nur kleiner.</p>
+    <p>Das Familien-Strategiespiel für <b>2–6 Spieler</b> im gleichen WLAN – wie Age of Empires, nur kleiner. Der Host kann in der Lobby auch <b>allein testen</b>.</p>
     <label for="nameInput"><b>Dein Name</b></label>
     <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
     <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
@@ -757,7 +759,8 @@ function onLobby(msg) {
     ${
       isHost
         ? `<button class="bigbtn" id="btnStart" ${msg.canStart ? '' : 'disabled'}>▶ Spiel starten</button>
-           <div style="font-size:13px;opacity:.75;margin-top:6px">${msg.canStart ? 'Alle da – viel Spaß!' : `Es fehlen noch ${msg.minPlayers - msg.players.length} Spieler zum Starten.`}</div>`
+           <button class="bigbtn" id="btnSoloStart" style="background:#69f0ae" ${msg.canSolo ? '' : 'disabled'}>🧪 Allein testen</button>
+           <div style="font-size:13px;opacity:.75;margin-top:6px">${msg.canSolo ? 'Solo-Test: sofort allein auf der Karte üben, ohne automatische Siegesrunde.' : msg.canStart ? 'Alle da – viel Spaß!' : `Es fehlen noch ${msg.minPlayers - msg.players.length} Spieler zum Starten.`}</div>`
         : '<p style="opacity:.8">Warte auf den Host (👑) – der startet das Spiel.</p>'
     }
     <h2>Steuerung</h2>
@@ -775,6 +778,13 @@ function onLobby(msg) {
   if (btnStart) {
     btnStart.onclick = () => {
       send({ t: 'start' });
+      sound.click();
+    };
+  }
+  const btnSoloStart = document.getElementById('btnSoloStart');
+  if (btnSoloStart) {
+    btnSoloStart.onclick = () => {
+      send({ t: 'start', solo: true });
       sound.click();
     };
   }
@@ -859,10 +869,10 @@ function toggleHelp() {
     <h2>Tipps</h2>
     <ul>
       <li>📦 <b>Silo:</b> Mit Dorfbewohnern unten „Silo bauen“ (U) oder im Menü 🏗️ / G auswählen und nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
-      <li>⬆ <b>Stufen:</b> In der Basis entwickelst du dich weiter. Stufe 2 schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei; Stufe 3 schaltet Rammböcke und Rüstung frei. Alle Spieler erhalten eine Meldung.</li>
-      <li>🐴 <b>Stall</b> bildet Reiter aus. Die <b>Werkstatt</b> bildet ab Stufe 2 Katapulte und ab Stufe 3 Rammböcke mit hohem Schaden gegen Mauern und Gebäude aus.</li>
-      <li>🧱 <b>Mauern</b> blockieren alle Einheiten. <b>Tore</b> lassen nur eigene Einheiten durch; eigene Einheiten suchen bei Bewegungsbefehlen automatisch den nächsten Durchlass.</li>
-      <li>🌲 <b>Dichter Wald</b> blockiert und wird durch Holzsammeln gerodet. Die Karte ist absichtlich rohstoffreich, mit vielen kleinen Wegen dazwischen.</li>
+      <li>⬆ <b>Stufen:</b> In der Basis entwickelst du dich weiter. Stufe 2 schaltet Werkstatt, Katapulte, berittene Bogenschützen, Werkzeug und Waffen frei; Stufe 3 schaltet Rammböcke und Rüstung frei. Alle Spieler erhalten eine Meldung.</li>
+      <li>🐴 <b>Stall</b> bildet Reiter und ab Stufe 2 berittene Bogenschützen aus. Die <b>Kaserne</b> bildet zusätzlich Lanzenträger aus; diese verursachen Bonusschaden gegen beide Berittenen. Die <b>Werkstatt</b> bildet Katapulte und Rammböcke aus.</li>
+      <li>🧱 <b>Mauern und Gebäude</b> werden bei Bewegungs-, Sammel- und Bauaufträgen automatisch umlaufen. <b>Tore</b> lassen nur eigene Einheiten direkt durch und können bündig an Mauern platziert werden; gegnerische Tore bleiben geschlossen.</li>
+      <li>🌲 <b>Dichter Wald</b> bildet breite Hindernisgürtel mit kleinen Durchlässen und wird durch Holzsammeln gerodet. Die automatische Umgehung gilt Gebäuden; dichten Wald musst du roden oder manuell umfahren.</li>
       <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%. Die Basis kann nicht abgerissen werden.</li>
       <li>💾 <b>Kontrollgruppen:</b> Einheiten auswählen, Strg+Zahl drücken und später mit der Zahl abrufen. Auf Touch 💾 und dann die Zahl antippen.</li>
     </ul>
@@ -903,7 +913,7 @@ function updateTopbar() {
   document.getElementById('resStone').textContent = p.stone || 0;
   document.getElementById('resIron').textContent = p.iron || 0;
   const nameEl = document.getElementById('myname');
-  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + (p.alive ? '' : ' (zuschauend)');
+  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + (curSnap.solo ? ' · Solo-Test' : '') + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
   const isHost = arr.length > 0 && arr[0].id === myId;
@@ -960,6 +970,7 @@ function addTrainButton(bar, b, unitType, hotkey) {
   } else if (btn.disabled && p && p.alive && b.complete && b.queue.length < 5 && !canAfford(def.cost)) {
     btn.title = 'Nicht genug Ressourcen – erst mit Dorfbewohnern sammeln: 👉 Befehls-Modus, dann Ressource antippen.';
   }
+  if (def.hint) btn.title = def.hint + (btn.title ? ' ' + btn.title : '');
   btn.onclick = () => {
     send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
     sound.click();
@@ -1137,12 +1148,14 @@ function updateButtons() {
       } else if (b.type === 1) {
         addTrainButton(bar, b, 1, 'Q');
         addTrainButton(bar, b, 2, 'E');
+        addTrainButton(bar, b, 7, 'R');
         const info = document.createElement('div');
         info.className = 'hint';
         info.textContent = '💡 Dorfbewohner baut die Kaserne. Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Ressource antippen.';
         bar.appendChild(info);
       } else if (b.type === 3) {
         addTrainButton(bar, b, 3, 'Q');
+        addTrainButton(bar, b, 6, 'E');
       } else if (b.type === 4) {
         addTrainButton(bar, b, 4, 'Q');
         addTrainButton(bar, b, 5, 'E');
@@ -1499,7 +1512,7 @@ function startPlacement(type) {
   setBarrageMode(false);
   placementMode = { type };
   const hint = document.getElementById('ghostHint');
-  const multi = type === 2 ? ' Weitere Segmente: einfach weiter klicken/tippen.' : '';
+  const multi = type === 2 || type === 5 ? ' Weitere Segmente: einfach weiter klicken/tippen. Mauern und Tore dürfen sich bündig berühren.' : '';
   hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
   hint.style.display = 'block';
   document.getElementById('btnCancelPlace').onclick = cancelPlacement;
@@ -1515,7 +1528,7 @@ function placementValid(wx, wy, type) {
   const def = BUILDING_DEFS[type];
   const size = curSnap.mapSize;
   if (wx - def.w / 2 < 10 || wy - def.h / 2 < 10 || wx + def.w / 2 > size - 10 || wy + def.h / 2 > size - 10) return false;
-  const pad = type === 2 ? 0 : 8;
+  const pad = type === 2 || type === 5 ? 0 : 8;
   const rect = { x: wx - def.w / 2 - pad, y: wy - def.h / 2 - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
   for (const b of curSnap.buildings.values()) {
     const bd = BUILDING_DEFS[b.type];
@@ -1546,7 +1559,7 @@ function tryPlaceAt(w) {
   const type = placementMode.type;
   send({ t: 'cmd', c: { t: 'build', ids, buildingType: BUILDING_DEFS[type].key, x, y } });
   sound.place();
-  if (type === 2 && anyVillagerSelected() && canAfford(BUILDING_DEFS[2].cost)) {
+  if ((type === 2 || type === 5) && anyVillagerSelected() && canAfford(BUILDING_DEFS[type].cost)) {
     return;
   }
   cancelPlacement();
@@ -2507,7 +2520,7 @@ function drawUnits(view, now) {
       ctx.moveTo(x + r * 0.25, y);
       ctx.lineTo(x + r * 1.55, y);
       ctx.stroke();
-    } else if (u.type === 3) {
+    } else if (u.type === 3 || u.type === 6) {
       const step = u.state === 1 ? Math.sin(now / 85 + u.id) * 2 : 0;
       ctx.strokeStyle = '#5d4037';
       ctx.lineWidth = 2.5;
@@ -2560,6 +2573,47 @@ function drawUnits(view, now) {
       ctx.moveTo(x - r * 0.15, y - r * 0.45);
       ctx.lineTo(x + r * 0.25, y + r * 0.45);
       ctx.stroke();
+      if (u.type === 6) {
+        ctx.strokeStyle = '#8d6e63';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(x - r * 0.1, y - r * 1.1, r * 0.95, -Math.PI / 2, Math.PI / 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#eceff1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.1, y - r * 2.05);
+        ctx.lineTo(x - r * 0.1, y - r * 0.15);
+        ctx.moveTo(x - r * 1.25, y - r * 1.1);
+        ctx.lineTo(x + r * 1.15, y - r * 1.1);
+        ctx.stroke();
+      }
+    } else if (u.type === 7) {
+      drawUnitLegs(x, y, r, '#37474f');
+      ctx.fillStyle = color;
+      ctx.fillRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
+      ctx.strokeRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
+      drawUnitHead(x, y - r * 0.8, r * 0.43, '#90a4ae');
+      ctx.fillStyle = shade(color, -15);
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.85, y + r * 0.05, r * 0.48, r * 0.68, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#cfd8dc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#6d4c41';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.35, y + r * 0.65);
+      ctx.lineTo(x + r * 1.65, y - r * 1.75);
+      ctx.stroke();
+      ctx.fillStyle = '#eceff1';
+      ctx.beginPath();
+      ctx.moveTo(x + r * 1.65, y - r * 1.9);
+      ctx.lineTo(x + r * 1.95, y - r * 1.35);
+      ctx.lineTo(x + r * 1.35, y - r * 1.55);
+      ctx.closePath();
+      ctx.fill();
     } else if (u.type === 4) {
       ctx.fillStyle = '#795548';
       ctx.fillRect(x - r * 1.2, y + r * 0.25, r * 2.4, r * 0.55);

@@ -75,7 +75,7 @@ if (fnStart < 0 || fnEnd < 0) {
       winner: null,
       endReason: '🏁 Testende',
       players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } }],
-      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0]],
+      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0], [3, 1, 6, 160, 160, 90, -1, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
@@ -111,6 +111,9 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.units.get(2).type !== 5 || snap.buildings.get(13).type !== 6 || snap.players.get(1).stage !== 2 || snap.endReason !== '🏁 Testende') {
       throw new Error('Rammbock-/Silo-/Stufen-Dekodierung fehlerhaft');
+    }
+    if (snap.units.get(3).type !== 6 || snap.units.get(4).type !== 7) {
+      throw new Error('Berittener-Bogenschütze-/Lanzenträger-Dekodierung fehlerhaft');
     }
     console.log('  ok - Snapshot-Dekodierung: Gebäude, Einheiten, Stufen und Nebel korrekt');
   } catch (e) {
@@ -235,6 +238,26 @@ try {
 }
 
 try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function placementValid');
+  const end = jsSource.indexOf('function tryPlaceAt');
+  const factory = new Function('curSnap', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn placementValid;');
+  const snap = {
+    mapSize: 2800,
+    buildings: new Map([[1, { type: 2, x: 1400, y: 1400 }]]),
+    resources: new Map(),
+  };
+  const placementValid = factory(snap);
+  assert.strictEqual(placementValid(1440, 1400, 5), true, 'bündiges Tor wurde clientseitig abgelehnt');
+  assert.strictEqual(placementValid(1430, 1400, 5), false, 'überlappendes Tor wurde clientseitig akzeptiert');
+  console.log('  ok - Tor kann clientseitig bündig an eine Mauer gesetzt werden');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Bündige Tor-Platzierung: ' + e.message);
+}
+
+try {
   const start = jsSource.indexOf('function addStopButton');
   const end = jsSource.indexOf('function addDemolishButton');
   const factory = new Function('document', 'selectedUnits', 'send', 'setBarrageMode', 'sound', jsSource.slice(start, end) + '\nreturn addStopButton;');
@@ -273,7 +296,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'"]) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

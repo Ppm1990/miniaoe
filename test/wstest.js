@@ -190,6 +190,27 @@ async function main() {
     for (const c of clients) c.close();
     app.close();
   }
+
+  const soloApp = createApp({ minPlayers: 2, tickMs: 50, heartbeatMs: 60000 });
+  await new Promise((resolve) => soloApp.server.listen(0, '127.0.0.1', resolve));
+  const soloClient = new TestClient(soloApp.server.address().port);
+  try {
+    await soloClient.open;
+    soloClient.send({ t: 'join', name: 'Solo' });
+    const soloLobby = await soloClient.waitFor((m) => m.t === 'lobby' && m.players.length === 1);
+    assert.strictEqual(soloLobby.canStart, false);
+    assert.strictEqual(soloLobby.canSolo, true);
+    soloClient.send({ t: 'start', solo: true });
+    const soloState = await soloClient.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    assert.strictEqual(soloState.players.length, 1);
+    assert.strictEqual(soloState.solo, true);
+    const later = await soloClient.waitFor((m) => m.t === 'state' && m.tick > soloState.tick + 3);
+    assert.strictEqual(later.phase, 'playing', 'Solo-Partie endete nach wenigen Ticks');
+    console.log('  ok - Host startet einen Solo-Test, der nicht sofort gewinnt');
+  } finally {
+    soloClient.close();
+    soloApp.close();
+  }
 }
 
 main()

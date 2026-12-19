@@ -1,19 +1,20 @@
 # ⚔️ Mini-AoE
 
-Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – stark vereinfachtes „Age of Empires“ für die Familie. Ein Server, eine HTML-Datei, keine Installation auf den Clients und keine externen npm-Pakete.
+Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder als **Solo-Test** – stark vereinfachtes „Age of Empires“ für die Familie. Ein Server, eine HTML-Datei, keine Installation auf den Clients und keine externen npm-Pakete.
 
 ## Features
 
-- **Multiplayer über lokales Netz**, Lobby mit Host, Start ab 2 Spielern
+- **Multiplayer über lokales Netz**, Lobby mit Host, Start ab 2 Spielern; separater Host-Button **„Allein testen“** für eine Solo-Partie
 - **Docker**: `docker compose up --build` genügt; Portainer-Repository-Deployment über `main`
 - **Node.js ohne externe Pakete**, WebSocket nach RFC 6455 selbst implementiert
 - **Single-File-Client** mit Canvas, ohne Build-Step und ohne externe Ressourcen
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Basis und Silo als Rohstofflager**: Dorfbewohner liefern automatisch beim nächstgelegenen fertigen Lager ab
-- Dorfbewohner, Schwertkämpfer, Bogenschützen, Reiter, Katapulte und Rammböcke
-- Basis, Kaserne, Stall, Werkstatt, Silo, Mauern und Tore
-- **Erkennbare Vektorgrafiken**: Pferd mit Reiter, Katapult mit Wurfarm, Rammbock mit Metallspitze sowie Häuser mit Dächern, Fenstern und Details
-- **Dichte Karten** mit vielen Ressourcen, Waldclustern und kleinen Wegen; dichter Wald blockiert und wird durch Holzsammeln gerodet
+- Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte und Rammböcke
+- Basis, Kaserne, Stall, Werkstatt, Silo, Mauern und bündig baubare Tore
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze sowie Häuser mit Dächern, Fenstern und Details
+- **Dichte Karten** mit vielen Ressourcen, breiten Waldgürteln, Waldclustern und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
+- **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene Tore sind passierbar, gegnerische Tore bleiben Hindernisse
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
 - **Drei Entwicklungsstufen** mit globalen Benachrichtigungen und schrittweisen Freischaltungen
 - **Dauerhafter Katapult-Flächenbeschuss** mit Umkreiswirkung, ohne Eigenbeschuss und mit explizitem Stopp
@@ -98,17 +99,18 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
-3. **Stufe 2 – Dorf** schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei.
-4. **Stufe 3 – Burg** schaltet Rammböcke und Rüstung frei.
+3. **Stufe 2 – Dorf** schaltet Werkstatt, Katapulte, berittene Bogenschützen, Werkzeug und Waffen frei.
+4. **Stufe 3 – Burg** schaltet Rammböcke und Rüstung frei. Lanzenträger stehen bereits ab Stufe 1 in der Kaserne zur Verfügung und verursachen Bonusschaden gegen Reiter und berittene Bogenschützen.
 5. Stufenaufstiege und Upgrades werden in der Basis gekauft. Alle Spieler erhalten eine Meldung wie „🎉 Hans ist jetzt in Stufe 2 (Dorf) weiterentwickelt!“.
 6. Stehende Einheiten greifen sichtbare Feinde in Reichweite automatisch an. Katapulte feuern nach 🎯 **dauerhaft auf den Zielpunkt**, bis ⏹ oder ein neuer Befehl kommt.
 7. Wer seine Basis verliert, scheidet aus. Wer zuletzt eine Basis hat, gewinnt. Der Host kann die Partie außerdem jederzeit beenden.
+8. **Allein testen** startet mit genau einem Spieler in der Kartenmitte. Die Solo-Partie endet nicht sofort als Sieg; der Host kann sie wie jede andere Partie beenden oder neu starten.
 
 ### Stufen- und Upgrade-Kosten
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
 |---|---|---|
-| Stufe 2 – Dorf | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Werkstatt, Katapulte, Werkzeug und Waffen |
+| Stufe 2 – Dorf | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Werkstatt, Katapulte, berittene Bogenschützen, Werkzeug und Waffen |
 | Stufe 3 – Burg | 450 Nahrung + 350 Holz + 250 Gold + 200 Stein + 120 Eisen | Rammböcke und Rüstung |
 | 🔧 Werkzeug | 250 Holz + 150 Stein + 100 Gold | +50 % Sammelrate, ab Stufe 2 |
 | ⚔️ Waffen | 150 Holz + 120 Gold + 80 Eisen | +25 % Schaden, ab Stufe 2 |
@@ -121,7 +123,9 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | Dorfbewohner | 50 Nahrung | 7 s | 50 | 2 | Nahkampf | 62 |
 | Schwertkämpfer | 50 Nahrung + 25 Gold | 9 s | 90 | 9 | Nahkampf | 78 |
 | Bogenschütze | 40 Nahrung + 35 Holz | 9 s | 60 | 6 | 150 | 72 |
+| Lanzenträger | 50 Nahrung + 40 Holz | 10 s | 80 | 7 / 21 gegen Berittene | 25 | 70 |
 | Reiter | 60 Nahrung + 40 Gold | 11 s | 120 | 12 | Nahkampf | 105 |
+| Berittener Bogenschütze | 70 Nahrung + 50 Holz + 60 Gold | 13 s | 90 | 7 | 165 | 110 |
 | Katapult | 80 Holz + 60 Stein + 50 Gold + 30 Eisen | 16 s | 150 | 25 im Umkreis / 60 gegen Gebäude | 220 + 55 Umkreis | 40 |
 | Rammbock | 100 Holz + 40 Stein + 40 Gold + 60 Eisen | 20 s | 220 | 12 / 100 gegen Gebäude | Nahkampf | 32 |
 | Kaserne | 175 Holz | 12 s | 700 | – | – | – |
@@ -133,7 +137,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 - Sammelrate: 6/s, Traglast 20 pro Trip
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360
-- Etwa 400–460 Ressourcenvorkommen pro Karte, abhängig von der Spielerzahl
+- Rund 520–660 Ressourcenvorkommen pro Karte, darunter etwa 270–310 dichte Waldfelder; abhängig von Spielerzahl und Zufall
 - Max. 60 Einheiten pro Spieler, max. 5 Ausbildungsaufträge pro Gebäude
 - Alle Werte stehen zentral in `server/config.js`
 
@@ -159,12 +163,12 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Ressourcen und Silo-Abgabe, volle Traglast nach Ressourcenende, dichte Karten mit 2–6 Spielern, Waldblockade/Rodung, Bau-Warteschlangen und Abriss, Stufen und globale Meldungen, Waffen/Rammbock, wiederholter Katapultbeschuss und Stop, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Command-Buttons, das vollständige Gebäude-Menü und den asynchronen HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Ressourcen und Silo-Abgabe, volle Traglast nach Ressourcenende, dichte Karten mit 1–6 Spielern, Waldblockade/Rodung, Gebäude-Umgehung und eigene/gegnerische Tore, bündige Tor-Platzierung, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Lanzenträger-Bonus und berittene Bogenschützen, Stufen und globale Meldungen, Waffen/Rammbock, wiederholter Katapultbeschuss und Stop, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Command-Buttons, das vollständige Gebäude-Menü und den asynchronen HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
 - Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte.
-- Es gibt kein vollständiges Pfadfinding. Dichter Wald und Mauern blockieren; eigene Tore werden über eine einfache Wegpunkt-Logik genutzt.
+- Gebäude werden über ein 40er-Raster umlaufen; das ist bewusst kein feines Pfadfinding für jede Einheit in Echtzeit. Eigene Tore sind passierbar. Dichter Wald ist kein Teil dieser Umgehung und muss gerodet oder manuell umfahren werden.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
 - Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
 - Grafik besteht aus leichtgewichtigen Canvas-Vektoren, nicht aus externen Sprites.

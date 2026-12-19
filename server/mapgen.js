@@ -3,6 +3,7 @@
 const { clamp, rand, dist2 } = require('./util');
 
 const SPAWNS = {
+  1: [[1400, 1400]],
   2: [[400, 400], [2400, 2400]],
   3: [[400, 400], [2400, 400], [1400, 2370]],
   4: [[400, 400], [2400, 400], [400, 2400], [2400, 2400]],
@@ -115,40 +116,75 @@ function generateResources(game, spawns) {
   generateForests(game, spawns);
 }
 
+function generateForestBelts(game, spawns) {
+  const size = game.mapSize;
+  const belts = [
+    { x1: 0.28, y1: 0.12, x2: 0.28, y2: 0.88, gaps: [0.36, 0.7] },
+    { x1: 0.72, y1: 0.12, x2: 0.72, y2: 0.88, gaps: [0.3, 0.64] },
+    { x1: 0.12, y1: 0.5, x2: 0.88, y2: 0.5, gaps: [0.34, 0.67] },
+  ];
+  let placed = 0;
+  const gaps = [];
+  for (const belt of belts) {
+    const x1 = belt.x1 * size;
+    const y1 = belt.y1 * size;
+    const x2 = belt.x2 * size;
+    const y2 = belt.y2 * size;
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.ceil(length / 54);
+    for (const gap of belt.gaps) gaps.push({ x: x1 + (x2 - x1) * gap, y: y1 + (y2 - y1) * gap, radius: 110 });
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (belt.gaps.some((gap) => Math.abs(t - gap) * length < 100)) continue;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t;
+      if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 650)) continue;
+      if (tryPlaceNode(game, 'forest', x, y, 0)) placed++;
+    }
+  }
+  return { count: placed, gaps };
+}
+
 function generateForests(game, spawns) {
+  const belts = generateForestBelts(game, spawns);
+  let forestCount = belts.count;
+  const gaps = belts.gaps;
+  const target = Math.round((game.mapSize * game.mapSize) / 26000);
   let clusters = 0;
   let tries = 0;
-  while (clusters < 36 && tries < 2600) {
+  while (forestCount < target && clusters < 36 && tries < 3600) {
     tries++;
     const x = 150 + rand(game) * (game.mapSize - 300);
     const y = 150 + rand(game) * (game.mapSize - 300);
-    let nearSpawn = false;
-    for (const s of spawns) {
-      if (Math.hypot(x - s.x, y - s.y) < 650) {
-        nearSpawn = true;
-        break;
-      }
-    }
-    if (nearSpawn) continue;
-    let made = 0;
+    if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 650)) continue;
+    const angle = rand(game) * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
     const ids = [];
-    for (let i = 0; i < 7; i++) {
-      const angle = rand(game) * Math.PI * 2;
-      const distance = i === 0 ? 0 : 26 + rand(game) * 40;
-      const id = tryPlaceNode(game, 'forest', x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 0);
-      if (id) {
-        ids.push(id);
-        made++;
+    for (let gx = -1; gx <= 1; gx++) {
+      for (let gy = -1; gy <= 1; gy++) {
+        const ox = gx * 54;
+        const oy = gy * 54;
+        const px = x + ox * cos - oy * sin;
+        const py = y + ox * sin + oy * cos;
+        if (gaps.some((gap) => dist2(px, py, gap.x, gap.y) < gap.radius * gap.radius)) continue;
+        const id = tryPlaceNode(game, 'forest', px, py, 0);
+        if (id) ids.push(id);
       }
     }
-    if (made >= 4) clusters++;
-    else for (const id of ids) game.resources.delete(id);
+    if (ids.length >= 6) {
+      clusters++;
+      forestCount += ids.length;
+    } else {
+      for (const id of ids) game.resources.delete(id);
+    }
   }
-  if (clusters === 0) {
-    for (let y = 300; y < game.mapSize - 300 && clusters === 0; y += 300) {
-      for (let x = 300; x < game.mapSize - 300 && clusters === 0; x += 300) {
+  if (forestCount === 0) {
+    for (let y = 300; y < game.mapSize - 300 && forestCount === 0; y += 300) {
+      for (let x = 300; x < game.mapSize - 300 && forestCount === 0; x += 300) {
         if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 650)) continue;
-        if (tryPlaceNode(game, 'forest', x, y, 0)) clusters = 1;
+        if (gaps.some((gap) => dist2(x, y, gap.x, gap.y) < gap.radius * gap.radius)) continue;
+        if (tryPlaceNode(game, 'forest', x, y, 0)) forestCount = 1;
       }
     }
   }

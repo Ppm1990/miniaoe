@@ -92,6 +92,33 @@ test('Start mit zu wenigen Spielern wird abgelehnt', () => {
   assert.strictEqual(game.phase, 'lobby');
 });
 
+test('Solo: Allein testen startet in der Mitte ohne Sofortsieg', () => {
+  const game = makeGame(1);
+  const normalErr = Game.startGame(game);
+  assert(normalErr && normalErr.includes('Mindestens'), 'normaler Mehrspieler-Start sollte weiter abgelehnt werden');
+  assert.strictEqual(Game.startGame(game, { solo: true }), null);
+  assert.strictEqual(game.solo, true);
+  const p = players(game)[0];
+  const base = game.buildings.get(p.baseId);
+  assert.strictEqual(base.x, 1400);
+  assert.strictEqual(base.y, 1400);
+  run(game, 2);
+  assert.strictEqual(game.phase, 'playing', 'Solo-Partie endete sofort');
+  assert.strictEqual(game.winner, null);
+  assert.strictEqual(unitsOf(game, p.id).length, 3);
+  assert.strictEqual(Game.buildSnapshot(game, p.id).solo, true);
+  Game.resetToLobby(game);
+  assert.strictEqual(game.solo, false);
+});
+
+test('Solo-Option mit mehreren Spielern wird abgelehnt', () => {
+  const game = makeGame(2);
+  const err = Game.startGame(game, { solo: true });
+  assert(err && err.includes('genau einem'), 'unerwartete Meldung: ' + err);
+  assert.strictEqual(game.phase, 'lobby');
+  assert.strictEqual(Game.startGame(game), null, 'normaler Mehrspieler-Start wurde blockiert');
+});
+
 test('Lobby ist auf max. 6 Spieler begrenzt', () => {
   const game = makeGame(6);
   const res = Game.joinGame(game, 'Gast');
@@ -353,7 +380,7 @@ test('Mauer: kostet Stein und wird fertig gebaut', () => {
   assert(wall && wall.complete, 'Mauer nicht fertig gebaut');
 });
 
-test('Mauer: Gegner werden aufgehalten', () => {
+test('Mauer: Gegner umlaufen sie statt stehen zu bleiben', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const [p1, p2] = players(game);
@@ -367,8 +394,8 @@ test('Mauer: Gegner werden aufgehalten', () => {
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const enemy = Game.createUnit(game, p2.id, 'swordsman', wall.x - 90, wall.y);
   Game.handleCommand(game, p2.id, { t: 'move', ids: [enemy.id], x: wall.x + 90, y: wall.y });
-  run(game, 6);
-  assert(enemy.x < wall.x - 15, 'Gegner wurde nicht von der Mauer aufgehalten: x=' + enemy.x.toFixed(1));
+  run(game, 10);
+  assert(enemy.x > wall.x + 15, 'Gegner ist nicht um die Mauer herumgelaufen: x=' + enemy.x.toFixed(1));
 });
 
 function placeWalls(game, p, villager, base, count, type = 'wall') {
@@ -411,7 +438,7 @@ test('Bewegungsbefehl bricht die Bau-Warteschlange ab', () => {
   assert.strictEqual(villager.order.type, 'move');
 });
 
-test('Tor: eigene Einheiten passieren, Gegner werden aufgehalten', () => {
+test('Tor: eigene Einheiten passieren direkt', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
@@ -424,7 +451,7 @@ test('Tor: eigene Einheiten passieren, Gegner werden aufgehalten', () => {
   assert(own.y > 1420, 'eigene Einheit kam nicht durchs Tor: y=' + own.y.toFixed(1));
 });
 
-test('Tor: Gegner werden am Tor aufgehalten', () => {
+test('Tor: Gegner umlaufen das geschlossene Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
@@ -433,8 +460,8 @@ test('Tor: Gegner werden am Tor aufgehalten', () => {
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const enemy = Game.createUnit(game, p2.id, 'swordsman', 1500, 1400);
   Game.handleCommand(game, p2.id, { t: 'move', ids: [enemy.id], x: 1300, y: 1400 });
-  run(game, 8);
-  assert(enemy.x > 1415, 'Gegner wurde nicht vom Tor aufgehalten: x=' + enemy.x.toFixed(1));
+  run(game, 10);
+  assert(enemy.x < 1380, 'Gegner ist nicht um das Tor herumgelaufen: x=' + enemy.x.toFixed(1));
 });
 
 test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
@@ -453,7 +480,7 @@ test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
   assert(own.y > 1420, 'Einheit hat die Mauerlinie nicht überwunden: y=' + own.y.toFixed(1));
 });
 
-test('Ohne Tor bleibt die eigene Einheit an der Mauer hängen', () => {
+test('Mauer: eigene Einheit umgeht die Linie auch ohne Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
@@ -465,10 +492,28 @@ test('Ohne Tor bleibt die eigene Einheit an der Mauer hängen', () => {
   const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
   run(game, 15);
-  assert(own.y < 1400, 'Einheit hätte ohne Tor nicht durchkommen dürfen: y=' + own.y.toFixed(1));
+  assert(own.y > 1420, 'Einheit ist nicht um die Mauerlinie herumgelaufen: y=' + own.y.toFixed(1));
 });
 
-test('Stall und Werkstatt: bauen, Reiter und Katapult ausbilden', () => {
+test('Tor: bündige Platzierung an einer Mauer ist erlaubt', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  game.resources.clear();
+  const p1 = players(game)[0];
+  const villager = unitsOf(game, p1.id)[0];
+  const wall = Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
+  const overlap = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'gate', x: 1430, y: 1400 });
+  assert(overlap && overlap.includes('Gebäude'), 'überlappendes Tor wurde nicht abgelehnt');
+  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'gate', x: 1440, y: 1400 });
+  assert.strictEqual(err, null);
+  const gate = [...game.buildings.values()].find((b) => b.type === 'gate');
+  assert(gate, 'Tor-Baustelle fehlt');
+  assert.strictEqual(wall.x + wall.w / 2, gate.x - gate.w / 2, 'Mauer und Tor berühren sich nicht bündig');
+  assert.strictEqual(p1.stone, 85);
+  assert.strictEqual(p1.wood, 190);
+});
+
+test('Stall und Werkstatt: bauen, Reiter, berittene Bogenschützen und Katapulte ausbilden', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
@@ -497,10 +542,48 @@ test('Stall und Werkstatt: bauen, Reiter und Katapult ausbilden', () => {
   assert(stable && stable.complete, 'Stall nicht fertig');
   assert(workshop && workshop.complete, 'Werkstatt nicht fertig');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'cavalry' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'horseArcher' }), null);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' }), null);
-  run(game, 35);
+  run(game, 40);
   assert(unitsOf(game, p1.id).some((u) => u.type === 'cavalry'), 'Reiter fehlt');
+  assert(unitsOf(game, p1.id).some((u) => u.type === 'horseArcher'), 'Berittener Bogenschütze fehlt');
   assert(unitsOf(game, p1.id).some((u) => u.type === 'catapult'), 'Katapult fehlt');
+});
+
+test('Kaserne: Lanzenträger ausbilden', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  fillResources(p1);
+  const barracks = Game.createBuilding(game, p1.id, 'barracks', 1400, 1400, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'spearman' }), null);
+  run(game, 11);
+  assert(unitsOf(game, p1.id).some((u) => u.type === 'spearman'), 'Lanzenträger fehlt');
+});
+
+test('Lanzenträger: Bonusschaden gegen beide berittenen Einheiten', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  game.resources.clear();
+  const [p1, p2] = players(game);
+  for (const u of [...game.units.values()]) game.units.delete(u.id);
+  const cavalry = Game.createUnit(game, p2.id, 'cavalry', 1400, 1400);
+  const horseArcher = Game.createUnit(game, p2.id, 'horseArcher', 1500, 1400);
+  const swordsman = Game.createUnit(game, p2.id, 'swordsman', 1600, 1400);
+  for (const target of [cavalry, horseArcher, swordsman]) target.retargetIn = 999;
+  const spears = [
+    Game.createUnit(game, p1.id, 'spearman', 1400, 1370),
+    Game.createUnit(game, p1.id, 'spearman', 1500, 1370),
+    Game.createUnit(game, p1.id, 'spearman', 1600, 1370),
+  ];
+  for (let i = 0; i < spears.length; i++) {
+    const target = [cavalry, horseArcher, swordsman][i];
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [spears[i].id], targetId: target.id }), null);
+  }
+  run(game, 0.2);
+  assert.strictEqual(cavalry.hp, 99, 'Reiter erhielt nicht 21 Schaden: ' + cavalry.hp);
+  assert.strictEqual(horseArcher.hp, 69, 'Berittener Bogenschütze erhielt nicht 21 Schaden: ' + horseArcher.hp);
+  assert.strictEqual(swordsman.hp, 83, 'Schwertkämpfer erhielt unerwarteten Reiterbonus: ' + swordsman.hp);
 });
 
 test('Katapult: Bonus schaden gegen Gebäude, Schwertkämpfer ohne Bonus', () => {
@@ -626,6 +709,24 @@ test('Silo: Dorfbewohner liefert beim nächsten Lager statt zur fernen Basis ab'
   assert.strictEqual(p1.wood, before + 20, 'Rohstoffe wurden nicht im Silo abgegeben');
 });
 
+test('Silo: Abgabe umgeht eine dazwischenliegende Mauer', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  for (const u of [...game.units.values()]) game.units.delete(u.id);
+  game.resources.clear();
+  Game.createBuilding(game, p1.id, 'silo', 1400, 1400, true);
+  Game.createBuilding(game, p1.id, 'wall', 1450, 1400, true);
+  const node = { id: game.nextId++, type: 'tree', x: 1600, y: 1400, radius: 16, amount: 240, maxAmount: 240, yields: 'wood' };
+  game.resources.set(node.id, node);
+  const villager = Game.createUnit(game, p1.id, 'villager', 1500, 1400);
+  villager.carry = { type: 'food', amount: 20 };
+  const before = p1.food;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: node.id }), null);
+  run(game, 15);
+  assert.strictEqual(p1.food, before + 20, 'Dorfbewohner erreicht das Silo trotz Umweg nicht');
+});
+
 test('Abriss: Bauabbruch erstattet voll, fertige Gebäude zu 25 Prozent', () => {
   const game = makeGame(2);
   Game.startGame(game);
@@ -749,15 +850,19 @@ test('Katapult: Flächenbeschuss auf frei gewähltes Zielgebiet', () => {
   assert.strictEqual(bystander.hp, 90, 'eigene Einheit wurde durch Flächenbeschuss verletzt');
 });
 
-test('Karten: 2 bis 6 Spieler haben sichtbare Basis, Eisen und Wald', () => {
-  for (let n = 2; n <= 6; n++) {
+test('Karten: 1 bis 6 Spieler haben sichtbare Basis, Eisen und sehr viel Wald', () => {
+  for (let n = 1; n <= 6; n++) {
     const game = makeGame(n);
-    Game.startGame(game);
+    Game.startGame(game, { solo: n === 1 });
     assert([...game.resources.values()].some((r) => r.type === 'forest'), 'Wald fehlt bei ' + n + ' Spielern');
-    if (n === 2) {
-      assert(game.resources.size > 350, 'Karte ist nicht dicht genug: ' + game.resources.size);
-      assert([...game.resources.values()].filter((r) => r.type === 'forest').length > 90, 'zu wenig dichter Wald');
-      assert([...game.resources.values()].filter((r) => r.type === 'gold').length > 25, 'zu wenig Gold');
+    assert(game.resources.size > 500, 'Karte ist nicht dicht genug: ' + game.resources.size);
+    assert([...game.resources.values()].filter((r) => r.type === 'forest').length > 240, 'zu wenig dichter Wald');
+    assert([...game.resources.values()].filter((r) => r.type === 'gold').length > 25, 'zu wenig Gold');
+    for (const gap of [0.34, 0.67]) {
+      const gx = (0.12 + 0.76 * gap) * game.mapSize;
+      const gy = 0.5 * game.mapSize;
+      const blockedGap = [...game.resources.values()].some((r) => r.type === 'forest' && Math.hypot(r.x - gx, r.y - gy) < 90);
+      assert.strictEqual(blockedGap, false, 'Waldgürtel-Durchlass wurde wieder dicht');
     }
     for (const p of players(game)) {
       const snap = Game.buildSnapshot(game, p.id);

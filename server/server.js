@@ -67,6 +67,7 @@ function createApp(options = {}) {
       minPlayers: config.minPlayers,
       maxPlayers: config.maxPlayers,
       canStart: game.phase === 'lobby' && players.length >= config.minPlayers,
+      canSolo: game.phase === 'lobby' && players.length === 1,
       players: players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -121,7 +122,7 @@ function createApp(options = {}) {
         }
       } else if (msg.t === 'start') {
         if (playerId == null || playerId !== hostId()) return;
-        const err = Game.startGame(game);
+        const err = Game.startGame(game, { solo: msg.solo === true });
         if (err) {
           send(conn, { t: 'error', msg: err });
           return;
