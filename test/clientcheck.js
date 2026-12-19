@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const assert = require('assert');
 const { execFileSync } = require('child_process');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
@@ -39,14 +40,15 @@ if (fnStart < 0 || fnEnd < 0) {
       phase: 'playing',
       mapSize: 2800,
       winner: null,
-      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, alive: true, connected: true }],
+      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, alive: true, connected: true }],
       units: [[1, 1, 0, 100, 100, 50, -1, 0, 0]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
       ],
-      resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150]],
+      resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300]],
+      fog: { cell: 70, cols: 2, rows: 2, data: [2, 1, 0, 2] },
     };
     const snap = decodeSnapshot(sample);
     const done = snap.buildings.get(10);
@@ -66,20 +68,108 @@ if (fnStart < 0 || fnEnd < 0) {
     if (snap.resources.get(21).type !== 3 || snap.players.get(1).stone !== 8) {
       throw new Error('Stein-Dekodierung fehlerhaft');
     }
-    console.log('  ok - Snapshot-Dekodierung: complete-Flag korrekt (Ausbilden-Buttons werden freigeschaltet)');
+    if (snap.resources.get(22).type !== 4 || snap.resources.get(23).type !== 5 || snap.players.get(1).iron !== 9) {
+      throw new Error('Eisen-/Wald-Dekodierung fehlerhaft');
+    }
+    if (!snap.fog || !(snap.fog.data instanceof Uint8Array) || snap.fog.data[0] !== 2 || snap.fog.data[2] !== 0) {
+      throw new Error('Nebel-Dekodierung fehlerhaft');
+    }
+    console.log('  ok - Snapshot-Dekodierung: Gebäude, Ressourcen und Nebel korrekt');
   } catch (e) {
     failed = true;
     console.error('  FAIL - Snapshot-Dekodierung: ' + e.message);
   }
 }
 
-for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"']) {
+try {
+  const start = jsSource.indexOf('function clickSelect');
+  const end = jsSource.indexOf('function boxSelect');
+  const factory = new Function(
+    'addSelectMode',
+    'hitTest',
+    'selectedUnits',
+    'selectedBuilding',
+    'myId',
+    'updateButtons',
+    'updateSelInfo',
+    jsSource.slice(start, end) + '\nreturn { clickSelect, selected: () => selectedUnits };'
+  );
+  const selection = factory(
+    true,
+    () => ({ kind: 'unit', entity: { id: 2, owner: 1 } }),
+    new Set([1]),
+    null,
+    1,
+    () => {},
+    () => {}
+  );
+  selection.clickSelect({ x: 10, y: 10 }, false);
+  assert(selection.selected().has(1) && selection.selected().has(2), '➕ hat die bisherige Auswahl verworfen');
+  console.log('  ok - ➕-Auswahl erweitert die bestehende Auswahl');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - ➕-Auswahl: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function issueRightClick');
+  const end = jsSource.indexOf('function anyVillagerSelected');
+  const factory = new Function(
+    'curSnap',
+    'gameScreen',
+    'me',
+    'selectedUnits',
+    'selectedBuilding',
+    'hitTest',
+    'barrageMode',
+    'setBarrageMode',
+    'send',
+    'pingAt',
+    'sound',
+    'myId',
+    jsSource.slice(start, end) + '\nreturn issueRightClick;'
+  );
+  const sent = [];
+  const issue = factory(
+    { units: new Map([[1, { id: 1, owner: 1, type: 4 }]]) },
+    'playing',
+    () => ({ alive: true }),
+    new Set([1]),
+    null,
+    () => null,
+    true,
+    () => {},
+    (msg) => sent.push(msg),
+    () => {},
+    { click() {}, place() {} },
+    1
+  );
+  issue({ x: 500, y: 600 });
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'bombard');
+  assert.strictEqual(sent[0].c.x, 500);
+  assert.strictEqual(sent[0].c.y, 600);
+  assert.deepStrictEqual(sent[0].c.ids, [1]);
+  console.log('  ok - 🎯 sendet Flächenbeschuss auf den gewählten Kartenpunkt');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Katapult-Zielbefehl: ' + e.message);
+}
+
+for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"']) {
   if (!html.includes(id)) {
     failed = true;
     console.error('  FAIL - HTML-Element fehlt: ' + id);
   }
 }
 if (!failed) console.log('  ok - HTML-Grundgerüst vollständig');
+
+if (!html.includes('@media (max-width: 700px)') || !html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))')) {
+  failed = true;
+  console.error('  FAIL - mobiles Command-Raster fehlt');
+} else {
+  console.log('  ok - mobiles Command-Raster für schmale Displays vorhanden');
+}
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {

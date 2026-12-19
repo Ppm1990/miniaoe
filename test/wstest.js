@@ -100,17 +100,21 @@ async function main() {
     console.log('  ok - nur der Host darf starten');
 
     c1.send({ t: 'start' });
+    const benWelcome = await c2.waitFor((m) => m.t === 'welcome');
     const state = await c2.waitFor((m) => m.t === 'state' && m.phase === 'playing');
     assert.strictEqual(state.players.length, 3);
-    assert.strictEqual(state.units.length, 9);
-    assert(state.resources.length > 40);
+    assert.strictEqual(state.units.length, 3);
+    assert(state.units.every((u) => u[1] === benWelcome.id), 'fremde Einheiten im Nebel-Snapshot');
+    assert(state.resources.length > 0, 'keine sichtbaren Ressourcen');
+    assert(state.fog && state.fog.data.length > 0, 'Nebel fehlt im WebSocket-Snapshot');
     assert(state.players[0].upgrades && state.players[0].upgrades.tools === false, 'Upgrades fehlen im Snapshot');
-    console.log('  ok - Spielstart, Snapshots gehen an alle Clients');
+    console.log('  ok - Spielstart mit individuellen Nebel-Snapshots für alle Clients');
 
-    const myUnits = state.units.filter((u) => u[1] === welcome.id);
+    const ownState = await c1.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    const myUnits = ownState.units.filter((u) => u[1] === welcome.id);
     assert(myUnits.length === 3);
     c1.send({ t: 'cmd', c: { t: 'move', ids: [myUnits[0][0]], x: 600, y: 600 } });
-    await c1.waitFor((m) => m.t === 'state' && m.tick > state.tick + 2);
+    await c1.waitFor((m) => m.t === 'state' && m.tick > ownState.tick + 2);
     console.log('  ok - Spielbefehl (move) wird verarbeitet und weitergetickt');
 
     const c4 = new TestClient(port);
@@ -151,7 +155,7 @@ async function main() {
     console.log('  ok - robuste Nachrichtenauswertung (kein Crash)');
 
     const bigState = c1.messages.filter((m) => m.t === 'state').pop();
-    assert(bigState && bigState.units.length >= 6, 'Spielzustand bricht zusammen');
+    assert(bigState && bigState.units.length >= 3, 'Spielzustand bricht zusammen');
     console.log('  ok - Spiel läuft nach Störungen weiter');
 
     const Game = require('../server/game');
