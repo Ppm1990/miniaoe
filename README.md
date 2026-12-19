@@ -18,6 +18,7 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – 
 - **Touch-Steuerung für iPad/Tablets**: Tippen = auswählen, Finger ziehen = Rechteck-Auswahl, **langes Drücken = Rechtsklick-Befehl**, Zwei-Finger-Kamera und Pinch-Zoom
 - **Neustart & Wiederbeitritt**: Der Host kann mit **↻** oben jederzeit neu starten (mit Rückfrage, alle zurück in die Lobby); nach Verbindungsverlust/Reload einfach **denselben Namen** eingeben – **2 Minuten Gnadenfrist**, dann scheidet der Spieler aus
 - **👉 Befehls-Modus**: Button oben ersetzt die rechte Maustaste komplett (ein Befehl pro Aktivierung) – dadurch funktionieren Sammeln/Angreifen auch auf Touch-Geräten ohne langes Drücken; graue Buttons zeigen fehlenden Ressourcen an
+- **🧱 Mauern + Stein**: neuer Rohstoff **Stein** (graue Felsen 🪨, 150 pro Felsen) und **Mauersegmente** (10 Stein, 3 s Bauzeit, 350 HP) – eigene Einheiten dürfen durch eigene Mauern durch, Gegner werden aufgehalten und müssen sie zerstören; beim Platzieren einfach weiter klicken für ganze Reihen
 
 ## Schnellstart
 
@@ -90,7 +91,7 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 
 ## Spielregeln
 
-1. Jeder startet mit einer **Basis**, **3 Dorfbewohnern** und 200 Holz / 200 Nahrung / 100 Gold.
+1. Jeder startet mit einer **Basis**, **3 Dorfbewohnern** und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein.
 2. **Dorfbewohner** sammeln Ressourcen und bringen sie zur Basis (rechtsklicken auf eine Ressource). Sie bauen auch die Kaserne.
 3. Die **Basis** bildet Dorfbewohner aus, die **Kaserne** Schwertkämpfer und Bogenschütze (jeweils über die Buttons unten, wenn das Gebäude ausgewählt ist).
 4. **Kämpfe** laufen in Echtzeit: Stehende Einheiten greifen feindliche Einheiten und Gebäude in Reichweite automatisch an. Per Rechtsklick kann man Ziele auch explizit angreifen.
@@ -105,9 +106,10 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 | Schwertkämpfer | 50 Nahrung + 25 Gold | 9 s | 90 | 9 | Nahkampf | 78 |
 | Bogenschütze | 40 Nahrung + 35 Holz | 9 s | 60 | 6 | 150 (Fernkampf) | 72 |
 | Kaserne (Bau) | 175 Holz | 12 s (1 Dorfbewohner) | 700 | – | – | – |
+| Mauer (Segment) | 10 Stein | 3 s (1 Dorfbewohner) | 350 | – | – | – |
 | Basis | – | – | 1500 | – | – | – |
 
-- Sammelrate: 5/s, Traglast 10 pro Trip; Baum = 120 Holz, Beerenstrauch = 150 Nahrung, Goldmine = 150 Gold
+- Sammelrate: 5/s, Traglast 10 pro Trip; Baum = 120 Holz, Beerenstrauch = 150 Nahrung, Goldmine = 150 Gold, Felsen = 150 Stein
 - Max. 60 Einheiten pro Spieler, max. 5 Aufträge pro Gebäude-Warteschlange
 - Alle Werte lassen sich zentral in `server/config.js` anpassen
 
@@ -156,7 +158,7 @@ Getestet werden u. a.: Ressourcen sammeln, Ausbilden mit Kostenabzug, Kasernenba
 ## Bewusste Vereinfachungen
 
 - **Kein Nebel des Krieges** – alle sehen die ganze Karte (für Kinder übersichtlicher)
-- **Kein Pfadfinding** – Bäume blockieren nicht, Gebäude werden umschoben
+- **Kein Pfadfinding** – Bäume blockieren nicht, Gebäude werden umschoben; Mauern blockieren Gegner, eigene Einheiten passieren eigene Mauern
 - **Eine Partie pro Server** – ein Familien-Spiel gleichzeitig
 - **Verbindungsverlust**: 2 Minuten Gnadenfrist zum Wiederbeitritt mit gleichem Namen (Einheiten und Basis bleiben stehen), danach scheidet der Spieler aus
 - **Basis zerstörtern = raus** – es gibt keinen Basis-Neubau

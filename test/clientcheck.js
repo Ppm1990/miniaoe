@@ -39,13 +39,14 @@ if (fnStart < 0 || fnEnd < 0) {
       phase: 'playing',
       mapSize: 2800,
       winner: null,
-      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, alive: true, connected: true }],
+      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, alive: true, connected: true }],
       units: [[1, 1, 0, 100, 100, 50, -1, 0, 0]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
+        [12, 1, 2, 600, 600, 350, 350, -1, [], null],
       ],
-      resources: [[20, 0, 300, 300, 120, 120]],
+      resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150]],
     };
     const snap = decodeSnapshot(sample);
     const done = snap.buildings.get(10);
@@ -58,6 +59,12 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.units.get(1).type !== 0 || snap.players.get(1).wood !== 5) {
       throw new Error('Einheiten-/Spieler-Dekodierung fehlerhaft');
+    }
+    if (snap.buildings.get(12).complete !== true) {
+      throw new Error('Mauer-Dekodierung fehlerhaft');
+    }
+    if (snap.resources.get(21).type !== 3 || snap.players.get(1).stone !== 8) {
+      throw new Error('Stein-Dekodierung fehlerhaft');
     }
     console.log('  ok - Snapshot-Dekodierung: complete-Flag korrekt (Ausbilden-Buttons werden freigeschaltet)');
   } catch (e) {

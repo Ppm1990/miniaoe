@@ -4,9 +4,9 @@ const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2 };
-const BUILDING_INDEX = { base: 0, barracks: 1 };
-const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2 };
-const CARRY_INDEX = { wood: 0, food: 1, gold: 2 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2 };
+const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3 };
+const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3 };
 
 function createGame(config) {
   return {
@@ -69,6 +69,7 @@ function joinGame(game, rawName) {
     wood: 0,
     food: 0,
     gold: 0,
+    stone: 0,
     alive: game.phase === 'lobby',
     connected: true,
     baseId: null,
@@ -142,6 +143,7 @@ function startGame(game) {
     p.wood = game.config.startingResources.wood;
     p.food = game.config.startingResources.food;
     p.gold = game.config.startingResources.gold;
+    p.stone = game.config.startingResources.stone || 0;
     p.alive = true;
     p.baseId = null;
     p.lastBaseAlert = -10000;
@@ -181,6 +183,7 @@ function resetToLobby(game) {
     p.wood = 0;
     p.food = 0;
     p.gold = 0;
+    p.stone = 0;
   }
 }
 
@@ -250,7 +253,7 @@ function ownedUnits(game, p, ids) {
 function checkCost(p, cost) {
   for (const [res, amount] of Object.entries(cost)) {
     if ((p[res] || 0) < amount) {
-      const names = { wood: 'Holz', food: 'Nahrung', gold: 'Gold' };
+      const names = { wood: 'Holz', food: 'Nahrung', gold: 'Gold', stone: 'Stein' };
       return `Nicht genug ${names[res] || res} (${Math.floor(p[res] || 0)}/${amount}).`;
     }
   }
@@ -321,7 +324,8 @@ function validatePlacement(game, type, x, y) {
   if (x - hw < 10 || y - hh < 10 || x + hw > game.mapSize - 10 || y + hh > game.mapSize - 10) {
     return 'Nicht genug Platz am Kartenrand.';
   }
-  const rect = { x: x - hw - 8, y: y - hh - 8, w: def.w + 16, h: def.h + 16 };
+  const pad = type === 'wall' ? 0 : 8;
+  const rect = { x: x - hw - pad, y: y - hh - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
   for (const b of game.buildings.values()) {
     if (rectsOverlap(rect, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
       return 'Hier steht schon ein Gebäude.';
@@ -347,7 +351,7 @@ function cmdBuild(game, p, c) {
   if (posErr) return posErr;
   payCost(p, def.cost);
   const site = createBuilding(game, p.id, type, x, y, false);
-  addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
+  if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
   for (const u of builders) u.order = { type: 'build', siteId: site.id };
   return null;
 }
@@ -606,7 +610,7 @@ function updateBuildOrder(game, u, dt, def) {
     site.hp = site.maxHp;
     addFx(game, 3, site.x, site.y, site.x, site.y);
     const owner = game.players.get(site.owner);
-    addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
+    if (site.type !== 'wall') addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
     u.order = { type: 'idle' };
     u.state = 0;
   }
@@ -706,7 +710,10 @@ function resolveCollisions(game) {
     }
   }
   for (const u of units) {
-    for (const b of buildings) pushOutOfRect(u, b);
+    for (const b of buildings) {
+      if (b.type === 'wall' && b.owner === u.owner) continue;
+      pushOutOfRect(u, b);
+    }
     u.x = clamp(u.x, u.radius, game.mapSize - u.radius);
     u.y = clamp(u.y, u.radius, game.mapSize - u.radius);
   }
@@ -808,6 +815,7 @@ function buildSnapshot(game) {
       wood: Math.floor(p.wood),
       food: Math.floor(p.food),
       gold: Math.floor(p.gold),
+      stone: Math.floor(p.stone || 0),
       alive: p.alive,
       connected: p.connected,
     })),

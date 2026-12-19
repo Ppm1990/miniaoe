@@ -19,6 +19,7 @@
   .dot.wood { background: #8d6e63; }
   .dot.food { background: #e53935; border-radius: 50%; }
   .dot.gold { background: #fdd835; }
+  .dot.stone { background: #9e9e9e; }
   #myname { font-weight: 700; padding: 3px 10px; border-radius: 6px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   #topbtns { display: flex; gap: 6px; margin-left: 6px; }
   .iconbtn { background: #2c343d; border: 1px solid var(--edge); color: var(--text); border-radius: 8px; width: 32px; height: 32px; font-size: 16px; cursor: pointer; }
@@ -68,6 +69,7 @@
   <span class="res"><span class="dot wood"></span><span id="resWood">0</span></span>
   <span class="res"><span class="dot food"></span><span id="resFood">0</span></span>
   <span class="res"><span class="dot gold"></span><span id="resGold">0</span></span>
+  <span class="res"><span class="dot stone"></span><span id="resStone">0</span></span>
   <span id="topbtns">
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
     <button class="iconbtn hidden" id="btnRestartGame" title="Spiel neu starten (nur Host)">↻</button>
@@ -95,13 +97,15 @@ const UNIT_DEFS = {
 const BUILDING_DEFS = {
   0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500 },
   1: { key: 'barracks', name: 'Kaserne', w: 70, h: 70, maxHp: 700, cost: { wood: 175 } },
+  2: { key: 'wall', name: 'Mauer', w: 40, h: 40, maxHp: 350, cost: { stone: 10 } },
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16 },
   1: { key: 'berry', name: 'Beerenstrauch', radius: 14 },
   2: { key: 'gold', name: 'Goldmine', radius: 15 },
+  3: { key: 'stone', name: 'Felsen', radius: 16 },
 };
-const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835'];
+const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e'];
 const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5'];
 const INTERP_DELAY = 110;
 
@@ -441,7 +445,7 @@ function showJoinScreen() {
       <b>1 / 2 / B</b><span>Einheiten ausbilden · Kaserne bauen · Esc = abbrechen</span>
       <b>Touch</b><span>iPad/Tablet: Tippen = auswählen · Finger ziehen = Auswahl · Lange drücken = Befehl (wie Rechtsklick) · Zwei Finger = Kamera/Zoom</span>
     </div>
-    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐 und Gold 🪙 sammeln und zur Basis bringen. Dorfbewohner sammeln und bauen, die Kaserne bildet Soldaten aus. Wer zuletzt noch eine Basis hat, gewinnt!</p>
+    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐, Gold 🪙 und Stein 🪨 sammeln und zur Basis bringen. Dorfbewohner sammeln und bauen, die Kaserne bildet Soldaten aus. Wer zuletzt noch eine Basis hat, gewinnt!</p>
   </div>`;
   const input = document.getElementById('nameInput');
   const btn = document.getElementById('btnJoin');
@@ -581,6 +585,7 @@ function toggleHelp() {
       <li>Stehende Soldaten greifen Feinde in Reichweite <b>automatisch</b> an – auch ohne Befehl.</li>
       <li>Mit der Basis ausgewählt und Rechtsklick setzt du einen Sammelpunkt für neue Einheiten.</li>
       <li>Zerstöre die feindliche <b>Basis</b> – dann ist dieser Spieler ausgeschieden. Wer zuletzt eine Basis hat, gewinnt!</li>
+      <li>🧱 <b>Mauern</b> (10 Stein pro Segment, Button „Mauer bauen“ bei ausgewählten Dorfbewohnern) halten Gegner auf – <b>eure eigenen Einheiten dürfen durch eigene Mauern durch</b>. Stein sammelt ihr an grauen Felsen 🪨. Beim Platzieren könnt ihr einfach weiter klicken, um eine ganze Reihe zu setzen.</li>
     </ul>
     <button class="bigbtn" id="btnCloseHelp">Weiter spielen</button>
     <p style="font-size:13px;opacity:.7;text-align:center">Achtung: Das Spiel läuft währenddessen weiter!</p>
@@ -615,6 +620,7 @@ function updateTopbar() {
   document.getElementById('resWood').textContent = p.wood;
   document.getElementById('resFood').textContent = p.food;
   document.getElementById('resGold').textContent = p.gold;
+  document.getElementById('resStone').textContent = p.stone || 0;
   const nameEl = document.getElementById('myname');
   nameEl.textContent = p.name + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
@@ -640,7 +646,7 @@ let lastBtnSig = '';
 function buttonSignature() {
   const p = me();
   const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(',')];
-  if (p) parts.push(p.wood, p.food, p.gold, p.alive ? 1 : 0);
+  if (p) parts.push(p.wood, p.food, p.gold, p.stone || 0, p.alive ? 1 : 0);
   if (selectedBuilding && curSnap) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b) {
@@ -672,18 +678,20 @@ function addTrainButton(bar, b, unitType, hotkey) {
   bar.appendChild(btn);
 }
 
-function addBuildButton(bar) {
-  const def = BUILDING_DEFS[1];
+function addBuildButton(bar, type, hotkey) {
+  const def = BUILDING_DEFS[type];
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
-  btn.innerHTML = `<span class="hk">B</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
+  btn.innerHTML = `<span class="hk">${hotkey}</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
   const p = me();
   btn.disabled = !canAfford(def.cost) || !p || !p.alive;
   if (btn.disabled && p && p.alive && !canAfford(def.cost)) {
-    btn.title = 'Nicht genug Holz (175 nötig) – erst Bäume sammeln: Dorfbewohner auswählen, 👉 Befehls-Modus, dann Baum antippen.';
+    const resName = { wood: 'Holz', stone: 'Stein' };
+    const missing = Object.entries(def.cost).map(([k, v]) => `${v} ${resName[k] || k}`).join(' + ');
+    btn.title = `Nicht genug Ressourcen (${missing} nötig) – erst sammeln: Dorfbewohner auswählen, 👉 Befehls-Modus, dann Ressource antippen.`;
   }
   btn.onclick = () => {
-    startPlacement();
+    startPlacement(type);
     sound.click();
   };
   bar.appendChild(btn);
@@ -727,7 +735,10 @@ function updateButtons() {
   if (selectedUnits.size > 0) {
     const units = [...selectedUnits].map((id) => curSnap.units.get(id)).filter(Boolean);
     const villagers = units.filter((u) => u.type === 0);
-    if (villagers.length > 0) addBuildButton(bar);
+    if (villagers.length > 0) {
+      addBuildButton(bar, 1, '1');
+      addBuildButton(bar, 2, '2');
+    }
     if (units.length > 0 && villagers.length === 0) {
       const info = document.createElement('div');
       info.className = 'hint';
@@ -964,15 +975,17 @@ function setCommandMode(on) {
   }
 }
 
-function startPlacement() {
+function startPlacement(type) {
   if (!anyVillagerSelected()) {
     showError('Wähle zuerst Dorfbewohner aus (Tippen oder Drag).');
     return;
   }
   if (commandMode) setCommandMode(false);
-  placementMode = { type: 1 };
+  placementMode = { type };
+  const def = BUILDING_DEFS[type];
   const hint = document.getElementById('ghostHint');
-  hint.innerHTML = '🏗️ Kaserne platzieren: auf die Karte tippen/klicken · <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>';
+  const multi = type === 2 ? ' Weitere Segmente: einfach weiter klicken/tippen.' : '';
+  hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
   hint.style.display = 'block';
   document.getElementById('btnCancelPlace').onclick = cancelPlacement;
 }
@@ -982,12 +995,13 @@ function cancelPlacement() {
   document.getElementById('ghostHint').style.display = 'none';
 }
 
-function placementValid(wx, wy) {
+function placementValid(wx, wy, type) {
   if (!curSnap) return false;
-  const def = BUILDING_DEFS[1];
+  const def = BUILDING_DEFS[type];
   const size = curSnap.mapSize;
   if (wx - def.w / 2 < 10 || wy - def.h / 2 < 10 || wx + def.w / 2 > size - 10 || wy + def.h / 2 > size - 10) return false;
-  const rect = { x: wx - def.w / 2 - 8, y: wy - def.h / 2 - 8, w: def.w + 16, h: def.h + 16 };
+  const pad = type === 2 ? 0 : 8;
+  const rect = { x: wx - def.w / 2 - pad, y: wy - def.h / 2 - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
   for (const b of curSnap.buildings.values()) {
     const bd = BUILDING_DEFS[b.type];
     const other = { x: b.x - bd.w / 2, y: b.y - bd.h / 2, w: bd.w, h: bd.h };
@@ -1014,8 +1028,12 @@ function tryPlaceAt(w) {
   }
   const x = Math.round(w.x / 10) * 10;
   const y = Math.round(w.y / 10) * 10;
-  send({ t: 'cmd', c: { t: 'build', ids, buildingType: 'barracks', x, y } });
+  const type = placementMode.type;
+  send({ t: 'cmd', c: { t: 'build', ids, buildingType: BUILDING_DEFS[type].key, x, y } });
   sound.place();
+  if (type === 2 && anyVillagerSelected() && canAfford(BUILDING_DEFS[2].cost)) {
+    return;
+  }
   cancelPlacement();
 }
 
@@ -1244,7 +1262,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (gameScreen !== 'playing' || !overlayHidden) return;
   if (e.code === 'Space') centerOnBase();
-  else if (e.code === 'KeyB') startPlacement();
+  else if (e.code === 'KeyB') startPlacement(1);
   else if (e.code === 'KeyH' || e.code === 'F1') {
     e.preventDefault();
     toggleHelp();
@@ -1360,7 +1378,7 @@ function drawResources(view) {
         ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.4, 0, 7);
         ctx.fill();
       }
-    } else {
+    } else if (r.type === 2) {
       ctx.fillStyle = '#757575';
       ctx.beginPath();
       ctx.moveTo(r.x - def.radius, r.y + def.radius * 0.6);
@@ -1385,6 +1403,34 @@ function drawResources(view) {
         ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d + 2, 2.2, 0, 7);
         ctx.fill();
       }
+    } else {
+      const sr = def.radius * (0.6 + 0.4 * frac);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath();
+      ctx.ellipse(r.x + 3, r.y + sr * 0.7, sr * 0.9, sr * 0.35, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#757575';
+      ctx.beginPath();
+      ctx.moveTo(r.x - sr, r.y + sr * 0.55);
+      ctx.lineTo(r.x - sr * 0.55, r.y - sr * 0.75);
+      ctx.lineTo(r.x + sr * 0.45, r.y - sr * 0.85);
+      ctx.lineTo(r.x + sr, r.y + sr * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#9e9e9e';
+      ctx.beginPath();
+      ctx.moveTo(r.x - sr * 0.55, r.y - sr * 0.75);
+      ctx.lineTo(r.x + sr * 0.45, r.y - sr * 0.85);
+      ctx.lineTo(r.x + sr * 0.15, r.y - sr * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#bdbdbd';
+      ctx.beginPath();
+      ctx.arc(r.x - sr * 0.3, r.y + sr * 0.15, sr * 0.28, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r.x + sr * 0.35, r.y + sr * 0.25, sr * 0.22, 0, 7);
+      ctx.fill();
     }
   }
 }
@@ -1435,7 +1481,7 @@ function drawBuildings(view, now) {
       ctx.lineTo(fx, fy - 16);
       ctx.closePath();
       ctx.fill();
-    } else {
+    } else if (b.type === 1) {
       ctx.fillStyle = '#795548';
       ctx.fillRect(x, y, def.w, def.h);
       ctx.strokeStyle = '#4e342e';
@@ -1445,6 +1491,26 @@ function drawBuildings(view, now) {
       ctx.fillRect(x + 4, y + 4, def.w - 8, 16);
       ctx.fillStyle = '#3e2723';
       ctx.fillRect(b.x - 9, y + def.h - 18, 18, 18);
+    } else {
+      ctx.fillStyle = '#8d8d8d';
+      ctx.fillRect(x, y, def.w, def.h);
+      ctx.strokeStyle = '#5f5f5f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.strokeStyle = 'rgba(95,95,95,0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y + def.h / 2);
+      ctx.lineTo(x + def.w, y + def.h / 2);
+      ctx.moveTo(x + def.w / 2, y);
+      ctx.lineTo(x + def.w / 2, y + def.h / 2);
+      ctx.moveTo(x + def.w / 4, y + def.h / 2);
+      ctx.lineTo(x + def.w / 4, y + def.h);
+      ctx.moveTo(x + (def.w * 3) / 4, y + def.h / 2);
+      ctx.lineTo(x + (def.w * 3) / 4, y + def.h);
+      ctx.stroke();
+      ctx.fillStyle = shade(color, -20);
+      ctx.fillRect(x + 4, y + 4, def.w - 8, 5);
     }
     if (b.hp < b.maxHp || selectedBuilding === b.id) {
       drawBar(x, y + def.h + 5, def.w, 5, b.hp / b.maxHp, null);
@@ -1637,8 +1703,8 @@ function drawPlacementGhost() {
   const w = screenToWorld(mousePos.x, mousePos.y);
   const x = Math.round(w.x / 10) * 10;
   const y = Math.round(w.y / 10) * 10;
-  const def = BUILDING_DEFS[1];
-  const valid = placementValid(x, y);
+  const def = BUILDING_DEFS[placementMode.type];
+  const valid = placementValid(x, y, placementMode.type);
   const col = valid ? '105,240,174' : '255,82,82';
   ctx.fillStyle = `rgba(${col},0.25)`;
   ctx.fillRect(x - def.w / 2, y - def.h / 2, def.w, def.h);
@@ -1655,7 +1721,7 @@ function drawMinimap(view) {
   mmCtx.fillStyle = '#4a5d43';
   mmCtx.fillRect(0, 0, S, S);
   for (const r of view.resources.values()) {
-    mmCtx.fillStyle = r.type === 0 ? '#2e7d32' : r.type === 1 ? '#e53935' : '#fdd835';
+    mmCtx.fillStyle = r.type === 0 ? '#2e7d32' : r.type === 1 ? '#e53935' : r.type === 2 ? '#fdd835' : '#9e9e9e';
     mmCtx.fillRect(r.x * k - 1, r.y * k - 1, 2.5, 2.5);
   }
   for (const b of view.buildings.values()) {
