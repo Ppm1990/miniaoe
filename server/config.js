@@ -10,7 +10,7 @@ const CONFIG = {
   mapSize: 2800,
   maxUnitsPerPlayer: 60,
   rejoinGraceMs: 120000,
-  startingResources: { wood: 200, food: 200, gold: 100 },
+  startingResources: { wood: 200, food: 200, gold: 100, stone: 100 },
   startingVillagers: 3,
   colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'],
   unitTypes: {
@@ -65,11 +65,21 @@ const CONFIG = {
       buildTime: 12,
       trains: ['swordsman', 'archer'],
     },
+    wall: {
+      name: 'Mauer',
+      hp: 350,
+      w: 40,
+      h: 40,
+      cost: { stone: 10 },
+      buildTime: 3,
+      trains: [],
+    },
   },
   resourceTypes: {
     tree: { name: 'Baum', amount: 120, radius: 16, yields: 'wood' },
     berry: { name: 'Beerenstrauch', amount: 150, radius: 14, yields: 'food' },
     gold: { name: 'Goldmine', amount: 150, radius: 15, yields: 'gold' },
+    stone: { name: 'Felsen', amount: 150, radius: 16, yields: 'stone' },
   },
 };
 

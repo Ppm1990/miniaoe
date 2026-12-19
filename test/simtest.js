@@ -283,6 +283,69 @@ test('Neustart: resetToLobby raeumt auf', () => {
   assert.strictEqual(game.phase, 'playing');
 });
 
+function buildWallAt(game, p, villager, base) {
+  for (let dx = 200; dx <= 500; dx += 40) {
+    for (const dy of [0, 60, -60]) {
+      const err = Game.handleCommand(game, p.id, { t: 'build', ids: [villager.id], buildingType: 'wall', x: base.x + dx, y: base.y + dy });
+      if (!err) return { x: base.x + dx, y: base.y + dy };
+    }
+  }
+  return null;
+}
+
+test('Stein sammeln: Dorfbewohner bringt Stein zur Basis', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  assert.strictEqual(p1.stone, 100);
+  const villager = unitsOf(game, p1.id)[0];
+  const stone = [...game.resources.values()]
+    .filter((r) => r.type === 'stone')
+    .sort((a, b) => (a.x - villager.x) ** 2 + (a.y - villager.y) ** 2 - ((b.x - villager.x) ** 2 + (b.y - villager.y) ** 2))[0];
+  assert(stone, 'kein Stein-Felsen auf der Karte');
+  const err = Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: stone.id });
+  assert.strictEqual(err, null);
+  const before = p1.stone;
+  run(game, 60);
+  assert(p1.stone > before, `Stein wurde nicht gesammelt (${before} -> ${p1.stone})`);
+});
+
+test('Mauer: kostet Stein, wird fertig, eigene Einheiten duerfen durch', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  const villager = unitsOf(game, p1.id)[0];
+  const base = game.buildings.get(p1.baseId);
+  const pos = buildWallAt(game, p1, villager, base);
+  assert(pos, 'kein Mauernplatz gefunden');
+  assert.strictEqual(p1.stone, 90);
+  run(game, 15);
+  const wall = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'wall');
+  assert(wall && wall.complete, 'Mauer nicht fertig gebaut');
+  const own = Game.createUnit(game, p1.id, 'swordsman', wall.x - 90, wall.y);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: wall.x + 90, y: wall.y });
+  run(game, 6);
+  assert(own.x > wall.x + 40, 'eigene Einheit kam nicht durch die eigene Mauer: x=' + own.x.toFixed(1));
+});
+
+test('Mauer: Gegner werden aufgehalten', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  const villager = unitsOf(game, p1.id)[0];
+  const base = game.buildings.get(p1.baseId);
+  const pos = buildWallAt(game, p1, villager, base);
+  assert(pos, 'kein Mauernplatz gefunden');
+  run(game, 15);
+  const wall = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'wall');
+  assert(wall && wall.complete, 'Mauer nicht fertig gebaut');
+  for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
+  const enemy = Game.createUnit(game, p2.id, 'swordsman', wall.x - 90, wall.y);
+  Game.handleCommand(game, p2.id, { t: 'move', ids: [enemy.id], x: wall.x + 90, y: wall.y });
+  run(game, 6);
+  assert(enemy.x < wall.x - 15, 'Gegner wurde nicht von der Mauer aufgehalten: x=' + enemy.x.toFixed(1));
+});
+
 test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   const game = makeGame(3);
   Game.startGame(game);
@@ -296,6 +359,8 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert(Array.isArray(back.units[0]));
   assert.strictEqual(back.units[0].length, 9);
   assert.strictEqual(back.buildings.length, 3);
+  assert.strictEqual(typeof back.players[0].stone, 'number');
+  assert(back.resources.some((r) => r[1] === 3), 'keine Stein-Ressourcen im Snapshot');
   assert(back.resources.length > 40);
   assert.strictEqual(back.tick, snap.tick);
   assert(json.length < 200000, 'Snapshot zu gross: ' + json.length);

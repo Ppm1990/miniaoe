@@ -28,6 +28,9 @@ const BASE_LAYOUT = [
   { type: 'gold', x: -260, y: -130 },
   { type: 'gold', x: -280, y: 30 },
   { type: 'gold', x: -200, y: 190 },
+  { type: 'stone', x: -100, y: 260 },
+  { type: 'stone', x: 170, y: -230 },
+  { type: 'stone', x: -300, y: 170 },
   { type: 'tree', x: 260, y: -60 },
   { type: 'tree', x: 290, y: 40 },
   { type: 'berry', x: 240, y: 120 },
@@ -86,7 +89,7 @@ function generateResources(game, spawns) {
     const radius = 240 + rand(game) * 200;
     const x = c + Math.cos(angle) * radius;
     const y = c + Math.sin(angle) * radius;
-    const type = ['tree', 'tree', 'berry', 'gold'][i % 4];
+    const type = ['tree', 'tree', 'berry', 'gold', 'stone'][i % 5];
     tryPlaceNode(game, type, x, y, 16);
   }
   let placed = 0;
@@ -104,7 +107,7 @@ function generateResources(game, spawns) {
       }
     }
     if (nearSpawn) continue;
-    const type = ['tree', 'tree', 'tree', 'berry', 'gold'][Math.floor(rand(game) * 5)];
+    const type = ['tree', 'tree', 'tree', 'berry', 'gold', 'stone'][Math.floor(rand(game) * 6)];
     if (tryPlaceNode(game, type, x, y, 30)) placed++;
   }
 }
