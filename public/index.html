@@ -270,7 +270,7 @@ function decodeSnapshot(s) {
   }
   const buildings = new Map();
   for (const a of s.buildings) {
-    buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], queue: a[8], rally: a[9] });
+    buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], complete: a[7] < 0, queue: a[8], rally: a[9] });
   }
   const resources = new Map();
   for (const a of s.resources) {
