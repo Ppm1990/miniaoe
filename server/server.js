@@ -89,9 +89,8 @@ function createApp(options = {}) {
   }
 
   function broadcastSnapshot() {
-    const s = JSON.stringify(Game.buildSnapshot(game));
     for (const [conn, pid] of clients) {
-      if (pid != null) conn.send(s);
+      if (pid != null) conn.send(JSON.stringify(Game.buildSnapshot(game, pid)));
     }
     game.events = [];
     game.fx = [];
@@ -118,7 +117,7 @@ function createApp(options = {}) {
         send(conn, { t: 'welcome', id: result.player.id });
         broadcastLobby();
         if (game.phase !== 'lobby') {
-          conn.send(JSON.stringify(Game.buildSnapshot(game)));
+          conn.send(JSON.stringify(Game.buildSnapshot(game, result.player.id)));
         }
       } else if (msg.t === 'start') {
         if (playerId == null || playerId !== hostId()) return;

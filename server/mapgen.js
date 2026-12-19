@@ -31,6 +31,8 @@ const BASE_LAYOUT = [
   { type: 'stone', x: -100, y: 260 },
   { type: 'stone', x: 170, y: -230 },
   { type: 'stone', x: -300, y: 170 },
+  { type: 'iron', x: 170, y: 190 },
+  { type: 'iron', x: -330, y: -40 },
   { type: 'tree', x: 260, y: -60 },
   { type: 'tree', x: 290, y: 40 },
   { type: 'berry', x: 240, y: 120 },
@@ -89,7 +91,7 @@ function generateResources(game, spawns) {
     const radius = 240 + rand(game) * 200;
     const x = c + Math.cos(angle) * radius;
     const y = c + Math.sin(angle) * radius;
-    const type = ['tree', 'tree', 'berry', 'gold', 'stone'][i % 5];
+    const type = ['tree', 'tree', 'berry', 'gold', 'stone', 'iron'][i % 6];
     tryPlaceNode(game, type, x, y, 16);
   }
   let placed = 0;
@@ -107,8 +109,42 @@ function generateResources(game, spawns) {
       }
     }
     if (nearSpawn) continue;
-    const type = ['tree', 'tree', 'tree', 'berry', 'gold', 'stone'][Math.floor(rand(game) * 6)];
+    const type = ['tree', 'tree', 'tree', 'berry', 'gold', 'stone', 'iron'][Math.floor(rand(game) * 7)];
     if (tryPlaceNode(game, type, x, y, 30)) placed++;
+  }
+  generateForests(game, spawns);
+}
+
+function generateForests(game, spawns) {
+  let clusters = 0;
+  let tries = 0;
+  while (clusters < 10 && tries < 600) {
+    tries++;
+    const x = 150 + rand(game) * (game.mapSize - 300);
+    const y = 150 + rand(game) * (game.mapSize - 300);
+    let nearSpawn = false;
+    for (const s of spawns) {
+      if (Math.hypot(x - s.x, y - s.y) < 650) {
+        nearSpawn = true;
+        break;
+      }
+    }
+    if (nearSpawn) continue;
+    let made = 0;
+    for (let i = 0; i < 5; i++) {
+      const angle = rand(game) * Math.PI * 2;
+      const distance = i === 0 ? 0 : 35 + rand(game) * 55;
+      if (tryPlaceNode(game, 'forest', x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, 2)) made++;
+    }
+    if (made >= 3) clusters++;
+  }
+  if (clusters === 0) {
+    for (let y = 300; y < game.mapSize - 300 && clusters === 0; y += 300) {
+      for (let x = 300; x < game.mapSize - 300 && clusters === 0; x += 300) {
+        if (spawns.some((s) => Math.hypot(x - s.x, y - s.y) < 650)) continue;
+        if (tryPlaceNode(game, 'forest', x, y, 2)) clusters = 1;
+      }
+    }
   }
 }
 

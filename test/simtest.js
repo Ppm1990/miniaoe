@@ -443,6 +443,7 @@ test('Stall und Werkstatt: bauen, Reiter und Katapult ausbilden', () => {
   p1.stone = 1000;
   p1.food = 1000;
   p1.gold = 1000;
+  p1.iron = 1000;
   const villager = unitsOf(game, p1.id)[0];
   const base = game.buildings.get(p1.baseId);
   const place = (type) => {
@@ -490,23 +491,133 @@ test('Upgrades: Werkzeug und Rüstung in der Basis', () => {
   const p1 = players(game)[0];
   const villager = unitsOf(game, p1.id)[0];
   assert.strictEqual(villager.maxHp, 50);
+  p1.wood = 250;
+  p1.stone = 150;
+  p1.gold = 100;
   let err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
   assert.strictEqual(err, null);
   assert.strictEqual(p1.upgrades.tools, true);
-  assert.strictEqual(p1.wood, 100);
-  assert.strictEqual(p1.stone, 50);
+  assert.strictEqual(p1.wood, 0);
+  assert.strictEqual(p1.stone, 0);
+  assert.strictEqual(p1.gold, 0);
   err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
   assert(err && err.includes('bereits'), 'doppelte Aufwertung nicht abgelehnt');
   err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' });
   assert(err && err.includes('Nicht genug'), 'Rüstung ohne Ressourcen nicht ablehnbar: ' + err);
-  p1.gold = 100;
-  p1.stone = 100;
+  p1.gold = 250;
+  p1.stone = 200;
+  p1.iron = 150;
   err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' });
   assert.strictEqual(err, null);
+  assert.strictEqual(p1.gold, 0);
+  assert.strictEqual(p1.stone, 0);
+  assert.strictEqual(p1.iron, 0);
   assert.strictEqual(villager.maxHp, 63);
   assert.strictEqual(villager.hp, 63);
   const fresh = Game.createUnit(game, p1.id, 'villager', 500, 500);
   assert.strictEqual(fresh.maxHp, 63, 'neue Einheiten sollten Rüstung erhalten');
+});
+
+test('Eisen sammeln: Dorfbewohner bringt Eisen zur Basis', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  const iron = [...game.resources.values()].find((r) => r.type === 'iron');
+  assert(iron, 'kein Eisenvorkommen auf der Karte');
+  const gatherer = Game.createUnit(game, p1.id, 'villager', iron.x + iron.radius + 20, iron.y);
+  const err = Game.handleCommand(game, p1.id, { t: 'gather', ids: [gatherer.id], resourceId: iron.id });
+  assert.strictEqual(err, null);
+  run(game, 60);
+  assert(p1.iron > 0, 'Eisen wurde nicht gesammelt');
+});
+
+test('Dichter Wald blockiert und wird durch Holzsammeln passierbar', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  for (const u of [...game.units.values()]) game.units.delete(u.id);
+  game.resources.clear();
+  const forest = { id: game.nextId++, type: 'forest', x: 1400, y: 1400, radius: 26, amount: 10, maxAmount: 10, yields: 'wood' };
+  game.resources.set(forest.id, forest);
+  const walker = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [walker.id], x: 1400, y: 1500 });
+  run(game, 6);
+  assert(walker.y < 1370, 'Einheit ist durch dichten Wald gelaufen: y=' + walker.y.toFixed(1));
+  const gatherer = Game.createUnit(game, p1.id, 'villager', 1340, 1400);
+  const err = Game.handleCommand(game, p1.id, { t: 'gather', ids: [gatherer.id], resourceId: forest.id });
+  assert.strictEqual(err, null);
+  run(game, 12);
+  assert(!game.resources.has(forest.id), 'Wald wurde nicht gerodet');
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [walker.id], x: 1400, y: 1500 });
+  run(game, 8);
+  assert(walker.y > 1420, 'Gerodeter Wald ist nicht passierbar: y=' + walker.y.toFixed(1));
+});
+
+test('Katapult: Flächenbeschuss auf frei gewähltes Zielgebiet', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  for (const u of [...game.units.values()]) game.units.delete(u.id);
+  const cat = Game.createUnit(game, p1.id, 'catapult', 1400, 1120);
+  const target1 = Game.createUnit(game, p2.id, 'swordsman', 1400, 1400);
+  const target2 = Game.createUnit(game, p2.id, 'archer', 1430, 1400);
+  target1.retargetIn = 999;
+  target2.retargetIn = 999;
+  const bystander = Game.createUnit(game, p1.id, 'swordsman', 1460, 1400);
+  bystander.retargetIn = 999;
+  const err = Game.handleCommand(game, p1.id, { t: 'bombard', ids: [cat.id], x: 1400, y: 1400 });
+  assert.strictEqual(err, null);
+  run(game, 1);
+  assert.strictEqual(target1.hp, 90, 'Katapult feuert noch außerhalb der Reichweite');
+  assert.strictEqual(cat.order.type, 'bombard');
+  run(game, 6);
+  assert(target1.hp < 90 || !game.units.has(target1.id), 'erstes Ziel nicht getroffen');
+  assert(target2.hp < 60 || !game.units.has(target2.id), 'Zieleinheit im Umkreis nicht getroffen');
+  assert.strictEqual(bystander.hp, 90, 'eigene Einheit wurde durch Flächenbeschuss verletzt');
+});
+
+test('Karten: 2 bis 6 Spieler haben sichtbare Basis, Eisen und Wald', () => {
+  for (let n = 2; n <= 6; n++) {
+    const game = makeGame(n);
+    Game.startGame(game);
+    assert([...game.resources.values()].some((r) => r.type === 'forest'), 'Wald fehlt bei ' + n + ' Spielern');
+    for (const p of players(game)) {
+      const snap = Game.buildSnapshot(game, p.id);
+      assert(snap.buildings.some((b) => b[0] === p.baseId), 'eigene Basis unsichtbar bei ' + n + ' Spielern');
+      assert.strictEqual(snap.units.filter((u) => u[1] === p.id).length, 3);
+      assert(snap.resources.some((r) => r[1] === 4), 'kein Eisen im Start-Sichtbereich bei ' + n + ' Spielern');
+    }
+  }
+});
+
+function fogState(snap, x, y) {
+  const fog = snap.fog;
+  const col = Math.max(0, Math.min(fog.cols - 1, Math.floor(x / fog.cell)));
+  const row = Math.max(0, Math.min(fog.rows - 1, Math.floor(y / fog.cell)));
+  return fog.data[row * fog.cols + col];
+}
+
+test('Nebel: ferne Gegner unsichtbar, erkundetes Gelände bleibt bekannt', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  const base2 = game.buildings.get(p2.baseId);
+  const initial = Game.buildSnapshot(game, p1.id);
+  assert(initial.fog && initial.fog.data.length > 0, 'Nebel fehlt im Spielersnapshot');
+  assert(initial.units.length === 3 && initial.units.every((u) => u[1] === p1.id), 'ferne Gegner sind sichtbar');
+  assert(initial.buildings.length === 1 && initial.buildings[0][1] === p1.id, 'ferne Gebäude sind sichtbar');
+  assert.strictEqual(fogState(initial, base2.x, base2.y), 0, 'feindliche Basis sollte unerforscht sein');
+  const scout = Game.createUnit(game, p1.id, 'swordsman', base2.x + 100, base2.y);
+  const near = Game.buildSnapshot(game, p1.id);
+  assert(near.buildings.some((b) => b[0] === base2.id), 'nahe feindliche Basis nicht sichtbar');
+  assert.strictEqual(fogState(near, base2.x, base2.y), 2);
+  game.units.delete(scout.id);
+  game.tick++;
+  const after = Game.buildSnapshot(game, p1.id);
+  assert(!after.buildings.some((b) => b[0] === base2.id), 'verlassenes Sichtgebiet zeigt weiterhin Gegner');
+  assert.strictEqual(fogState(after, base2.x, base2.y), 1, 'erkundetes Gelände nicht erhalten');
+  const err = Game.handleCommand(game, p1.id, { t: 'attack', ids: unitsOf(game, p1.id).map((u) => u.id), targetId: base2.id });
+  assert(err && err.includes('Sichtbereich'), 'verstecktes Ziel konnte angegriffen werden: ' + err);
 });
 
 test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
@@ -523,7 +634,10 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert.strictEqual(back.units[0].length, 9);
   assert.strictEqual(back.buildings.length, 3);
   assert.strictEqual(typeof back.players[0].stone, 'number');
+  assert.strictEqual(typeof back.players[0].iron, 'number');
   assert(back.resources.some((r) => r[1] === 3), 'keine Stein-Ressourcen im Snapshot');
+  assert(back.resources.some((r) => r[1] === 4), 'keine Eisen-Ressourcen im Snapshot');
+  assert(back.resources.some((r) => r[1] === 5), 'kein dichter Wald im Snapshot');
   assert(back.resources.length > 40);
   assert.strictEqual(back.tick, snap.tick);
   assert(json.length < 200000, 'Snapshot zu gross: ' + json.length);
