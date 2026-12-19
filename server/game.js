@@ -30,12 +30,30 @@ function createGame(config) {
 }
 
 function joinGame(game, rawName) {
-  if (game.phase === 'playing') return { error: 'Das Spiel läuft bereits – warte auf die nächste Runde!' };
+  let name = String(rawName == null ? '' : rawName).replace(/[<>&"']/g, '').trim().slice(0, 16);
+  if (!name) name = 'Spieler';
+
+  if (game.phase === 'playing' || game.phase === 'gameover') {
+    const returning = [...game.players.values()].find(
+      (p) => p.name.toLowerCase() === name.toLowerCase() && !p.connected
+    );
+    if (returning) {
+      if (game.phase === 'playing' && !returning.alive) {
+        return { error: 'Dein Platz ist bereits ausgeschieden – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
+      }
+      returning.connected = true;
+      returning.disconnectedAt = null;
+      addEvent(game, 0, `📶 ${returning.name} ist wieder da!`, returning.id);
+      return { player: returning, rejoin: true };
+    }
+    if (game.phase === 'playing') {
+      return { error: 'Das Spiel läuft bereits – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
+    }
+  }
+
   if (game.players.size >= game.config.maxPlayers) {
     return { error: `Die Lobby ist voll (max. ${game.config.maxPlayers} Spieler).` };
   }
-  let name = String(rawName == null ? '' : rawName).replace(/[<>&"']/g, '').trim().slice(0, 16);
-  if (!name) name = 'Spieler';
   const existing = new Set([...game.players.values()].map((p) => p.name));
   if (existing.has(name)) {
     let i = 2;
@@ -55,6 +73,7 @@ function joinGame(game, rawName) {
     connected: true,
     baseId: null,
     lastBaseAlert: -10000,
+    disconnectedAt: null,
   };
   game.players.set(player.id, player);
   return { player };
@@ -65,7 +84,9 @@ function playerDisconnected(game, playerId) {
   if (!p) return;
   p.connected = false;
   if (game.phase === 'playing' && p.alive) {
-    eliminatePlayer(game, p, 'hat das Spiel verlassen');
+    p.disconnectedAt = Date.now();
+    const grace = Math.round((game.config.rejoinGraceMs || 120000) / 1000);
+    addEvent(game, 0, `📴 ${p.name} ist offline – ${grace} s Zeit zum Wiederbeitritt (Seite neu laden, gleicher Name).`, p.id);
   } else if (game.phase === 'lobby') {
     game.players.delete(playerId);
   }
@@ -124,6 +145,7 @@ function startGame(game) {
     p.alive = true;
     p.baseId = null;
     p.lastBaseAlert = -10000;
+    p.disconnectedAt = null;
   }
   const spawns = getSpawnPoints(players.length, game.mapSize);
   players.forEach((p, i) => {
@@ -737,6 +759,16 @@ function spawnTrainedUnit(game, b, type) {
   return u;
 }
 
+function checkDisconnected(game) {
+  const now = Date.now();
+  const grace = game.config.rejoinGraceMs || 120000;
+  for (const p of game.players.values()) {
+    if (p.alive && !p.connected && p.disconnectedAt && now - p.disconnectedAt > grace) {
+      eliminatePlayer(game, p, 'hat das Spiel verlassen');
+    }
+  }
+}
+
 function tick(game, dt) {
   game.tick++;
   game.fx = [];
@@ -758,6 +790,7 @@ function tick(game, dt) {
   }
   resolveCollisions(game);
   sweepDeaths(game);
+  checkDisconnected(game);
   checkWin(game);
 }
 

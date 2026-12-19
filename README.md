@@ -16,6 +16,8 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – 
 - Sieger ist, wer als Letzter noch eine Basis hat; Besiegte können als Zuschauer weiterspielen
 - Minimap, Auswahl per Drag-Rechteck, Sammelpunkte, Baustellen-Vorschau, Soundeffekte (abschaltbar)
 - **Touch-Steuerung für iPad/Tablets**: Tippen = auswählen, Finger ziehen = Rechteck-Auswahl, **langes Drücken = Rechtsklick-Befehl**, Zwei-Finger-Kamera und Pinch-Zoom
+- **Neustart & Wiederbeitritt**: Der Host kann mit **↻** oben jederzeit neu starten (mit Rückfrage, alle zurück in die Lobby); nach Verbindungsverlust/Reload einfach **denselben Namen** eingeben – **2 Minuten Gnadenfrist**, dann scheidet der Spieler aus
+- **👉 Befehls-Modus**: Button oben ersetzt die rechte Maustaste komplett (ein Befehl pro Aktivierung) – dadurch funktionieren Sammeln/Angreifen auch auf Touch-Geräten ohne langes Drücken; graue Buttons zeigen fehlenden Ressourcen an
 
 ## Schnellstart
 
@@ -82,6 +84,9 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 | **H** | Hilfe einblenden |
 | **M** | Ton an/aus |
 | **Touch (iPad/Tablet)** | **Tippen** = auswählen · **Finger ziehen** = Rechteck-Auswahl · **Lange drücken (½ s)** = Befehl wie Rechtsklick (bewegen / sammeln / angreifen / Sammelpunkt / Bauhilfe) · **Zwei Finger ziehen** = Kamera · **Pinch** = Zoom · **Minimap antippen** = Kamera springt dorthin · Beim Bauen: Button antippen, dann auf die Karte tippen, „✕ Abbrechen“ bricht ab |
+| **👉 Befehls-Modus** | Ersetzt die rechte Maustaste (wichtig auf Touch): **👉 oben antippen**, dann Ziel antippen – Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigenes Gebäude = Sammelpunkt. Führt genau einen Befehl aus und schaltet sich danach aus |
+| **↻ (nur Host)** | Spiel **jederzeit** neu starten (mit Rückfrage) – alle Spieler gehen zurück in die Lobby |
+| **Wiederbeitritt** | Nach Reload/Verbindungsverlust Seite neu laden und **denselben Namen** eingeben – Platz wird zurückgegeben (2 Min. Gnadenfrist) |
 
 ## Spielregeln
 
@@ -146,13 +151,14 @@ Getestet werden u. a.: Ressourcen sammeln, Ausbilden mit Kostenabzug, Kasernenba
 | Max. Spieler | `server/config.js` (`maxPlayers`) | `6` |
 | Kartengröße | `server/config.js` (`mapSize`) | `2800` |
 | Alle Balance-Werte | `server/config.js` | siehe Tabelle oben |
+| Gnadenfrist für Wiederbeitritt | `server/config.js` (`rejoinGraceMs`) | `120000` (2 Minuten) |
 
 ## Bewusste Vereinfachungen
 
 - **Kein Nebel des Krieges** – alle sehen die ganze Karte (für Kinder übersichtlicher)
 - **Kein Pfadfinding** – Bäume blockieren nicht, Gebäude werden umschoben
 - **Eine Partie pro Server** – ein Familien-Spiel gleichzeitig
-- **Verbindungsverlust = Ausscheiden** in der laufenden Runde (danach geht es in der Lobby weiter)
+- **Verbindungsverlust**: 2 Minuten Gnadenfrist zum Wiederbeitritt mit gleichem Namen (Einheiten und Basis bleiben stehen), danach scheidet der Spieler aus
 - **Basis zerstörtern = raus** – es gibt keinen Basis-Neubau
 - Start schon ab **2 Spielern** möglich (zum Testen zu zweit); ausgewogen sind vor allem 3, 4 und 6 Spieler
 - Touch-Steuerung ist vorhanden (Tippen, langes Drücken, Zwei-Finger-Gesten) – auf sehr kleinen Displays bleibt Maus/Tastatur komfortabler

@@ -213,15 +213,59 @@ test('Automatischer Angriff: idle Soldat greift nahen Feind an', () => {
   assert(sw.order.type === 'attack' || sw.order.type === 'idle' || sw.order.type === 'move');
 });
 
-test('Verlassen: Spieler scheidet aus, Spiel laeuft weiter', () => {
+test('Disconnect: Gnadenfrist statt sofortigem Ausscheiden', () => {
   const game = makeGame(3);
   Game.startGame(game);
   const p2 = players(game)[1];
   Game.playerDisconnected(game, p2.id);
-  assert.strictEqual(p2.alive, false);
+  assert.strictEqual(p2.alive, true);
+  assert.strictEqual(p2.connected, false);
+  assert.strictEqual(unitsOf(game, p2.id).length, 3);
   assert.strictEqual(game.phase, 'playing');
+  assert(game.events.some((e) => String(e[2]).includes('offline')));
+});
+
+test('Wiederbeitritt mit gleichem Namen uebernimmt den Platz', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p2 = players(game)[1];
+  Game.playerDisconnected(game, p2.id);
+  const res = Game.joinGame(game, 'P2');
+  assert(!res.error, res.error);
+  assert.strictEqual(res.player.id, p2.id);
+  assert.strictEqual(res.player.connected, true);
+  assert.strictEqual(game.players.size, 2);
+});
+
+test('Join waehrend des Spiels mit fremdem Namen wird abgelehnt', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const res = Game.joinGame(game, 'Fremder');
+  assert(res.error && res.error.includes('läuft'), 'erwartete Ablehnung, bekam: ' + JSON.stringify(res));
+});
+
+test('Nach Ablauf der Gnadenfrist scheidet der Spieler aus', () => {
+  const game = makeGame(3);
+  Game.startGame(game);
+  const p2 = players(game)[1];
+  Game.playerDisconnected(game, p2.id);
+  p2.disconnectedAt = Date.now() - 999999;
+  run(game, 1);
+  assert.strictEqual(p2.alive, false);
   assert.strictEqual(unitsOf(game, p2.id).length, 0);
-  assert(game.events.some((e) => String(e[2]).includes('P2')));
+  assert.strictEqual(game.phase, 'playing');
+});
+
+test('Neustart mitten im Spiel setzt auf Lobby zurueck', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  run(game, 2);
+  Game.resetToLobby(game);
+  assert.strictEqual(game.phase, 'lobby');
+  assert.strictEqual(game.units.size, 0);
+  const err = Game.startGame(game);
+  assert.strictEqual(err, null);
+  assert.strictEqual(game.phase, 'playing');
 });
 
 test('Neustart: resetToLobby raeumt auf', () => {

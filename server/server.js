@@ -130,7 +130,7 @@ function createApp(options = {}) {
         broadcastSnapshot();
       } else if (msg.t === 'restart') {
         if (playerId == null || playerId !== hostId()) return;
-        if (game.phase !== 'gameover') return;
+        if (game.phase === 'lobby') return;
         Game.resetToLobby(game);
         broadcastLobby();
       } else if (msg.t === 'cmd') {
