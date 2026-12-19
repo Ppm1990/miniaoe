@@ -18,7 +18,11 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – 
 - **Touch-Steuerung für iPad/Tablets**: Tippen = auswählen, Finger ziehen = Rechteck-Auswahl, **langes Drücken = Rechtsklick-Befehl**, Zwei-Finger-Kamera und Pinch-Zoom
 - **Neustart & Wiederbeitritt**: Der Host kann mit **↻** oben jederzeit neu starten (mit Rückfrage, alle zurück in die Lobby); nach Verbindungsverlust/Reload einfach **denselben Namen** eingeben – **2 Minuten Gnadenfrist**, dann scheidet der Spieler aus
 - **👉 Befehls-Modus**: Button oben ersetzt die rechte Maustaste komplett (ein Befehl pro Aktivierung) – dadurch funktionieren Sammeln/Angreifen auch auf Touch-Geräten ohne langes Drücken; graue Buttons zeigen fehlenden Ressourcen an
-- **🧱 Mauern + Stein**: neuer Rohstoff **Stein** (graue Felsen 🪨, 150 pro Felsen) und **Mauersegmente** (10 Stein, 3 s Bauzeit, 350 HP) – eigene Einheiten dürfen durch eigene Mauern durch, Gegner werden aufgehalten und müssen sie zerstören; beim Platzieren einfach weiter klicken für ganze Reihen
+- **📋 Bau-Warteschlange**: Dorfbewohner merken sich mehrere Bauaufträge (z. B. 5 Mauern) und bauen sie nacheinander ab; Bewegungs-, Sammel- und Angriffsbefehle brechen die Warteschlange ab
+- **🧱 Mauern, Tore + Stein**: neuer Rohstoff **Stein** (graue Felsen 🪨), **Mauersegmente** (10 Stein, 350 HP) blockieren alle Einheiten, **Tore** (15 Stein + 10 Holz, 500 HP) lassen nur eigene Einheiten durch – eigene Einheiten routieren bei Bewegungsbefehlen automatisch zum nächsten Tor, wenn eine Mauer im Weg steht
+- **🐴 Stall & 🔨 Werkstatt**: **Reiter** im Stall (schnell, 120 HP, Nahkampf) und **Katapulte** in der Werkstatt (langsam, Reichweite 220, Bonuseschaden gegen Gebäude und Mauern)
+- **🔧🛡️ Upgrades in der Basis**: Werkzeug (+50% Sammelrate) und Rüstung (+25% HP für alle eigenen Einheiten), einmalig erforschbar
+- **💾 Kontrollgruppen**: Strg+1…9 speichert die Auswahl, 1…9 ruft sie ab; auf Touch eine Gruppen-Leiste (💾 + Zahl = speichern, Zahl = abrufen). Button-Hotkeys liegen auf Q/E/R/T/Y
 
 ## Schnellstart
 
@@ -79,8 +83,8 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 | **WASD / Pfeiltasten** | Kamera bewegen (Mittelklick-Drag geht auch) |
 | **Mausrad** | Zoom |
 | **Leertaste** | Kamera zur eigenen Basis |
-| **1 / 2 / 3** | Buttons unten auslösen (Einheiten ausbilden) |
-| **B** | Kaserne bauen (Dorfbewohner müssen ausgewählt sein) |
+| **Q / E / R / T / Y** | Buttons unten auslösen (Ausbilden, Bauen, Aufwerten) · **B** = Kaserne bauen |
+| **Strg+1…9 / 1…9** | **Kontrollgruppen**: Strg+Zahl speichert die Auswahl, Zahl ruft die Gruppe ab (Touch: 💾 + Zahl in der Gruppen-Leiste) |
 | **Esc** | Platzierung abbrechen / Auswahl aufheben |
 | **H** | Hilfe einblenden |
 | **M** | Ton an/aus |
@@ -105,9 +109,16 @@ In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://githu
 | Dorfbewohner | 50 Nahrung | 7 s | 50 | 2 | Nahkampf | 62 |
 | Schwertkämpfer | 50 Nahrung + 25 Gold | 9 s | 90 | 9 | Nahkampf | 78 |
 | Bogenschütze | 40 Nahrung + 35 Holz | 9 s | 60 | 6 | 150 (Fernkampf) | 72 |
+| Reiter (Stall) | 60 Nahrung + 40 Gold | 11 s | 120 | 12 | Nahkampf | 105 |
+| Katapult (Werkstatt) | 80 Holz + 60 Stein + 50 Gold | 16 s | 150 | 10 (+50 gegen Gebäude) | 220 (Fernkampf) | 40 |
 | Kaserne (Bau) | 175 Holz | 12 s (1 Dorfbewohner) | 700 | – | – | – |
 | Mauer (Segment) | 10 Stein | 3 s (1 Dorfbewohner) | 350 | – | – | – |
+| Tor | 15 Stein + 10 Holz | 4 s (1 Dorfbewohner) | 500 | – | – | – |
+| Stall | 150 Holz + 50 Stein | 14 s | 800 | – | – | – |
+| Werkstatt | 200 Holz + 80 Stein | 16 s | 800 | – | – | – |
 | Basis | – | – | 1500 | – | – | – |
+
+**Upgrades in der Basis** (einmalig pro Spieler): 🔧 Werkzeug = 100 Holz + 50 Stein (+50% Sammelrate) · 🛡️ Rüstung = 80 Gold + 60 Stein (+25% HP für alle eigenen Einheiten, auch künftige)
 
 - Sammelrate: 5/s, Traglast 10 pro Trip; Baum = 120 Holz, Beerenstrauch = 150 Nahrung, Goldmine = 150 Gold, Felsen = 150 Stein
 - Max. 60 Einheiten pro Spieler, max. 5 Aufträge pro Gebäude-Warteschlange
@@ -158,7 +169,7 @@ Getestet werden u. a.: Ressourcen sammeln, Ausbilden mit Kostenabzug, Kasernenba
 ## Bewusste Vereinfachungen
 
 - **Kein Nebel des Krieges** – alle sehen die ganze Karte (für Kinder übersichtlicher)
-- **Kein Pfadfinding** – Bäume blockieren nicht, Gebäude werden umschoben; Mauern blockieren Gegner, eigene Einheiten passieren eigene Mauern
+- **Kein Pfadfinding** – Bäume blockieren nicht, Gebäude werden umschoben; Mauern blockieren alle Einheiten, Tore nur Gegner – eigene Einheiten routieren bei Bewegungsbefehlen automatisch über das nächste Tor (einfache Wegpunkt-Logik)
 - **Eine Partie pro Server** – ein Familien-Spiel gleichzeitig
 - **Verbindungsverlust**: 2 Minuten Gnadenfrist zum Wiederbeitritt mit gleichem Namen (Einheiten und Basis bleiben stehen), danach scheidet der Spieler aus
 - **Basis zerstörtern = raus** – es gibt keinen Basis-Neubau

@@ -104,6 +104,7 @@ async function main() {
     assert.strictEqual(state.players.length, 3);
     assert.strictEqual(state.units.length, 9);
     assert(state.resources.length > 40);
+    assert(state.players[0].upgrades && state.players[0].upgrades.tools === false, 'Upgrades fehlen im Snapshot');
     console.log('  ok - Spielstart, Snapshots gehen an alle Clients');
 
     const myUnits = state.units.filter((u) => u[1] === welcome.id);
