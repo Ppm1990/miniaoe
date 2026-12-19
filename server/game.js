@@ -3,8 +3,8 @@
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
-const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2 };
+const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3 };
 
@@ -75,6 +75,7 @@ function joinGame(game, rawName) {
     baseId: null,
     lastBaseAlert: -10000,
     disconnectedAt: null,
+    upgrades: { tools: false, armor: false },
   };
   game.players.set(player.id, player);
   return { player };
@@ -148,6 +149,7 @@ function startGame(game) {
     p.baseId = null;
     p.lastBaseAlert = -10000;
     p.disconnectedAt = null;
+    p.upgrades = { tools: false, armor: false };
   }
   const spawns = getSpawnPoints(players.length, game.mapSize);
   players.forEach((p, i) => {
@@ -184,22 +186,26 @@ function resetToLobby(game) {
     p.food = 0;
     p.gold = 0;
     p.stone = 0;
+    p.upgrades = { tools: false, armor: false };
   }
 }
 
 function createUnit(game, owner, type, x, y) {
   const def = game.config.unitTypes[type];
+  const ownerPl = game.players.get(owner);
+  const armor = ownerPl && ownerPl.upgrades && ownerPl.upgrades.armor ? 1.25 : 1;
   const u = {
     id: game.nextId++,
     owner,
     type,
     x: clamp(x, def.radius, game.mapSize - def.radius),
     y: clamp(y, def.radius, game.mapSize - def.radius),
-    hp: def.hp,
-    maxHp: def.hp,
+    hp: Math.round(def.hp * armor),
+    maxHp: Math.round(def.hp * armor),
     radius: def.radius,
     speed: def.speed,
     order: { type: 'idle' },
+    buildQueue: [],
     cooldown: 0,
     carry: null,
     state: 0,
@@ -289,6 +295,8 @@ function cmdMove(game, p, c) {
   const positions = formationPositions(units.length, x, y);
   units.forEach((u, i) => {
     u.order = { type: 'move', x: positions[i].x, y: positions[i].y };
+    u.buildQueue = [];
+    planRoute(game, u);
   });
   return null;
 }
@@ -301,6 +309,8 @@ function cmdAttack(game, p, c) {
   if (target.owner === p.id) return 'Das ist ein eigenes Ziel.';
   for (const u of units) {
     u.order = { type: 'attack', targetId: target.id, auto: false };
+    u.buildQueue = [];
+    planRoute(game, u);
   }
   return null;
 }
@@ -313,6 +323,7 @@ function cmdGather(game, p, c) {
   for (const u of units) {
     const depositFirst = u.carry && u.carry.amount > 0 && u.carry.type !== node.yields;
     u.order = { type: 'gather', resourceId: node.id, phase: depositFirst ? 'back' : 'to', yieldsType: node.yields };
+    u.buildQueue = [];
   }
   return null;
 }
@@ -352,7 +363,7 @@ function cmdBuild(game, p, c) {
   payCost(p, def.cost);
   const site = createBuilding(game, p.id, type, x, y, false);
   if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
-  for (const u of builders) u.order = { type: 'build', siteId: site.id };
+  for (const u of builders) enqueueBuild(u, site.id);
   return null;
 }
 
@@ -362,7 +373,7 @@ function cmdAssist(game, p, c) {
   if (site.complete) return 'Das Gebäude ist schon fertig.';
   const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
   if (builders.length === 0) return 'Nur Dorfbewohner können bauen.';
-  for (const u of builders) u.order = { type: 'build', siteId: site.id };
+  for (const u of builders) enqueueBuild(u, site.id);
   return null;
 }
 
@@ -392,6 +403,29 @@ function cmdRally(game, p, c) {
   return null;
 }
 
+function cmdUpgrade(game, p, c) {
+  const key = c.key;
+  const def = game.config.upgrades[key];
+  if (!def) return 'Unbekannte Aufwertung.';
+  if (!p.upgrades) p.upgrades = {};
+  if (p.upgrades[key]) return 'Das ist bereits erforscht.';
+  const base = p.baseId ? game.buildings.get(p.baseId) : null;
+  if (!base || !base.complete) return 'Dafür brauchst du eine fertige Basis.';
+  const costErr = checkCost(p, def.cost);
+  if (costErr) return costErr;
+  payCost(p, def.cost);
+  p.upgrades[key] = true;
+  if (key === 'armor') {
+    for (const u of game.units.values()) {
+      if (u.owner !== p.id) continue;
+      u.maxHp = Math.round(u.maxHp * 1.25);
+      u.hp = Math.round(u.hp * 1.25);
+    }
+  }
+  addEvent(game, 0, `🔧 ${p.name} erforscht ${def.name}!`, p.id);
+  return null;
+}
+
 function handleCommand(game, playerId, c) {
   if (!c || typeof c !== 'object') return 'Ungültiger Befehl.';
   const p = game.players.get(playerId);
@@ -411,6 +445,8 @@ function handleCommand(game, playerId, c) {
       return cmdTrain(game, p, c);
     case 'rally':
       return cmdRally(game, p, c);
+    case 'upgrade':
+      return cmdUpgrade(game, p, c);
     default:
       return 'Unbekannter Befehl.';
   }
@@ -476,7 +512,9 @@ function findNearestResource(game, x, y, yields, maxDist) {
 }
 
 function dealDamage(game, u, target, def) {
-  target.hp -= def.attackDamage;
+  const isBuilding = game.buildings.has(target.id);
+  const dmg = def.attackDamage + (isBuilding && def.siegeBonus ? def.siegeBonus : 0);
+  target.hp -= dmg;
   if (def.projectile) addFx(game, 0, u.x, u.y, target.x, target.y);
   else addFx(game, 1, target.x, target.y, target.x, target.y);
   const b = game.buildings.get(target.id);
@@ -543,7 +581,9 @@ function updateGatherOrder(game, u, dt, def) {
     if (!u.carry || u.carry.type !== node.yields) {
       u.carry = { type: node.yields, amount: 0 };
     }
-    const rate = def.gatherRate * dt;
+    const owner = game.players.get(u.owner);
+    const tools = owner && owner.upgrades && owner.upgrades.tools ? 1.5 : 1;
+    const rate = def.gatherRate * tools * dt;
     const space = def.carryCapacity - u.carry.amount;
     const take = Math.min(rate, space, node.amount);
     u.carry.amount += take;
@@ -588,12 +628,105 @@ function updateGatherOrder(game, u, dt, def) {
   }
 }
 
+function nextBuildSite(game, u) {
+  while (u.buildQueue.length > 0) {
+    const id = u.buildQueue.shift();
+    const s = game.buildings.get(id);
+    if (s && !s.complete && s.hp > 0) return id;
+  }
+  return null;
+}
+
+function advanceBuildQueue(game, u) {
+  const next = nextBuildSite(game, u);
+  if (next) {
+    u.order = { type: 'build', siteId: next };
+  } else {
+    u.order = { type: 'idle' };
+    u.state = 0;
+  }
+}
+
+function enqueueBuild(u, siteId) {
+  if (u.order.type === 'build' && u.order.siteId === siteId) return;
+  if (u.buildQueue.includes(siteId)) return;
+  if (u.order.type === 'build') {
+    u.buildQueue.push(siteId);
+    if (u.buildQueue.length > 20) u.buildQueue.shift();
+  } else {
+    u.order = { type: 'build', siteId };
+    u.buildQueue = [];
+  }
+}
+
+function segmentHitsRect(x1, y1, x2, y2, r) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return false;
+    } else {
+      const t = q[i] / p[i];
+      if (p[i] < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return true;
+}
+
+function planRoute(game, u) {
+  const o = u.order;
+  if (o.then) return;
+  let tx;
+  let ty;
+  if (o.type === 'move') {
+    tx = o.x;
+    ty = o.y;
+  } else if (o.type === 'attack') {
+    const t = game.units.get(o.targetId) || game.buildings.get(o.targetId);
+    if (!t) return;
+    tx = t.x;
+    ty = t.y;
+  } else {
+    return;
+  }
+  let blocked = false;
+  for (const b of game.buildings.values()) {
+    if (b.owner !== u.owner || b.type !== 'wall' || !b.complete) continue;
+    if (segmentHitsRect(u.x, u.y, tx, ty, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
+      blocked = true;
+      break;
+    }
+  }
+  if (!blocked) return;
+  let best = null;
+  let bestD = Infinity;
+  for (const b of game.buildings.values()) {
+    if (b.owner !== u.owner || b.type !== 'gate' || !b.complete) continue;
+    const d = dist2(b.x, b.y, u.x, u.y) + dist2(b.x, b.y, tx, ty);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  if (!best) return;
+  u.order = { type: 'move', x: best.x, y: best.y, then: o };
+}
+
 function updateBuildOrder(game, u, dt, def) {
   const order = u.order;
   const site = game.buildings.get(order.siteId);
-  if (!site || site.complete) {
-    u.order = { type: 'idle' };
-    u.state = 0;
+  if (!site || site.complete || site.hp <= 0) {
+    advanceBuildQueue(game, u);
     return;
   }
   const arrived = moveTowardRect(game, u, site, dt, u.radius + 8);
@@ -610,9 +743,8 @@ function updateBuildOrder(game, u, dt, def) {
     site.hp = site.maxHp;
     addFx(game, 3, site.x, site.y, site.x, site.y);
     const owner = game.players.get(site.owner);
-    if (site.type !== 'wall') addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
-    u.order = { type: 'idle' };
-    u.state = 0;
+    if (site.type !== 'wall' && site.type !== 'gate') addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
+    advanceBuildQueue(game, u);
   }
 }
 
@@ -637,8 +769,12 @@ function updateUnit(game, u, dt) {
       u.state = 1;
       const arrived = moveToward(game, u, order.x, order.y, dt, 4);
       if (arrived) {
-        u.order = { type: 'idle' };
-        u.state = 0;
+        if (order.then) {
+          u.order = order.then;
+        } else {
+          u.order = { type: 'idle' };
+          u.state = 0;
+        }
       }
       break;
     }
@@ -711,7 +847,7 @@ function resolveCollisions(game) {
   }
   for (const u of units) {
     for (const b of buildings) {
-      if (b.type === 'wall' && b.owner === u.owner) continue;
+      if (b.type === 'gate' && b.owner === u.owner) continue;
       pushOutOfRect(u, b);
     }
     u.x = clamp(u.x, u.radius, game.mapSize - u.radius);
@@ -761,7 +897,10 @@ function spawnTrainedUnit(game, b, type) {
   const x = clamp(b.x + dx * (b.w / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
   const y = clamp(b.y + dy * (b.h / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
   const u = createUnit(game, b.owner, type, x, y);
-  if (b.rally) u.order = { type: 'move', x: b.rally.x, y: b.rally.y };
+  if (b.rally) {
+    u.order = { type: 'move', x: b.rally.x, y: b.rally.y };
+    planRoute(game, u);
+  }
   addFx(game, 3, x, y, x, y);
   return u;
 }
@@ -818,6 +957,7 @@ function buildSnapshot(game) {
       stone: Math.floor(p.stone || 0),
       alive: p.alive,
       connected: p.connected,
+      upgrades: p.upgrades || {},
     })),
     units: [...game.units.values()].map((u) => [
       u.id,

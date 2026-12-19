@@ -310,7 +310,7 @@ test('Stein sammeln: Dorfbewohner bringt Stein zur Basis', () => {
   assert(p1.stone > before, `Stein wurde nicht gesammelt (${before} -> ${p1.stone})`);
 });
 
-test('Mauer: kostet Stein, wird fertig, eigene Einheiten duerfen durch', () => {
+test('Mauer: kostet Stein und wird fertig gebaut', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
@@ -322,10 +322,6 @@ test('Mauer: kostet Stein, wird fertig, eigene Einheiten duerfen durch', () => {
   run(game, 15);
   const wall = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'wall');
   assert(wall && wall.complete, 'Mauer nicht fertig gebaut');
-  const own = Game.createUnit(game, p1.id, 'swordsman', wall.x - 90, wall.y);
-  Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: wall.x + 90, y: wall.y });
-  run(game, 6);
-  assert(own.x > wall.x + 40, 'eigene Einheit kam nicht durch die eigene Mauer: x=' + own.x.toFixed(1));
 });
 
 test('Mauer: Gegner werden aufgehalten', () => {
@@ -344,6 +340,173 @@ test('Mauer: Gegner werden aufgehalten', () => {
   Game.handleCommand(game, p2.id, { t: 'move', ids: [enemy.id], x: wall.x + 90, y: wall.y });
   run(game, 6);
   assert(enemy.x < wall.x - 15, 'Gegner wurde nicht von der Mauer aufgehalten: x=' + enemy.x.toFixed(1));
+});
+
+function placeWalls(game, p, villager, base, count, type = 'wall') {
+  let placed = 0;
+  for (let i = 0; i < 16 && placed < count; i++) {
+    const x = base.x + 200 + (i % 8) * 50;
+    const y = base.y + (Math.floor(i / 8) === 0 ? -40 : 40);
+    const err = Game.handleCommand(game, p.id, { t: 'build', ids: [villager.id], buildingType: type, x, y });
+    if (!err) placed++;
+  }
+  return placed;
+}
+
+test('Bau-Warteschlange: Dorfbewohner bauen mehrere Mauern nacheinander ab', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  const villager = unitsOf(game, p1.id)[0];
+  const base = game.buildings.get(p1.baseId);
+  const placed = placeWalls(game, p1, villager, base, 3);
+  assert(placed >= 2, 'zu wenige Mauern platziert: ' + placed);
+  assert.strictEqual(p1.stone, 100 - placed * 10);
+  assert.strictEqual(villager.buildQueue.length + 1, placed, 'Warteschlange unvollständig');
+  run(game, 90);
+  const walls = [...game.buildings.values()].filter((b) => b.owner === p1.id && b.type === 'wall' && b.complete);
+  assert.strictEqual(walls.length, placed, `nur ${walls.length}/${placed} Mauern fertig gebaut`);
+  assert.strictEqual(villager.buildQueue.length, 0);
+});
+
+test('Bewegungsbefehl bricht die Bau-Warteschlange ab', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  const villager = unitsOf(game, p1.id)[0];
+  const base = game.buildings.get(p1.baseId);
+  const placed = placeWalls(game, p1, villager, base, 2);
+  assert(placed >= 1);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [villager.id], x: base.x, y: base.y + 150 });
+  assert.strictEqual(villager.buildQueue.length, 0);
+  assert.strictEqual(villager.order.type, 'move');
+});
+
+test('Tor: eigene Einheiten passieren, Gegner werden aufgehalten', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
+  for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
+  const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
+  run(game, 8);
+  assert(own.y > 1420, 'eigene Einheit kam nicht durchs Tor: y=' + own.y.toFixed(1));
+});
+
+test('Tor: Gegner werden am Tor aufgehalten', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
+  for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
+  const enemy = Game.createUnit(game, p2.id, 'swordsman', 1500, 1400);
+  Game.handleCommand(game, p2.id, { t: 'move', ids: [enemy.id], x: 1300, y: 1400 });
+  run(game, 8);
+  assert(enemy.x > 1415, 'Gegner wurde nicht vom Tor aufgehalten: x=' + enemy.x.toFixed(1));
+});
+
+test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  Game.createBuilding(game, p1.id, 'wall', 1360, 1400, true);
+  Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
+  Game.createBuilding(game, p1.id, 'wall', 1440, 1400, true);
+  Game.createBuilding(game, p1.id, 'gate', 1480, 1400, true);
+  for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
+  const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
+  run(game, 25);
+  assert(own.y > 1420, 'Einheit hat die Mauerlinie nicht überwunden: y=' + own.y.toFixed(1));
+});
+
+test('Ohne Tor bleibt die eigene Einheit an der Mauer hängen', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  Game.createBuilding(game, p1.id, 'wall', 1360, 1400, true);
+  Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
+  Game.createBuilding(game, p1.id, 'wall', 1440, 1400, true);
+  for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
+  const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
+  run(game, 15);
+  assert(own.y < 1400, 'Einheit hätte ohne Tor nicht durchkommen dürfen: y=' + own.y.toFixed(1));
+});
+
+test('Stall und Werkstatt: bauen, Reiter und Katapult ausbilden', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  p1.wood = 1000;
+  p1.stone = 1000;
+  p1.food = 1000;
+  p1.gold = 1000;
+  const villager = unitsOf(game, p1.id)[0];
+  const base = game.buildings.get(p1.baseId);
+  const place = (type) => {
+    for (const dy of [150, 230, -150, -230]) {
+      for (let d = 200; d <= 600; d += 60) {
+        const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: type, x: base.x + d, y: base.y + dy });
+        if (!err) return true;
+      }
+    }
+    return false;
+  };
+  assert(place('stable'), 'Stall nicht platzierbar');
+  assert(place('workshop'), 'Werkstatt nicht platzierbar');
+  run(game, 60);
+  const stable = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'stable');
+  const workshop = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'workshop');
+  assert(stable && stable.complete, 'Stall nicht fertig');
+  assert(workshop && workshop.complete, 'Werkstatt nicht fertig');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'cavalry' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' }), null);
+  run(game, 35);
+  assert(unitsOf(game, p1.id).some((u) => u.type === 'cavalry'), 'Reiter fehlt');
+  assert(unitsOf(game, p1.id).some((u) => u.type === 'catapult'), 'Katapult fehlt');
+});
+
+test('Katapult: Bonus schaden gegen Gebäude, Schwertkämpfer ohne Bonus', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  const wall = Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
+  const cat = Game.createUnit(game, p2.id, 'catapult', 1400, 1250);
+  Game.handleCommand(game, p2.id, { t: 'attack', ids: [cat.id], targetId: wall.id });
+  run(game, 4);
+  assert(wall.hp <= 350 - 60, 'Katapult schaden zu niedrig: ' + wall.hp);
+  const wall2 = Game.createBuilding(game, p1.id, 'wall', 1500, 1400, true);
+  const sw = Game.createUnit(game, p2.id, 'swordsman', 1500, 1250);
+  Game.handleCommand(game, p2.id, { t: 'attack', ids: [sw.id], targetId: wall2.id });
+  run(game, 4);
+  assert(wall2.hp > 350 - 60, 'Schwertkämpfer sollte keinen Belagerungsbonus haben: ' + wall2.hp);
+});
+
+test('Upgrades: Werkzeug und Rüstung in der Basis', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  const villager = unitsOf(game, p1.id)[0];
+  assert.strictEqual(villager.maxHp, 50);
+  let err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
+  assert.strictEqual(err, null);
+  assert.strictEqual(p1.upgrades.tools, true);
+  assert.strictEqual(p1.wood, 100);
+  assert.strictEqual(p1.stone, 50);
+  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'tools' });
+  assert(err && err.includes('bereits'), 'doppelte Aufwertung nicht abgelehnt');
+  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' });
+  assert(err && err.includes('Nicht genug'), 'Rüstung ohne Ressourcen nicht ablehnbar: ' + err);
+  p1.gold = 100;
+  p1.stone = 100;
+  err = Game.handleCommand(game, p1.id, { t: 'upgrade', key: 'armor' });
+  assert.strictEqual(err, null);
+  assert.strictEqual(villager.maxHp, 63);
+  assert.strictEqual(villager.hp, 63);
+  const fresh = Game.createUnit(game, p1.id, 'villager', 500, 500);
+  assert.strictEqual(fresh.maxHp, 63, 'neue Einheiten sollten Rüstung erhalten');
 });
 
 test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
