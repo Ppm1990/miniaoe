@@ -1,6 +1,7 @@
 services:
   mini-aoe:
     build: .
+    image: mini-aoe:latest
     container_name: mini-aoe
     ports:
       - "3000:3000"
