@@ -1,0 +1,12 @@
+version: "3.8"
+
+services:
+  mini-aoe:
+    image: mini-aoe:latest
+    container_name: mini-aoe
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      MIN_PLAYERS: "2"

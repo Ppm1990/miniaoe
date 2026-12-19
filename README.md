@@ -40,6 +40,23 @@ node server/server.js        # oder: npm start
 # Port ändern: PORT=8080 node server/server.js
 ```
 
+## Portainer
+
+**Variante A – Web-Editor (Stack-YAML einfügen):**
+
+1. Auf dem Docker-Host das Image einmal bauen:
+   ```bash
+   git clone https://github.com/Ppm1990/miniaoe.git
+   cd miniaoe
+   docker build -t mini-aoe:latest .
+   ```
+2. In Portainer: **Stacks → Add stack → Web editor**, Namen vergeben (z. B. `miniaoe`), den Inhalt von [`portainer.yml`](portainer.yml) einfügen → **Deploy the stack**.
+3. Das Spiel läuft danach auf Port **3000** des Hosts (im WLAN über `http://<Host-IP>:3000` erreichbar).
+
+**Variante B – Repository (Portainer klont und baut selbst):**
+
+In Portainer: **Stacks → Add stack → Repository** → Git-URL `https://github.com/Ppm1990/miniaoe.git`, Branch `main` (nach dem Merge des PR) bzw. `vibe/miniaoe-b3efa4`, Compose-Pfad `docker-compose.yml` → **Deploy**. Diese Variante nutzt das `build: .` aus der normalen `docker-compose.yml`; eine vorherige Image-Erstellung entfällt.
+
 ## Steuerung
 
 | Eingabe | Aktion |
@@ -87,6 +104,7 @@ node server/server.js        # oder: npm start
 
 ```
 ├── docker-compose.yml      # ein Service, Port 3000
+├── portainer.yml           # Stack-Definition für Portainer (Web-Editor)
 ├── Dockerfile              # node:22-alpine, keine npm-Install nötig
 ├── package.json            # nur Metadaten + Start-/Test-Skripte (zero dependencies)
 ├── server/
