@@ -85,7 +85,7 @@ function generateResources(game, spawns) {
       tryPlaceNode(game, item.type, x, y, 6);
     }
   }
-  const ringCount = 64;
+  const ringCount = 96;
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2 + rand(game) * 0.25;
     const radius = 240 + rand(game) * 200;
@@ -96,7 +96,7 @@ function generateResources(game, spawns) {
   }
   let placed = 0;
   let tries = 0;
-  while (placed < 80 && tries < 1600) {
+  while (placed < 140 && tries < 2400) {
     tries++;
     const x = 80 + rand(game) * (game.mapSize - 160);
     const y = 80 + rand(game) * (game.mapSize - 160);
@@ -118,7 +118,7 @@ function generateResources(game, spawns) {
 function generateForests(game, spawns) {
   let clusters = 0;
   let tries = 0;
-  while (clusters < 26 && tries < 1800) {
+  while (clusters < 36 && tries < 2600) {
     tries++;
     const x = 150 + rand(game) * (game.mapSize - 300);
     const y = 150 + rand(game) * (game.mapSize - 300);

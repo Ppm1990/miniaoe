@@ -12,7 +12,7 @@ const CONFIG = {
   rejoinGraceMs: 120000,
   fogEnabled: true,
   fogCellSize: 70,
-  startingResources: { wood: 200, food: 200, gold: 100, stone: 100, iron: 0 },
+  startingResources: { wood: 400, food: 400, gold: 200, stone: 200, iron: 50 },
   startingVillagers: 3,
   colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'],
   ages: {
@@ -40,8 +40,8 @@ const CONFIG = {
       sightRange: 170,
       cost: { food: 50 },
       trainTime: 7,
-      gatherRate: 5,
-      carryCapacity: 10,
+      gatherRate: 6,
+      carryCapacity: 20,
     },
     swordsman: {
       name: 'Schwertkämpfer',
@@ -188,12 +188,12 @@ const CONFIG = {
     weapons: { name: 'Waffen', stage: 2, cost: { wood: 150, gold: 120, iron: 80 } },
   },
   resourceTypes: {
-    tree: { name: 'Baum', amount: 120, radius: 16, yields: 'wood' },
-    berry: { name: 'Beerenstrauch', amount: 150, radius: 14, yields: 'food' },
-    gold: { name: 'Goldmine', amount: 150, radius: 15, yields: 'gold' },
-    stone: { name: 'Felsen', amount: 150, radius: 16, yields: 'stone' },
-    iron: { name: 'Eisenvorkommen', amount: 180, radius: 15, yields: 'iron' },
-    forest: { name: 'Dichter Wald', amount: 300, radius: 26, yields: 'wood', blocks: true },
+    tree: { name: 'Baum', amount: 240, radius: 16, yields: 'wood' },
+    berry: { name: 'Beerenstrauch', amount: 300, radius: 14, yields: 'food' },
+    gold: { name: 'Goldmine', amount: 300, radius: 15, yields: 'gold' },
+    stone: { name: 'Felsen', amount: 300, radius: 16, yields: 'stone' },
+    iron: { name: 'Eisenvorkommen', amount: 360, radius: 15, yields: 'iron' },
+    forest: { name: 'Dichter Wald', amount: 600, radius: 26, yields: 'wood', blocks: true },
   },
 };
 

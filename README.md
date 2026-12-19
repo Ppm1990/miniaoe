@@ -19,7 +19,7 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN – 
 - **Dauerhafter Katapult-Flächenbeschuss** mit Umkreiswirkung, ohne Eigenbeschuss und mit explizitem Stopp
 - **Bauabbruch und Abriss**: Baustellen erstatten volle Kosten, fertige Gebäude 25 %
 - **Host-Kontrolle**: Partie mit 🏁 beenden oder mit ↻ neu in die Lobby starten
-- **Screen Wake Lock** gegen automatisches Abschalten, mit 🔆-Schalter und erneuter Aktivierung nach Tab-Wechsel
+- **Screen Wake Lock mit HTTP-Fallback** gegen automatisches Abschalten: native API oder lokales Canvas-Video/Audio, mit 🔆/📹/🔈-Status und erneuter Aktivierung nach Tab-Wechsel
 - Touch-Steuerung für iPhone/iPad, mobiles Command-Raster, ➕-Mehrfachauswahl und Kontrollgruppen
 - Wiederbeitritt mit gleichem Namen innerhalb von 2 Minuten
 
@@ -79,6 +79,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | Rechtsklick / 👉 | Bewegen, sammeln, angreifen, Bauhilfe oder Sammelpunkt |
 | ➕ | Mehrere Einheiten nacheinander zur Auswahl hinzufügen |
 | Q / E / R / T / Y / U | Aktionsbuttons auslösen |
+| G | Großes Menü mit allen sechs Gebäudeoptionen und Kosten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -91,11 +92,11 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | ↻ (Host) | Für alle neu in die Lobby starten |
 | 🏁 (Host) | Aktuelle Partie für alle beenden |
 
-**Touch:** Zwei Finger bewegen die Kamera und zoomen. Die Minimap springt bei Antippen zur Position. Lange drücken löst wie Rechtsklick einen Befehl aus. Auf schmalen Displays stehen die Aktionen in einem scrollbaren Raster.
+**Touch:** Zwei Finger bewegen die Kamera und zoomen. Die Minimap springt bei Antippen zur Position. Lange drücken löst wie Rechtsklick einen Befehl aus. Das Layout gilt für iPhone und alle iPad-Größen; mit **🏗️ / G** öffnet ein großes Menü alle Gebäude statt sie in einer langen Leiste suchen zu müssen.
 
 ## Spielregeln und Entwicklung
 
-1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen.
+1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 400 Holz / 400 Nahrung / 200 Gold / 200 Stein / 50 Eisen.
 2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
 3. **Stufe 2 – Dorf** schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei.
 4. **Stufe 3 – Burg** schaltet Rammböcke und Rüstung frei.
@@ -130,8 +131,9 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | Werkstatt | 200 Holz + 80 Stein + 50 Eisen | 16 s | 800 | – | – | – |
 | Silo | 120 Holz + 40 Stein | 10 s | 500 | – | – | – |
 
-- Sammelrate: 5/s, Traglast 10 pro Trip
-- Baum: 120 Holz · dichter Wald: 300 Holz · Beeren: 150 Nahrung · Gold: 150 · Stein: 150 · Eisen: 180
+- Sammelrate: 6/s, Traglast 20 pro Trip
+- Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360
+- Etwa 400–460 Ressourcenvorkommen pro Karte, abhängig von der Spielerzahl
 - Max. 60 Einheiten pro Spieler, max. 5 Ausbildungsaufträge pro Gebäude
 - Alle Werte stehen zentral in `server/config.js`
 
@@ -145,9 +147,11 @@ Eigenes Gebäude antippen und unten den roten **🗑**-Button wählen:
 
 ## Wake Lock auf iPhone/iPad
 
-Das Spiel verwendet die standardisierte **Screen Wake Lock API** und fordert die Sperre beim Spielstart, nach Tab-Wechsel und auf Berührung erneut an. 🔆 zeigt den Status; 🌙 bedeutet ausgeschaltet, 📵 nicht aktiv.
+Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und fordert die Sperre beim Spielstart, nach Tab-Wechsel und auf Berührung erneut an. Ist die API nicht verfügbar oder wird sie abgelehnt, startet automatisch ein **lokaler Fallback**: ein winziges, stumm abspielbares Canvas-Video und ein praktisch unhörbarer Audio-Impuls. Dabei werden keine externen Dateien oder Bibliotheken benötigt.
 
-**Wichtig:** Browser können Wake Lock nur in unterstützten Versionen und in einem sicheren Kontext erlauben. Bei einem Spiel über `http://<WLAN-IP>` kann iOS/Safari die Anfrage ablehnen. Dann helfen ein aktuelles iOS/Browser-Update und **HTTPS**; über eine einfache HTTP-IP-Adresse ist eine Garantie nicht möglich.
+**Status:** 🔆 = nativer Wake Lock aktiv · 📹 = Video-Fallback aktiv · 🔈 = Audio-Fallback aktiv · 🌙 = ausgeschaltet · 📵 = kein Schutz aktiv.
+
+**Wichtig:** Der Fallback funktioniert auch über `http://<WLAN-IP>`, sofern der Browser Canvas-Streaming oder Audio abspielt. Eine Garantie gibt es nicht: iOS-Energiesparmodus, alte Browser oder Systemeinstellungen können das Abdunkeln weiterhin erzwingen. Für den nativen Wake Lock sind ein aktueller Browser und **HTTPS** beziehungsweise localhost erforderlich.
 
 ## Tests
 
@@ -155,13 +159,13 @@ Das Spiel verwendet die standardisierte **Screen Wake Lock API** und fordert die
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Ressourcen und Silo-Abgabe, volle Traglast nach Ressourcenende, dichte Karten mit 2–6 Spielern, Waldblockade/Rodung, Bau-Warteschlangen und Abriss, Stufen und globale Meldungen, Waffen/Rammbock, wiederholter Katapultbeschuss und Stop, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax und Command-Buttons.
+Getestet werden unter anderem Ressourcen und Silo-Abgabe, volle Traglast nach Ressourcenende, dichte Karten mit 2–6 Spielern, Waldblockade/Rodung, Bau-Warteschlangen und Abriss, Stufen und globale Meldungen, Waffen/Rammbock, wiederholter Katapultbeschuss und Stop, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Command-Buttons, das vollständige Gebäude-Menü und den asynchronen HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
 - Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte.
 - Es gibt kein vollständiges Pfadfinding. Dichter Wald und Mauern blockieren; eigene Tore werden über eine einfache Wegpunkt-Logik genutzt.
-- Wake Lock hängt von Browser, Betriebssystem und sicherem Kontext ab.
+- Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
 - Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
 - Grafik besteht aus leichtgewichtigen Canvas-Vektoren, nicht aus externen Sprites.
 

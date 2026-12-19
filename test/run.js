@@ -3,7 +3,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const suites = ['simtest.js', 'clientcheck.js', 'wstest.js'];
+const suites = ['simtest.js', 'clientcheck.js', 'wakeclockcheck.js', 'wstest.js'];
 let failed = false;
 
 for (const s of suites) {

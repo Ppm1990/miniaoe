@@ -195,6 +195,46 @@ try {
 }
 
 try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function showBuildMenu');
+  const end = jsSource.indexOf('function addBuildMenuButton');
+  const factory = new Function(
+    'overlayEl',
+    'anyVillagerSelected',
+    'me',
+    'canAfford',
+    'costHtml',
+    'document',
+    'startPlacement',
+    'sound',
+    'showError',
+    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn showBuildMenu;'
+  );
+  const overlay = { classList: { add() {}, remove() {} }, innerHTML: '', querySelectorAll: () => [] };
+  const showBuildMenu = factory(
+    overlay,
+    () => true,
+    () => ({ stage: 3, alive: true }),
+    () => true,
+    () => '',
+    { getElementById: () => ({}) },
+    () => {},
+    { click() {} },
+    () => {}
+  );
+  showBuildMenu();
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 6);
+  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo']) {
+    assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
+  }
+  console.log('  ok - Gebäude-Menü enthält alle sechs Bauoptionen');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Gebäude-Menü: ' + e.message);
+}
+
+try {
   const start = jsSource.indexOf('function addStopButton');
   const end = jsSource.indexOf('function addDemolishButton');
   const factory = new Function('document', 'selectedUnits', 'send', 'setBarrageMode', 'sound', jsSource.slice(start, end) + '\nreturn addStopButton;');
@@ -226,20 +266,20 @@ for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 
 }
 if (!failed) console.log('  ok - HTML-Grundgerüst vollständig');
 
-if (!html.includes('@media (max-width: 700px)') || !html.includes('grid-template-columns: repeat(3, minmax(0, 1fr))')) {
+if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.includes('grid-template-columns: repeat(auto-fit, minmax(120px, 1fr))')) {
   failed = true;
   console.error('  FAIL - mobiles Command-Raster fehlt');
 } else {
-  console.log('  ok - mobiles Command-Raster für schmale Displays vorhanden');
+  console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'"]) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'"]) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock, neue Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {
