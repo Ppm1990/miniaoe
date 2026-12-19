@@ -1,0 +1,169 @@
+'use strict';
+
+const assert = require('assert');
+const http = require('http');
+const { createApp } = require('../server/server');
+
+function get(port, path) {
+  return new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port, path }, (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      })
+      .on('error', reject);
+  });
+}
+
+class TestClient {
+  constructor(port) {
+    this.messages = [];
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    this.ws.onmessage = (ev) => {
+      try {
+        this.messages.push(JSON.parse(ev.data));
+      } catch (e) {}
+    };
+    this.open = new Promise((resolve, reject) => {
+      this.ws.onopen = resolve;
+      this.ws.onerror = () => reject(new Error('WebSocket Verbindungsfehler'));
+    });
+    this.closed = new Promise((resolve) => {
+      this.ws.onclose = resolve;
+    });
+  }
+  send(obj) {
+    this.ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj));
+  }
+  waitFor(pred, timeoutMs = 6000) {
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const check = () => {
+        const m = this.messages.find(pred);
+        if (m) return resolve(m);
+        if (Date.now() - start > timeoutMs) {
+          return reject(new Error('Timeout. Letzte Nachrichten: ' + JSON.stringify(this.messages.slice(-3))));
+        }
+        setTimeout(check, 20);
+      };
+      check();
+    });
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch (e) {}
+  }
+}
+
+async function main() {
+  if (typeof WebSocket === 'undefined') {
+    console.log('  übersprungen - globaler WebSocket-Client fehlt (Node >= 22 nötig)');
+    return;
+  }
+  const app = createApp({ minPlayers: 2, tickMs: 50, heartbeatMs: 60000 });
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  const port = app.server.address().port;
+  const clients = [];
+  try {
+    const home = await get(port, '/');
+    assert.strictEqual(home.status, 200);
+    assert(home.body.includes('<canvas'), 'index.html wird nicht ausgeliefert');
+    assert(home.body.includes('Mini-AoE'));
+    const health = await get(port, '/health');
+    assert.strictEqual(health.status, 200);
+    assert.strictEqual(health.body, 'ok');
+    const notFound = await get(port, '/gibtsnicht');
+    assert.strictEqual(notFound.status, 404);
+    console.log('  ok - HTTP: / liefert Client, /health ok, 404 sonst');
+
+    const c1 = new TestClient(port);
+    const c2 = new TestClient(port);
+    const c3 = new TestClient(port);
+    clients.push(c1, c2, c3);
+    await Promise.all([c1.open, c2.open, c3.open]);
+    c1.send({ t: 'join', name: 'Anna' });
+    c2.send({ t: 'join', name: 'Ben' });
+    c3.send({ t: 'join', name: 'Clara' });
+    const welcome = await c1.waitFor((m) => m.t === 'welcome');
+    assert(welcome.id, 'keine Spieler-ID');
+    const lobby = await c3.waitFor((m) => m.t === 'lobby' && m.players.length === 3);
+    assert.strictEqual(lobby.hostId, welcome.id);
+    assert.strictEqual(lobby.canStart, true);
+    assert.strictEqual(lobby.minPlayers, 2);
+    console.log('  ok - WebSocket-Handshake, Join, Lobby-Broadcast mit Host');
+
+    c2.send({ t: 'start' });
+    await new Promise((r) => setTimeout(r, 250));
+    assert(!c2.messages.some((m) => m.t === 'state'), 'Nicht-Host konnte das Spiel starten');
+    console.log('  ok - nur der Host darf starten');
+
+    c1.send({ t: 'start' });
+    const state = await c2.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    assert.strictEqual(state.players.length, 3);
+    assert.strictEqual(state.units.length, 9);
+    assert(state.resources.length > 40);
+    console.log('  ok - Spielstart, Snapshots gehen an alle Clients');
+
+    const myUnits = state.units.filter((u) => u[1] === welcome.id);
+    assert(myUnits.length === 3);
+    c1.send({ t: 'cmd', c: { t: 'move', ids: [myUnits[0][0]], x: 600, y: 600 } });
+    await c1.waitFor((m) => m.t === 'state' && m.tick > state.tick + 2);
+    console.log('  ok - Spielbefehl (move) wird verarbeitet und weitergetickt');
+
+    const c4 = new TestClient(port);
+    clients.push(c4);
+    await c4.open;
+    c4.send({ t: 'join', name: 'Dora' });
+    const errMsg = await c4.waitFor((m) => m.t === 'error');
+    assert(errMsg.msg.includes('läuft'), 'unerwartete Fehlermeldung: ' + errMsg.msg);
+    c4.close();
+    console.log('  ok - Join während des Spiels wird abgelehnt');
+
+    c3.close();
+    const evState = await c1.waitFor(
+      (m) => m.t === 'state' && Array.isArray(m.events) && m.events.some((e) => String(e[2]).includes('Clara'))
+    );
+    assert(evState, 'kein Verlassen-Event empfangen');
+    console.log('  ok - Disconnect eliminiert Spieler mit Event an alle');
+
+    c2.send('das ist kein json');
+    c2.send({ t: 'cmd', c: { t: 'move', ids: 'kaputt', x: 1, y: 1 } });
+    c2.send({ t: 'unbekannt' });
+    await new Promise((r) => setTimeout(r, 400));
+    assert.strictEqual(c2.ws.readyState, 1, 'Verbindung nach ungültigen Nachrichten geschlossen');
+    console.log('  ok - robuste Nachrichtenauswertung (kein Crash)');
+
+    const bigState = c1.messages.filter((m) => m.t === 'state').pop();
+    assert(bigState && bigState.units.length >= 6, 'Spielzustand bricht zusammen');
+    console.log('  ok - Spiel läuft nach Störungen weiter');
+
+    const Game = require('../server/game');
+    for (let i = 0; i < 2600; i++) {
+      Game.createUnit(app.game, welcome.id, 'villager', 100 + (i % 50) * 40, 100 + Math.floor(i / 50) * 40);
+    }
+    const hugeState = await c1.waitFor((m) => m.t === 'state' && m.units.length >= 2600, 30000);
+    const hugeJson = JSON.stringify(hugeState);
+    assert(hugeJson.length > 65536, 'Snapshot nicht groß genug: ' + hugeJson.length);
+    console.log('  ok - große Server-Nachricht (>64KB, 64-bit Frame-Länge): ' + hugeJson.length + ' Bytes');
+
+    c2.send({ t: 'cmd', c: { t: 'move', ids: new Array(20000).fill(999999), x: 500, y: 500 } });
+    await new Promise((r) => setTimeout(r, 600));
+    assert.strictEqual(c2.ws.readyState, 1, 'Verbindung nach großer Client-Nachricht geschlossen');
+    console.log('  ok - große Client-Nachricht (>64KB, maskiert) wird verarbeitet');
+  } finally {
+    for (const c of clients) c.close();
+    app.close();
+  }
+}
+
+main()
+  .then(() => {
+    console.log('WebSocket-/Server-Test bestanden');
+    process.exit(0);
+  })
+  .catch((e) => {
+    console.error('WebSocket-/Server-Test FEHLER:', e.message);
+    process.exit(1);
+  });

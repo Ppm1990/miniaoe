@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mini-AoE – Familienspiel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  :root { --panel: rgba(20, 24, 28, 0.88); --edge: #3a4450; --text: #e8eef2; --accent: #ffd54a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1f24; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); user-select: none; -webkit-user-select: none; }
+  #game { position: fixed; inset: 0; cursor: default; touch-action: none; }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+  .hidden { display: none !important; }
+  #topbar { position: fixed; top: 8px; left: 8px; display: flex; gap: 12px; align-items: center; padding: 6px 10px; z-index: 5; font-size: 15px; }
+  .res { display: flex; align-items: center; gap: 5px; font-weight: 600; min-width: 66px; }
+  .dot { width: 13px; height: 13px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,.4); }
+  .dot.wood { background: #8d6e63; }
+  .dot.food { background: #e53935; border-radius: 50%; }
+  .dot.gold { background: #fdd835; }
+  #myname { font-weight: 700; padding: 3px 10px; border-radius: 6px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  #topbtns { display: flex; gap: 6px; margin-left: 6px; }
+  .iconbtn { background: #2c343d; border: 1px solid var(--edge); color: var(--text); border-radius: 8px; width: 32px; height: 32px; font-size: 16px; cursor: pointer; }
+  .iconbtn:hover { background: #3a4450; }
+  #minimap { position: fixed; top: 56px; right: 8px; z-index: 5; cursor: crosshair; }
+  #banner { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 18px; font-size: 16px; font-weight: 600; border-color: #ff5252; }
+  #ghostHint { position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 16px; font-size: 15px; display: none; border-color: var(--accent); }
+  #feed { position: fixed; left: 10px; bottom: 118px; width: 400px; max-width: 60vw; display: flex; flex-direction: column; gap: 4px; z-index: 5; pointer-events: none; }
+  .feeditem { background: rgba(20,24,28,.85); border-left: 4px solid var(--accent); padding: 5px 10px; border-radius: 6px; font-size: 14px; animation: fadein .2s; }
+  .feeditem.alert { border-left-color: #ff5252; }
+  .feeditem.good { border-left-color: #69f0ae; }
+  #bottombar { position: fixed; left: 8px; right: 8px; bottom: 8px; height: 100px; display: flex; gap: 10px; padding: 8px; z-index: 5; align-items: stretch; }
+  #selinfo { width: 250px; min-width: 200px; overflow: hidden; padding: 6px 8px; font-size: 13px; line-height: 1.45; }
+  #selinfo .selrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .selchip { background: #2c343d; border-radius: 6px; padding: 2px 7px; font-size: 12px; border: 1px solid var(--edge); }
+  #commands { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px; }
+  .hint { opacity: .75; font-size: 14px; padding: 0 8px; line-height: 1.5; }
+  .cmdbtn { position: relative; background: #37474f; border: 1px solid #546e7a; border-radius: 10px; color: var(--text); padding: 8px 12px; min-width: 128px; height: 76px; cursor: pointer; text-align: left; font-size: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-family: inherit; }
+  .cmdbtn:hover:not(:disabled) { background: #455a64; border-color: var(--accent); }
+  .cmdbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .cmdbtn .cost { font-size: 12px; opacity: 0.9; display: flex; gap: 10px; align-items: center; }
+  .costitem { display: inline-flex; align-items: center; gap: 4px; }
+  .cmdbtn .hk { position: absolute; top: 4px; right: 6px; font-size: 11px; opacity: 0.75; background: #263238; border-radius: 4px; padding: 0 5px; }
+  .cmdbtn .queue { position: absolute; bottom: 4px; right: 6px; font-size: 11px; color: var(--accent); }
+  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 18, 0.82); padding: 16px; }
+  .card { background: #212a32; border: 1px solid var(--edge); border-radius: 16px; padding: 26px 30px; width: min(580px, 94vw); max-height: 90vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+  .card h1 { margin: 0 0 6px; font-size: 30px; color: var(--accent); }
+  .card h2 { margin: 18px 0 8px; font-size: 18px; }
+  .card p, .card li { font-size: 15px; line-height: 1.55; }
+  input[type=text] { width: 100%; padding: 12px; font-size: 18px; border-radius: 10px; border: 1px solid var(--edge); background: #161d23; color: var(--text); margin: 8px 0; font-family: inherit; }
+  .bigbtn { width: 100%; padding: 14px; font-size: 19px; font-weight: 700; border-radius: 12px; border: none; background: var(--accent); color: #20260c; cursor: pointer; margin-top: 10px; font-family: inherit; }
+  .bigbtn:disabled { opacity: .45; cursor: not-allowed; }
+  #lobbyplayers { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+  .pRow { display: flex; align-items: center; gap: 10px; background: #2a343d; padding: 8px 12px; border-radius: 10px; font-size: 16px; }
+  .pColor { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); flex-shrink: 0; }
+  .pHost { margin-left: auto; font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 14px; margin: 8px 0; align-items: center; }
+  .keys b { background: #37474f; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; text-align: center; font-weight: 600; white-space: nowrap; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="topbar" class="panel hidden">
+  <span id="myname">–</span>
+  <span class="res"><span class="dot wood"></span><span id="resWood">0</span></span>
+  <span class="res"><span class="dot food"></span><span id="resFood">0</span></span>
+  <span class="res"><span class="dot gold"></span><span id="resGold">0</span></span>
+  <span id="topbtns">
+    <button class="iconbtn" id="btnHelp" title="Hilfe (H)">?</button>
+    <button class="iconbtn" id="btnMute" title="Ton an/aus (M)">🔊</button>
+  </span>
+</div>
+<canvas id="minimap" class="panel hidden" width="168" height="168"></canvas>
+<div id="banner" class="panel hidden"></div>
+<div id="ghostHint" class="panel"></div>
+<div id="feed"></div>
+<div id="bottombar" class="panel hidden">
+  <div id="selinfo"></div>
+  <div id="commands"></div>
+</div>
+<div id="overlay"></div>
+<script>
+'use strict';
+
+const UNIT_DEFS = {
+  0: { key: 'villager', name: 'Dorfbewohner', radius: 8, maxHp: 50, cost: { food: 50 } },
+  1: { key: 'swordsman', name: 'Schwertkämpfer', radius: 9, maxHp: 90, cost: { food: 50, gold: 25 } },
+  2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 40, wood: 35 } },
+};
+const BUILDING_DEFS = {
+  0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500 },
+  1: { key: 'barracks', name: 'Kaserne', w: 70, h: 70, maxHp: 700, cost: { wood: 175 } },
+};
+const RES_DEFS = {
+  0: { key: 'tree', name: 'Baum', radius: 16 },
+  1: { key: 'berry', name: 'Beerenstrauch', radius: 14 },
+  2: { key: 'gold', name: 'Goldmine', radius: 15 },
+};
+const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835'];
+const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5'];
+const INTERP_DELAY = 110;
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap');
+const mmCtx = minimap.getContext('2d');
+const overlayEl = document.getElementById('overlay');
+
+let viewW = 0;
+let viewH = 0;
+let dpr = 1;
+let grassPattern = null;
+
+let ws = null;
+let connected = false;
+let myId = null;
+let gameScreen = 'join';
+
+let prevSnap = null;
+let curSnap = null;
+let prevRecv = 0;
+let curRecv = 0;
+let cameraInitialized = false;
+
+const camera = { x: 1400, y: 1400, zoom: 1 };
+let selectedUnits = new Set();
+let selectedBuilding = null;
+let placementMode = null;
+let mouseDown = null;
+let mousePos = null;
+let middleDrag = null;
+const keysDown = new Set();
+
+const liveFx = [];
+const pings = [];
+const seenFxIds = new Set();
+const seenEventIds = new Set();
+let lastCoinSound = 0;
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function shade(hex, percent) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255;
+  let g = (n >> 8) & 255;
+  let b = n & 255;
+  const t = percent < 0 ? 0 : 255;
+  const p = Math.abs(percent) / 100;
+  r = Math.round((t - r) * p + r);
+  g = Math.round((t - g) * p + g);
+  b = Math.round((t - b) * p + b);
+  return `rgb(${r},${g},${b})`;
+}
+
+function nodeRand(id, i) {
+  let h = (Math.imul(id, 2654435761) + Math.imul(i, 974711)) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 1274126177) >>> 0;
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+const sound = (() => {
+  let actx = null;
+  let muted = localStorage.getItem('miniaoe-muted') === '1';
+  function ensure() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(freq, dur, type, gain, delay, slideTo) {
+    if (muted) return;
+    try {
+      const c = ensure();
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      const t = c.currentTime + (delay || 0);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain || 0.06, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    } catch (e) {}
+  }
+  return {
+    click: () => tone(660, 0.06, 'square', 0.03),
+    coin: () => { tone(880, 0.07, 'sine', 0.05); tone(1320, 0.09, 'sine', 0.04, 0.06); },
+    ready: () => { tone(523, 0.09, 'triangle', 0.06); tone(784, 0.12, 'triangle', 0.06, 0.09); },
+    place: () => tone(180, 0.15, 'sawtooth', 0.05, 0, 90),
+    alert: () => { tone(440, 0.18, 'square', 0.05); tone(440, 0.18, 'square', 0.05, 0.25); },
+    defeat: () => { tone(330, 0.25, 'sawtooth', 0.06, 0, 180); tone(220, 0.4, 'sawtooth', 0.06, 0.25, 110); },
+    victory: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.07, i * 0.13)); },
+    toggleMute: () => { muted = !muted; localStorage.setItem('miniaoe-muted', muted ? '1' : '0'); return muted; },
+    isMuted: () => muted,
+  };
+})();
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  viewW = window.innerWidth;
+  viewH = window.innerHeight;
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  canvas.style.width = viewW + 'px';
+  canvas.style.height = viewH + 'px';
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(proto + '//' + location.host + '/ws');
+  ws.onopen = () => {
+    connected = true;
+    if (gameScreen === 'join') showJoinScreen();
+  };
+  ws.onclose = () => {
+    connected = false;
+    onDisconnect();
+  };
+  ws.onmessage = (ev) => {
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch (e) {
+      return;
+    }
+    handleMessage(msg);
+  };
+}
+
+function send(obj) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+function handleMessage(msg) {
+  if (msg.t === 'welcome') myId = msg.id;
+  else if (msg.t === 'lobby') onLobby(msg);
+  else if (msg.t === 'state') onState(msg);
+  else if (msg.t === 'error') showError(msg.msg);
+}
+
+function me() {
+  return curSnap ? curSnap.players.get(myId) : null;
+}
+
+function decodeSnapshot(s) {
+  const units = new Map();
+  for (const a of s.units) {
+    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8] });
+  }
+  const buildings = new Map();
+  for (const a of s.buildings) {
+    buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], queue: a[8], rally: a[9] });
+  }
+  const resources = new Map();
+  for (const a of s.resources) {
+    resources.set(a[0], { id: a[0], type: a[1], x: a[2], y: a[3], amount: a[4], maxAmount: a[5] });
+  }
+  const players = new Map();
+  for (const p of s.players) players.set(p.id, p);
+  return { tick: s.tick, phase: s.phase, mapSize: s.mapSize, winner: s.winner, players, units, buildings, resources };
+}
+
+function onState(raw) {
+  const snap = decodeSnapshot(raw);
+  const oldPrev = curSnap;
+  prevSnap = curSnap;
+  prevRecv = curRecv;
+  curSnap = snap;
+  curRecv = performance.now();
+  if (!prevSnap) {
+    prevSnap = snap;
+    prevRecv = curRecv - 100;
+  }
+  if (!cameraInitialized) {
+    centerOnBase();
+    cameraInitialized = true;
+  }
+  for (const id of [...selectedUnits]) {
+    const u = snap.units.get(id);
+    if (!u || u.owner !== myId) selectedUnits.delete(id);
+  }
+  if (selectedBuilding && !snap.buildings.has(selectedBuilding)) selectedBuilding = null;
+  if (snap.phase === 'playing' && gameScreen !== 'playing' && gameScreen !== 'gameover') enterGame();
+  if (snap.phase === 'gameover') showGameOver(snap);
+  const meP = snap.players.get(myId);
+  if (meP && snap.phase === 'playing') {
+    if (!meP.alive) showBanner('💀 Du wurdest besiegt – du schaust zu! Kamera frei bewegbar (WASD, Mausrad).');
+    else hideBanner();
+  }
+  updateTopbar();
+  updateButtons();
+  updateSelInfo();
+  processEvents(raw.events);
+  processFx(raw.fx);
+  detectSounds(oldPrev, snap);
+}
+
+function getRenderState(now) {
+  if (!curSnap) return null;
+  if (!prevSnap || prevSnap === curSnap) return curSnap;
+  let alpha = (now - INTERP_DELAY - prevRecv) / Math.max(1, curRecv - prevRecv);
+  if (alpha < 0) alpha = 0;
+  if (alpha > 1) alpha = 1;
+  if (now - curRecv > 400) alpha = 1;
+  if (alpha >= 1) return curSnap;
+  const units = new Map();
+  for (const [id, u] of curSnap.units) {
+    const p = prevSnap.units.get(id);
+    if (p) units.set(id, { ...u, x: p.x + (u.x - p.x) * alpha, y: p.y + (u.y - p.y) * alpha });
+    else units.set(id, u);
+  }
+  return { ...curSnap, units };
+}
+
+function detectSounds(oldPrev, snap) {
+  if (!oldPrev || !myId) return;
+  const meNow = snap.players.get(myId);
+  const meOld = oldPrev.players.get(myId);
+  if (meNow && meOld && meNow.alive) {
+    const gained = meNow.wood > meOld.wood || meNow.food > meOld.food || meNow.gold > meOld.gold;
+    const now = performance.now();
+    if (gained && now - lastCoinSound > 300) {
+      lastCoinSound = now;
+      sound.coin();
+    }
+  }
+  for (const [id, b] of snap.buildings) {
+    if (b.owner !== myId) continue;
+    const old = oldPrev.buildings.get(id);
+    if (old && b.queue.length < old.queue.length) sound.ready();
+  }
+}
+
+function processEvents(events) {
+  if (!Array.isArray(events)) return;
+  for (const e of events) {
+    const id = e[0];
+    const kind = e[1];
+    const text = e[2];
+    const playerId = e[3];
+    if (seenEventIds.has(id)) continue;
+    seenEventIds.add(id);
+    addFeedItem(text, kind);
+    if (kind === 1 && playerId === myId) sound.alert();
+    if (kind === 2 && playerId === myId) sound.defeat();
+  }
+  if (seenEventIds.size > 1000) seenEventIds.clear();
+}
+
+function processFx(fx) {
+  if (!Array.isArray(fx)) return;
+  const now = performance.now();
+  for (const f of fx) {
+    if (seenFxIds.has(f[0])) continue;
+    seenFxIds.add(f[0]);
+    liveFx.push({ id: f[0], kind: f[1], x1: f[2], y1: f[3], x2: f[4], y2: f[5], born: now });
+  }
+  if (seenFxIds.size > 3000) seenFxIds.clear();
+}
+
+function pingAt(x, y, color) {
+  pings.push({ x, y, color, born: performance.now() });
+}
+
+function addFeedItem(text, kind) {
+  const feed = document.getElementById('feed');
+  const div = document.createElement('div');
+  div.className = 'feeditem' + (kind === 1 ? ' alert' : kind === 3 ? ' good' : '');
+  div.textContent = text;
+  feed.appendChild(div);
+  while (feed.children.length > 5) feed.removeChild(feed.firstChild);
+  setTimeout(() => {
+    div.style.transition = 'opacity .6s';
+    div.style.opacity = '0';
+    setTimeout(() => div.remove(), 600);
+  }, 7000);
+}
+
+function showError(text) {
+  addFeedItem('⚠️ ' + text, 1);
+  const el = document.getElementById('overlayMsg');
+  if (el) el.textContent = text;
+}
+
+function showBanner(text) {
+  const el = document.getElementById('banner');
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+function hideBanner() {
+  document.getElementById('banner').classList.add('hidden');
+}
+
+function hideGameUI() {
+  for (const id of ['topbar', 'bottombar', 'minimap']) document.getElementById(id).classList.add('hidden');
+  hideBanner();
+  cancelPlacement();
+}
+
+function showJoinScreen() {
+  gameScreen = 'join';
+  hideGameUI();
+  overlayEl.classList.remove('hidden');
+  const existing = document.getElementById('nameInput');
+  const saved = existing ? existing.value : localStorage.getItem('miniaoe-name') || '';
+  overlayEl.innerHTML = `<div class="card">
+    <h1>⚔️ Mini-AoE</h1>
+    <p>Das Familien-Strategiespiel für <b>2–6 Spieler</b> im gleichen WLAN – wie Age of Empires, nur kleiner.</p>
+    <label for="nameInput"><b>Dein Name</b></label>
+    <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
+    <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
+    <div id="overlayMsg" style="color:#ff8a80;min-height:22px;margin-top:8px;font-size:14px"></div>
+    <h2>So wird gespielt</h2>
+    <div class="keys">
+      <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
+      <b>Rechtsklick</b><span>Bewegen · Ressourcen sammeln · Gegner angreifen · Sammelpunkt setzen</span>
+      <b>WASD / Pfeile</b><span>Kamera bewegen · Mausrad = Zoom · Leertaste = zur eigenen Basis</span>
+      <b>1 / 2 / B</b><span>Einheiten ausbilden · Kaserne bauen · Esc = abbrechen</span>
+    </div>
+    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐 und Gold 🪙 sammeln und zur Basis bringen. Dorfbewohner sammeln und bauen, die Kaserne bildet Soldaten aus. Wer zuletzt noch eine Basis hat, gewinnt!</p>
+  </div>`;
+  const input = document.getElementById('nameInput');
+  const btn = document.getElementById('btnJoin');
+  const doJoin = () => {
+    if (!connected) return;
+    const name = input.value.trim() || 'Spieler';
+    localStorage.setItem('miniaoe-name', name);
+    send({ t: 'join', name });
+    btn.disabled = true;
+    btn.textContent = 'Warte auf die Lobby …';
+    sound.click();
+  };
+  btn.onclick = doJoin;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doJoin();
+  });
+  input.focus();
+}
+
+function onLobby(msg) {
+  if (msg.phase !== 'lobby') return;
+  gameScreen = 'lobby';
+  hideGameUI();
+  selectedUnits = new Set();
+  selectedBuilding = null;
+  cameraInitialized = false;
+  overlayEl.classList.remove('hidden');
+  const isHost = msg.hostId === myId;
+  const rows = msg.players
+    .map(
+      (p) =>
+        `<div class="pRow"><span class="pColor" style="background:${p.color}"></span><b>${escapeHtml(p.name)}</b>${p.id === myId ? ' (du)' : ''}${p.id === msg.hostId ? '<span class="pHost">👑 Host</span>' : ''}</div>`
+    )
+    .join('');
+  overlayEl.innerHTML = `<div class="card">
+    <h1>Lobby</h1>
+    <p>Spieler: <b>${msg.players.length}/${msg.maxPlayers}</b> · Zum Starten mindestens <b>${msg.minPlayers}</b></p>
+    <div id="lobbyplayers">${rows}</div>
+    ${
+      isHost
+        ? `<button class="bigbtn" id="btnStart" ${msg.canStart ? '' : 'disabled'}>▶ Spiel starten</button>
+           <div style="font-size:13px;opacity:.75;margin-top:6px">${msg.canStart ? 'Alle da – viel Spaß!' : `Es fehlen noch ${msg.minPlayers - msg.players.length} Spieler zum Starten.`}</div>`
+        : '<p style="opacity:.8">Warte auf den Host (👑) – der startet das Spiel.</p>'
+    }
+    <h2>Steuerung</h2>
+    <div class="keys">
+      <b>Linksklick</b><span>Auswählen · Drag = mehrere Einheiten</span>
+      <b>Rechtsklick</b><span>Bewegen · Sammeln · Angreifen · Sammelpunkt</span>
+      <b>WASD / Pfeile</b><span>Kamera · Mausrad = Zoom · Leertaste = zur Basis</span>
+      <b>1 / 2 / B</b><span>Ausbilden · Kaserne bauen · Esc = abbrechen</span>
+    </div>
+    <p><b>Ziel:</b> Ressourcen zur Basis bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
+  </div>`;
+  const btnStart = document.getElementById('btnStart');
+  if (btnStart) {
+    btnStart.onclick = () => {
+      send({ t: 'start' });
+      sound.click();
+    };
+  }
+}
+
+function enterGame() {
+  gameScreen = 'playing';
+  overlayEl.classList.add('hidden');
+  for (const id of ['topbar', 'bottombar', 'minimap']) document.getElementById(id).classList.remove('hidden');
+  if (!cameraInitialized) {
+    centerOnBase();
+    cameraInitialized = true;
+  }
+  updateTopbar();
+  updateButtons();
+  updateSelInfo();
+  sound.ready();
+}
+
+function showGameOver(snap) {
+  const first = gameScreen !== 'gameover';
+  gameScreen = 'gameover';
+  hideBanner();
+  cancelPlacement();
+  overlayEl.classList.remove('hidden');
+  const arr = [...snap.players.values()];
+  const hostId = arr.length ? arr[0].id : null;
+  const isHost = hostId === myId;
+  const w = snap.winner;
+  overlayEl.innerHTML = `<div class="card" style="text-align:center">
+    <h1>${w ? '🏆 ' + escapeHtml(w.name) + ' hat gewonnen!' : '🤝 Unentschieden!'}</h1>
+    <p>${w ? 'Letzte Basis auf dem Feld – stark gespielt!' : 'Alle Basen wurden zerstört.'}</p>
+    ${
+      isHost
+        ? '<button class="bigbtn" id="btnRestart">🔁 Neues Spiel (zurück zur Lobby)</button>'
+        : '<p style="opacity:.8">Warte auf den Host für eine neue Runde …</p>'
+    }
+  </div>`;
+  const btn = document.getElementById('btnRestart');
+  if (btn) {
+    btn.onclick = () => {
+      send({ t: 'restart' });
+      sound.click();
+    };
+  }
+  if (first && w && w.id === myId) sound.victory();
+}
+
+function toggleHelp() {
+  if (gameScreen !== 'playing') return;
+  if (!overlayEl.classList.contains('hidden')) {
+    overlayEl.classList.add('hidden');
+    return;
+  }
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `<div class="card">
+    <h1>❓ Hilfe</h1>
+    <div class="keys">
+      <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl mehrerer Einheiten · Shift = hinzufügen</span>
+      <b>Rechtsklick</b><span>Auf Boden: bewegen · Auf Baum/Beeren/Gold: Dorfbewohner sammeln · Auf Gegner: angreifen · Auf eigene Baustelle: beim Bau helfen · Mit Gebäude ausgewählt: Sammelpunkt setzen</span>
+      <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom</span>
+      <b>Leertaste</b><span>Kamera zur eigenen Basis</span>
+      <b>1 / 2 / 3</b><span>Buttons unten auslösen (Einheiten ausbilden)</span>
+      <b>B</b><span>Kaserne bauen (Dorfbewohner müssen ausgewählt sein)</span>
+      <b>Esc</b><span>Abbrechen / Auswahl aufheben</span>
+      <b>M</b><span>Ton an/aus</span>
+    </div>
+    <h2>Tipps</h2>
+    <ul>
+      <li>Dorfbewohner sammeln automatisch weiter, bis die Ressource leer ist – schicke sie mit Rechtsklick auf den Boden weg, um sie zu stoppen.</li>
+      <li>Stehende Soldaten greifen Feinde in Reichweite <b>automatisch</b> an – auch ohne Befehl.</li>
+      <li>Mit der Basis ausgewählt und Rechtsklick setzt du einen Sammelpunkt für neue Einheiten.</li>
+      <li>Zerstöre die feindliche <b>Basis</b> – dann ist dieser Spieler ausgeschieden. Wer zuletzt eine Basis hat, gewinnt!</li>
+    </ul>
+    <button class="bigbtn" id="btnCloseHelp">Weiter spielen</button>
+    <p style="font-size:13px;opacity:.7;text-align:center">Achtung: Das Spiel läuft währenddessen weiter!</p>
+  </div>`;
+  document.getElementById('btnCloseHelp').onclick = () => overlayEl.classList.add('hidden');
+}
+
+function onDisconnect() {
+  if (gameScreen === 'join') {
+    gameScreen = 'offline';
+    overlayEl.classList.remove('hidden');
+    overlayEl.innerHTML = `<div class="card" style="text-align:center">
+      <h1>🔌 Keine Verbindung</h1>
+      <p>Der Server ist nicht erreichbar. Läuft er? (docker compose up)</p>
+      <button class="bigbtn" onclick="location.reload()">Erneut versuchen</button>
+    </div>`;
+    return;
+  }
+  gameScreen = 'offline';
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `<div class="card" style="text-align:center">
+    <h1>🔌 Verbindung verloren</h1>
+    <p>Die Verbindung zum Server wurde unterbrochen.</p>
+    <button class="bigbtn" onclick="location.reload()">Seite neu laden</button>
+  </div>`;
+}
+
+function updateTopbar() {
+  if (!curSnap) return;
+  const p = curSnap.players.get(myId);
+  if (!p) return;
+  document.getElementById('resWood').textContent = p.wood;
+  document.getElementById('resFood').textContent = p.food;
+  document.getElementById('resGold').textContent = p.gold;
+  const nameEl = document.getElementById('myname');
+  nameEl.textContent = p.name + (p.alive ? '' : ' (zuschauend)');
+  nameEl.style.background = p.color;
+}
+
+function costHtml(cost) {
+  return Object.entries(cost)
+    .map(([k, v]) => `<span class="costitem"><span class="dot ${k}"></span>${v}</span>`)
+    .join('');
+}
+
+function canAfford(cost) {
+  const p = me();
+  if (!p) return false;
+  return Object.entries(cost).every(([k, v]) => (p[k] || 0) >= v);
+}
+
+let lastBtnSig = '';
+function buttonSignature() {
+  const p = me();
+  const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(',')];
+  if (p) parts.push(p.wood, p.food, p.gold, p.alive ? 1 : 0);
+  if (selectedBuilding && curSnap) {
+    const b = curSnap.buildings.get(selectedBuilding);
+    if (b) {
+      parts.push(b.complete ? 1 : 0, Math.round(b.progress / 5));
+      for (const q of b.queue) parts.push(q[0] + ':' + Math.round(q[1] / 10));
+    }
+  }
+  return parts.join('|');
+}
+
+function addTrainButton(bar, b, unitType, hotkey) {
+  const def = UNIT_DEFS[unitType];
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  const inQueue = b.queue.filter((q) => q[0] === unitType);
+  const first = inQueue[0];
+  btn.innerHTML =
+    `<span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span>` +
+    (inQueue.length > 0 ? `<span class="queue">${inQueue.length}x in Auftrag${first ? ' – ' + first[1] + '%' : ''}</span>` : '');
+  const p = me();
+  btn.disabled = !b.complete || b.queue.length >= 5 || !canAfford(def.cost) || !p || !p.alive;
+  btn.onclick = () => {
+    send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
+    sound.click();
+  };
+  bar.appendChild(btn);
+}
+
+function addBuildButton(bar) {
+  const def = BUILDING_DEFS[1];
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  btn.innerHTML = `<span class="hk">B</span><b>${def.name} bauen</b><span class="cost">${costHtml(def.cost)}</span>`;
+  const p = me();
+  btn.disabled = !canAfford(def.cost) || !p || !p.alive;
+  btn.onclick = () => {
+    startPlacement();
+    sound.click();
+  };
+  bar.appendChild(btn);
+}
+
+function updateButtons() {
+  const bar = document.getElementById('commands');
+  if (gameScreen !== 'playing' || !curSnap) {
+    if (bar.innerHTML) {
+      bar.innerHTML = '';
+      lastBtnSig = '';
+    }
+    return;
+  }
+  const sig = buttonSignature();
+  if (sig === lastBtnSig) return;
+  lastBtnSig = sig;
+  bar.innerHTML = '';
+  const p = me();
+  if (selectedBuilding) {
+    const b = curSnap.buildings.get(selectedBuilding);
+    if (b && b.owner === myId) {
+      if (b.type === 0) addTrainButton(bar, b, 0, '1');
+      else if (b.type === 1) {
+        addTrainButton(bar, b, 1, '1');
+        addTrainButton(bar, b, 2, '2');
+      }
+      if (!b.complete) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = `Baustelle: ${b.progress}% – Dorfbewohner mit Rechtsklick auf die Baustelle schicken.`;
+        bar.appendChild(info);
+      }
+      return;
+    }
+  }
+  if (selectedUnits.size > 0) {
+    const units = [...selectedUnits].map((id) => curSnap.units.get(id)).filter(Boolean);
+    const villagers = units.filter((u) => u.type === 0);
+    if (villagers.length > 0) addBuildButton(bar);
+    if (units.length > 0 && villagers.length === 0) {
+      const info = document.createElement('div');
+      info.className = 'hint';
+      info.textContent = 'Rechtsklick: bewegen oder Gegner angreifen. Stehende Soldaten greifen Feinde in Reichweite automatisch an.';
+      bar.appendChild(info);
+    }
+    return;
+  }
+  const info = document.createElement('div');
+  info.className = 'hint';
+  info.textContent = 'Linksklick/Drag: auswählen · Rechtsklick: bewegen, sammeln, angreifen · Leertaste: zur Basis · H: Hilfe';
+  bar.appendChild(info);
+  if (p && !p.alive) info.textContent = 'Du schaust zu. Kamera: WASD/Pfeile, Mausrad = Zoom.';
+}
+
+function updateSelInfo() {
+  const el = document.getElementById('selinfo');
+  if (!curSnap || gameScreen !== 'playing') {
+    el.innerHTML = '';
+    return;
+  }
+  if (selectedBuilding) {
+    const b = curSnap.buildings.get(selectedBuilding);
+    if (b) {
+      const def = BUILDING_DEFS[b.type];
+      const owner = curSnap.players.get(b.owner);
+      el.innerHTML =
+        `<b style="color:${owner ? owner.color : '#fff'}">${def.name}</b> (${owner ? escapeHtml(owner.name) : '?'})<br>HP ${Math.ceil(b.hp)}/${b.maxHp}` +
+        (b.progress >= 0 ? `<br>Baustelle: ${b.progress}%` : '') +
+        (b.queue.length ? `<br>Auftrag: ${b.queue.map((q) => UNIT_DEFS[q[0]].name + ' ' + q[1] + '%').join(', ')}` : '') +
+        '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>';
+      return;
+    }
+  }
+  if (selectedUnits.size > 0) {
+    const counts = {};
+    for (const id of selectedUnits) {
+      const u = curSnap.units.get(id);
+      if (u) counts[u.type] = (counts[u.type] || 0) + 1;
+    }
+    const chips = Object.entries(counts)
+      .map(([t, n]) => `<span class="selchip">${n}x ${UNIT_DEFS[t].name}</span>`)
+      .join('');
+    el.innerHTML = `<b>${selectedUnits.size} ausgewählt</b><div class="selrow">${chips}</div>`;
+    return;
+  }
+  el.innerHTML = '<span style="opacity:.6">Nichts ausgewählt</span>';
+}
+
+function screenToWorld(sx, sy) {
+  return { x: (sx - viewW / 2) / camera.zoom + camera.x, y: (sy - viewH / 2) / camera.zoom + camera.y };
+}
+
+function clampCamera() {
+  const size = curSnap ? curSnap.mapSize : 2800;
+  const margin = 200;
+  camera.x = Math.max(-margin, Math.min(size + margin, camera.x));
+  camera.y = Math.max(-margin, Math.min(size + margin, camera.y));
+}
+
+function zoomAt(sx, sy, factor) {
+  const before = screenToWorld(sx, sy);
+  camera.zoom = Math.max(0.45, Math.min(2.2, camera.zoom * factor));
+  const after = screenToWorld(sx, sy);
+  camera.x += before.x - after.x;
+  camera.y += before.y - after.y;
+  clampCamera();
+}
+
+function centerOnBase() {
+  if (!curSnap) return;
+  for (const b of curSnap.buildings.values()) {
+    if (b.owner === myId && b.type === 0) {
+      camera.x = b.x;
+      camera.y = b.y;
+      clampCamera();
+      return;
+    }
+  }
+  camera.x = curSnap.mapSize / 2;
+  camera.y = curSnap.mapSize / 2;
+  clampCamera();
+}
+
+function updateCameraKeys(dt) {
+  if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
+  let dx = 0;
+  let dy = 0;
+  if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) dx -= 1;
+  if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) dx += 1;
+  if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) dy -= 1;
+  if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) dy += 1;
+  if (dx || dy) {
+    const len = Math.hypot(dx, dy);
+    const speed = (750 / camera.zoom) * dt;
+    camera.x += (dx / len) * speed;
+    camera.y += (dy / len) * speed;
+    clampCamera();
+  }
+}
+
+function hitTest(wx, wy) {
+  if (!curSnap) return null;
+  let best = null;
+  let bestD = Infinity;
+  for (const u of curSnap.units.values()) {
+    const r = UNIT_DEFS[u.type].radius + 5;
+    const d = (u.x - wx) * (u.x - wx) + (u.y - wy) * (u.y - wy);
+    if (d < r * r && d < bestD) {
+      bestD = d;
+      best = { kind: 'unit', entity: u };
+    }
+  }
+  if (best) return best;
+  for (const b of curSnap.buildings.values()) {
+    const def = BUILDING_DEFS[b.type];
+    if (Math.abs(wx - b.x) <= def.w / 2 + 4 && Math.abs(wy - b.y) <= def.h / 2 + 4) {
+      return { kind: 'building', entity: b };
+    }
+  }
+  for (const r of curSnap.resources.values()) {
+    const def = RES_DEFS[r.type];
+    const d = (r.x - wx) * (r.x - wx) + (r.y - wy) * (r.y - wy);
+    if (d < (def.radius + 4) * (def.radius + 4)) return { kind: 'resource', entity: r };
+  }
+  return null;
+}
+
+function clickSelect(w, shift) {
+  const hit = hitTest(w.x, w.y);
+  if (hit && hit.kind === 'unit' && hit.entity.owner === myId) {
+    if (shift) {
+      if (selectedUnits.has(hit.entity.id)) selectedUnits.delete(hit.entity.id);
+      else selectedUnits.add(hit.entity.id);
+    } else {
+      selectedUnits = new Set([hit.entity.id]);
+      selectedBuilding = null;
+    }
+  } else if (hit && hit.kind === 'building' && hit.entity.owner === myId) {
+    selectedBuilding = hit.entity.id;
+    selectedUnits = new Set();
+  } else if (!shift) {
+    selectedUnits = new Set();
+    selectedBuilding = null;
+  }
+  updateButtons();
+  updateSelInfo();
+}
+
+function boxSelect(a, b, additive) {
+  const x1 = Math.min(a.x, b.x);
+  const x2 = Math.max(a.x, b.x);
+  const y1 = Math.min(a.y, b.y);
+  const y2 = Math.max(a.y, b.y);
+  if (!additive) {
+    selectedUnits = new Set();
+    selectedBuilding = null;
+  }
+  if (curSnap) {
+    for (const u of curSnap.units.values()) {
+      if (u.owner === myId && u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2) selectedUnits.add(u.id);
+    }
+  }
+  updateButtons();
+  updateSelInfo();
+}
+
+function issueRightClick(w) {
+  if (!curSnap || gameScreen !== 'playing') return;
+  const meP = me();
+  if (!meP || !meP.alive) return;
+  if (selectedUnits.size === 0 && !selectedBuilding) return;
+  const hit = hitTest(w.x, w.y);
+  if (selectedBuilding && selectedUnits.size === 0) {
+    const b = curSnap.buildings.get(selectedBuilding);
+    if (b && b.owner === myId) {
+      send({ t: 'cmd', c: { t: 'rally', buildingId: b.id, x: w.x, y: w.y } });
+      pingAt(w.x, w.y, '#ffd54a');
+      sound.click();
+    }
+    return;
+  }
+  const ids = [...selectedUnits];
+  const myUnits = ids.map((id) => curSnap.units.get(id)).filter(Boolean);
+  if (hit && (hit.kind === 'unit' || hit.kind === 'building') && hit.entity.owner !== myId) {
+    send({ t: 'cmd', c: { t: 'attack', ids, targetId: hit.entity.id } });
+    pingAt(w.x, w.y, '#ff5252');
+    sound.click();
+    return;
+  }
+  if (hit && hit.kind === 'resource') {
+    const villagers = myUnits.filter((u) => u.type === 0).map((u) => u.id);
+    const others = myUnits.filter((u) => u.type !== 0).map((u) => u.id);
+    if (villagers.length) send({ t: 'cmd', c: { t: 'gather', ids: villagers, resourceId: hit.entity.id } });
+    if (others.length) send({ t: 'cmd', c: { t: 'move', ids: others, x: w.x, y: w.y } });
+    pingAt(w.x, w.y, '#69f0ae');
+    sound.click();
+    return;
+  }
+  if (hit && hit.kind === 'building' && hit.entity.owner === myId && hit.entity.progress >= 0) {
+    const villagers = myUnits.filter((u) => u.type === 0).map((u) => u.id);
+    if (villagers.length) {
+      send({ t: 'cmd', c: { t: 'assist', ids: villagers, siteId: hit.entity.id } });
+      pingAt(w.x, w.y, '#ffd54a');
+      sound.click();
+      return;
+    }
+  }
+  send({ t: 'cmd', c: { t: 'move', ids, x: w.x, y: w.y } });
+  pingAt(w.x, w.y, '#69f0ae');
+  sound.click();
+}
+
+function anyVillagerSelected() {
+  if (!curSnap) return false;
+  for (const id of selectedUnits) {
+    const u = curSnap.units.get(id);
+    if (u && u.type === 0 && u.owner === myId) return true;
+  }
+  return false;
+}
+
+function startPlacement() {
+  if (!anyVillagerSelected()) {
+    showError('Wähle zuerst Dorfbewohner aus (Linksklick oder Drag).');
+    return;
+  }
+  placementMode = { type: 1 };
+  const hint = document.getElementById('ghostHint');
+  hint.textContent = '🏗️ Kaserne platzieren: Linksklick auf die Karte · Rechtsklick oder Esc zum Abbrechen';
+  hint.style.display = 'block';
+}
+
+function cancelPlacement() {
+  placementMode = null;
+  document.getElementById('ghostHint').style.display = 'none';
+}
+
+function placementValid(wx, wy) {
+  if (!curSnap) return false;
+  const def = BUILDING_DEFS[1];
+  const size = curSnap.mapSize;
+  if (wx - def.w / 2 < 10 || wy - def.h / 2 < 10 || wx + def.w / 2 > size - 10 || wy + def.h / 2 > size - 10) return false;
+  const rect = { x: wx - def.w / 2 - 8, y: wy - def.h / 2 - 8, w: def.w + 16, h: def.h + 16 };
+  for (const b of curSnap.buildings.values()) {
+    const bd = BUILDING_DEFS[b.type];
+    const other = { x: b.x - bd.w / 2, y: b.y - bd.h / 2, w: bd.w, h: bd.h };
+    if (rect.x < other.x + other.w && rect.x + rect.w > other.x && rect.y < other.y + other.h && rect.y + rect.h > other.y) return false;
+  }
+  for (const r of curSnap.resources.values()) {
+    const rd = RES_DEFS[r.type];
+    const cx = Math.max(rect.x, Math.min(r.x, rect.x + rect.w));
+    const cy = Math.max(rect.y, Math.min(r.y, rect.y + rect.h));
+    if (Math.hypot(r.x - cx, r.y - cy) < rd.radius + 4) return false;
+  }
+  return true;
+}
+
+function tryPlaceAt(w) {
+  const ids = [...selectedUnits].filter((id) => {
+    const u = curSnap.units.get(id);
+    return u && u.type === 0 && u.owner === myId;
+  });
+  if (ids.length === 0) {
+    showError('Wähle zuerst Dorfbewohner aus.');
+    cancelPlacement();
+    return;
+  }
+  const x = Math.round(w.x / 10) * 10;
+  const y = Math.round(w.y / 10) * 10;
+  send({ t: 'cmd', c: { t: 'build', ids, buildingType: 'barracks', x, y } });
+  sound.place();
+  cancelPlacement();
+}
+
+function toggleMute() {
+  const m = sound.toggleMute();
+  document.getElementById('btnMute').textContent = m ? '🔇' : '🔊';
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
+  const w = screenToWorld(e.clientX, e.clientY);
+  if (e.button === 0) {
+    if (placementMode && gameScreen === 'playing') {
+      tryPlaceAt(w);
+      return;
+    }
+    mouseDown = { x: e.clientX, y: e.clientY, w, dragging: false, shift: e.shiftKey };
+  } else if (e.button === 1) {
+    e.preventDefault();
+    middleDrag = { x: e.clientX, y: e.clientY };
+  } else if (e.button === 2) {
+    if (placementMode) {
+      cancelPlacement();
+      return;
+    }
+    if (gameScreen === 'playing') issueRightClick(w);
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  mousePos = { x: e.clientX, y: e.clientY };
+  if (middleDrag) {
+    camera.x -= (e.clientX - middleDrag.x) / camera.zoom;
+    camera.y -= (e.clientY - middleDrag.y) / camera.zoom;
+    middleDrag = { x: e.clientX, y: e.clientY };
+    clampCamera();
+  }
+  if (mouseDown && !mouseDown.dragging && Math.hypot(e.clientX - mouseDown.x, e.clientY - mouseDown.y) > 6) {
+    mouseDown.dragging = true;
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 1) {
+    middleDrag = null;
+    return;
+  }
+  if (e.button !== 0 || !mouseDown) return;
+  const w = screenToWorld(e.clientX, e.clientY);
+  if (mouseDown.dragging) boxSelect(mouseDown.w, w, mouseDown.shift || e.shiftKey);
+  else if (gameScreen === 'playing') clickSelect(w, mouseDown.shift || e.shiftKey);
+  mouseDown = null;
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0012));
+}, { passive: false });
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  keysDown.add(e.code);
+  const inGame = gameScreen === 'playing' || gameScreen === 'gameover';
+  if (inGame && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  const overlayHidden = overlayEl.classList.contains('hidden');
+  if (e.code === 'Escape') {
+    if (placementMode) cancelPlacement();
+    if (!overlayHidden && gameScreen === 'playing') overlayEl.classList.add('hidden');
+    selectedUnits = new Set();
+    selectedBuilding = null;
+    updateButtons();
+    updateSelInfo();
+    return;
+  }
+  if (gameScreen !== 'playing' || !overlayHidden) return;
+  if (e.code === 'Space') centerOnBase();
+  else if (e.code === 'KeyB') startPlacement();
+  else if (e.code === 'KeyH' || e.code === 'F1') {
+    e.preventDefault();
+    toggleHelp();
+  } else if (e.code === 'KeyM') toggleMute();
+  else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+    const idx = Number(e.code.slice(-1)) - 1;
+    const btns = document.querySelectorAll('#commands .cmdbtn');
+    if (btns[idx] && !btns[idx].disabled) btns[idx].click();
+  }
+});
+
+window.addEventListener('keyup', (e) => keysDown.delete(e.code));
+window.addEventListener('blur', () => keysDown.clear());
+
+function wireMinimap() {
+  let dragging = false;
+  const jump = (e) => {
+    const r = minimap.getBoundingClientRect();
+    const mx = (e.clientX - r.left) / r.width;
+    const my = (e.clientY - r.top) / r.height;
+    const size = curSnap ? curSnap.mapSize : 2800;
+    camera.x = mx * size;
+    camera.y = my * size;
+    clampCamera();
+  };
+  minimap.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    dragging = true;
+    jump(e);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (dragging) jump(e);
+  });
+  window.addEventListener('mouseup', () => {
+    dragging = false;
+  });
+  minimap.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function makeGrassPattern() {
+  const t = document.createElement('canvas');
+  t.width = 160;
+  t.height = 160;
+  const g = t.getContext('2d');
+  g.fillStyle = '#87a96b';
+  g.fillRect(0, 0, 160, 160);
+  let seed = 42;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = rnd() > 0.5 ? 'rgba(116,148,88,0.55)' : 'rgba(154,184,116,0.45)';
+    const x = rnd() * 160;
+    const y = rnd() * 160;
+    const r = 2 + rnd() * 5;
+    g.beginPath();
+    g.arc(x, y, r, 0, 7);
+    g.fill();
+  }
+  return ctx.createPattern(t, 'repeat');
+}
+
+function drawBar(x, y, w, h, frac, color) {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(x, y, w, h);
+  const f = Math.max(0, Math.min(1, frac));
+  ctx.fillStyle = color || (f > 0.5 ? '#69f0ae' : f > 0.25 ? '#ffd54a' : '#ff5252');
+  ctx.fillRect(x, y, w * f, h);
+}
+
+function drawResources(view) {
+  for (const r of view.resources.values()) {
+    const def = RES_DEFS[r.type];
+    const frac = r.amount / r.maxAmount;
+    if (r.type === 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath();
+      ctx.ellipse(r.x + 3, r.y + def.radius * 0.75, def.radius * 0.9, def.radius * 0.35, 0, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(r.x - 3, r.y - 2, 6, def.radius * 0.8);
+      const cr = def.radius * (0.55 + 0.45 * frac);
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath();
+      ctx.arc(r.x, r.y - cr * 0.4, cr, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#43a047';
+      ctx.beginPath();
+      ctx.arc(r.x - cr * 0.45, r.y - cr * 0.1, cr * 0.65, 0, 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r.x + cr * 0.45, r.y - cr * 0.15, cr * 0.6, 0, 7);
+      ctx.fill();
+    } else if (r.type === 1) {
+      const br = def.radius * (0.6 + 0.4 * frac);
+      ctx.fillStyle = '#558b2f';
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, br, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = '#e53935';
+      const n = Math.max(1, Math.ceil(6 * frac));
+      for (let i = 0; i < n; i++) {
+        const a = nodeRand(r.id, i) * Math.PI * 2;
+        const d = nodeRand(r.id, i + 100) * br * 0.7;
+        ctx.beginPath();
+        ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2.4, 0, 7);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#757575';
+      ctx.beginPath();
+      ctx.moveTo(r.x - def.radius, r.y + def.radius * 0.6);
+      ctx.lineTo(r.x - def.radius * 0.6, r.y - def.radius * 0.7);
+      ctx.lineTo(r.x + def.radius * 0.5, r.y - def.radius * 0.8);
+      ctx.lineTo(r.x + def.radius, r.y + def.radius * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#9e9e9e';
+      ctx.beginPath();
+      ctx.moveTo(r.x - def.radius * 0.6, r.y - def.radius * 0.7);
+      ctx.lineTo(r.x + def.radius * 0.5, r.y - def.radius * 0.8);
+      ctx.lineTo(r.x + def.radius * 0.2, r.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffd54a';
+      const n = Math.max(1, Math.ceil(5 * frac));
+      for (let i = 0; i < n; i++) {
+        const a = nodeRand(r.id, i + 7) * Math.PI * 2;
+        const d = nodeRand(r.id, i + 33) * def.radius * 0.6;
+        ctx.beginPath();
+        ctx.arc(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d + 2, 2.2, 0, 7);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function drawBuildings(view, now) {
+  for (const b of view.buildings.values()) {
+    const def = BUILDING_DEFS[b.type];
+    const owner = view.players.get(b.owner);
+    const color = owner ? owner.color : '#999999';
+    const x = b.x - def.w / 2;
+    const y = b.y - def.h / 2;
+    if (b.progress >= 0) {
+      ctx.fillStyle = hexA(color, 0.25);
+      ctx.fillRect(x, y, def.w, def.h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.setLineDash([]);
+      drawBar(x, y - 12, def.w, 6, b.progress / 100, '#ffd54a');
+      continue;
+    }
+    if (b.type === 0) {
+      ctx.fillStyle = '#a1887f';
+      ctx.fillRect(x, y, def.w, def.h);
+      ctx.strokeStyle = '#5d4037';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.fillStyle = shade(color, -25);
+      ctx.fillRect(x + 10, y + 10, def.w - 20, def.h - 20);
+      ctx.fillStyle = '#8d6e63';
+      for (const c of [[x, y], [x + def.w - 14, y], [x, y + def.h - 14], [x + def.w - 14, y + def.h - 14]]) {
+        ctx.fillRect(c[0], c[1], 14, 14);
+      }
+      const fx = b.x;
+      const fy = y - 2;
+      ctx.strokeStyle = '#5d4037';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx, fy - 26);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      const wave = Math.sin(now / 250 + b.id) * 3;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 26);
+      ctx.lineTo(fx + 18, fy - 22 + wave);
+      ctx.lineTo(fx, fy - 16);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#795548';
+      ctx.fillRect(x, y, def.w, def.h);
+      ctx.strokeStyle = '#4e342e';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, def.w, def.h);
+      ctx.fillStyle = shade(color, -15);
+      ctx.fillRect(x + 4, y + 4, def.w - 8, 16);
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(b.x - 9, y + def.h - 18, 18, 18);
+    }
+    if (b.hp < b.maxHp || selectedBuilding === b.id) {
+      drawBar(x, y + def.h + 5, def.w, 5, b.hp / b.maxHp, null);
+    }
+    if (selectedBuilding === b.id) {
+      ctx.strokeStyle = '#76ff03';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x - 3, y - 3, def.w + 6, def.h + 6);
+    }
+    if (b.queue.length > 0) {
+      const iq = 12;
+      const totalW = b.queue.length * (iq + 3);
+      let qx = b.x - totalW / 2;
+      const qy = y - 18;
+      for (const q of b.queue) {
+        ctx.fillStyle = UNIT_COLORS[q[0]];
+        ctx.fillRect(qx, qy, iq, iq);
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(qx, qy, iq, iq);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(qx, qy + iq - 3, (iq * (100 - q[1])) / 100, 3);
+        qx += iq + 3;
+      }
+    }
+    if (b.rally) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.rally[0], b.rally[1]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#333333';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.rally[0], b.rally[1]);
+      ctx.lineTo(b.rally[0], b.rally[1] - 18);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(b.rally[0], b.rally[1] - 18);
+      ctx.lineTo(b.rally[0] + 12, b.rally[1] - 14);
+      ctx.lineTo(b.rally[0], b.rally[1] - 9);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
+function drawUnits(view, now) {
+  for (const u of view.units.values()) {
+    const def = UNIT_DEFS[u.type];
+    const owner = view.players.get(u.owner);
+    const color = owner ? owner.color : '#999999';
+    const r = def.radius;
+    const bob = u.state === 1 ? Math.sin(now / 90 + u.id) * 1.5 : 0;
+    const x = u.x;
+    const y = u.y + bob;
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(u.x + 2, u.y + r * 0.7, r * 0.9, r * 0.4, 0, 0, 7);
+    ctx.fill();
+    if (selectedUnits.has(u.id)) {
+      ctx.strokeStyle = '#76ff03';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(u.x, u.y + r * 0.6, r + 4, (r + 4) * 0.45, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 1.5;
+    if (u.type === 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.arc(x, y - 1, 2.4, 0, 7);
+      ctx.fill();
+    } else if (u.type === 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
+      ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
+      ctx.restore();
+      ctx.strokeStyle = '#cfd8dc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y - 2);
+      ctx.lineTo(x + r + 4, y - r - 4);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r - 1);
+      ctx.lineTo(x + r * 0.9, y + r * 0.8);
+      ctx.lineTo(x - r * 0.9, y + r * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#8d6e63';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + r + 2, y, r * 0.7, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+    }
+    if (u.hp < def.maxHp) {
+      drawBar(u.x - 11, u.y - r - 10, 22, 3.5, u.hp / def.maxHp, null);
+    }
+    if (u.carryType >= 0 && u.carryAmt > 0) {
+      ctx.fillStyle = CARRY_COLORS[u.carryType];
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(u.x - 3.5, u.y - r - 19, 7, 7);
+      ctx.strokeRect(u.x - 3.5, u.y - r - 19, 7, 7);
+    }
+  }
+}
+
+function drawFx(now) {
+  for (const f of liveFx) {
+    const age = now - f.born;
+    if (f.kind === 0) {
+      const a = Math.max(0, 1 - age / 260);
+      ctx.strokeStyle = `rgba(109,76,65,${a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.x1, f.y1);
+      ctx.lineTo(f.x2, f.y2);
+      ctx.stroke();
+      const ang = Math.atan2(f.y2 - f.y1, f.x2 - f.x1);
+      ctx.fillStyle = `rgba(109,76,65,${a})`;
+      ctx.beginPath();
+      ctx.moveTo(f.x2, f.y2);
+      ctx.lineTo(f.x2 - Math.cos(ang - 0.4) * 7, f.y2 - Math.sin(ang - 0.4) * 7);
+      ctx.lineTo(f.x2 - Math.cos(ang + 0.4) * 7, f.y2 - Math.sin(ang + 0.4) * 7);
+      ctx.closePath();
+      ctx.fill();
+    } else if (f.kind === 1) {
+      const a = Math.max(0, 1 - age / 220);
+      ctx.strokeStyle = `rgba(255,245,157,${a})`;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + 0.4;
+        const r1 = 3 + age / 60;
+        const r2 = r1 + 5;
+        ctx.beginPath();
+        ctx.moveTo(f.x1 + Math.cos(ang) * r1, f.y1 + Math.sin(ang) * r1);
+        ctx.lineTo(f.x1 + Math.cos(ang) * r2, f.y1 + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+    } else if (f.kind === 2) {
+      const a = Math.max(0, 1 - age / 450);
+      const r = 6 + (age / 450) * 16;
+      ctx.fillStyle = `rgba(90,90,90,${a * 0.35})`;
+      ctx.strokeStyle = `rgba(60,60,60,${a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, r, 0, 7);
+      ctx.fill();
+      ctx.stroke();
+    } else if (f.kind === 3) {
+      const a = Math.max(0, 1 - age / 500);
+      const r = 8 + (age / 500) * 26;
+      ctx.strokeStyle = `rgba(105,240,174,${a})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, r, 0, 7);
+      ctx.stroke();
+    }
+  }
+  for (const p of pings) {
+    const age = now - p.born;
+    const a = Math.max(0, 1 - age / 400);
+    const r = 4 + (age / 400) * 18;
+    ctx.strokeStyle = hexA(p.color, a);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, 7);
+    ctx.stroke();
+  }
+}
+
+function drawPlacementGhost() {
+  if (!placementMode || !mousePos || !curSnap) return;
+  const w = screenToWorld(mousePos.x, mousePos.y);
+  const x = Math.round(w.x / 10) * 10;
+  const y = Math.round(w.y / 10) * 10;
+  const def = BUILDING_DEFS[1];
+  const valid = placementValid(x, y);
+  const col = valid ? '105,240,174' : '255,82,82';
+  ctx.fillStyle = `rgba(${col},0.25)`;
+  ctx.fillRect(x - def.w / 2, y - def.h / 2, def.w, def.h);
+  ctx.strokeStyle = `rgba(${col},0.9)`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - def.w / 2, y - def.h / 2, def.w, def.h);
+}
+
+function drawMinimap(view) {
+  const S = 168;
+  const size = view.mapSize;
+  const k = S / size;
+  mmCtx.clearRect(0, 0, S, S);
+  mmCtx.fillStyle = '#4a5d43';
+  mmCtx.fillRect(0, 0, S, S);
+  for (const r of view.resources.values()) {
+    mmCtx.fillStyle = r.type === 0 ? '#2e7d32' : r.type === 1 ? '#e53935' : '#fdd835';
+    mmCtx.fillRect(r.x * k - 1, r.y * k - 1, 2.5, 2.5);
+  }
+  for (const b of view.buildings.values()) {
+    const owner = view.players.get(b.owner);
+    mmCtx.fillStyle = owner ? owner.color : '#999999';
+    const def = BUILDING_DEFS[b.type];
+    const w = Math.max(3, def.w * k);
+    mmCtx.fillRect(b.x * k - w / 2, b.y * k - w / 2, w, w);
+  }
+  for (const u of view.units.values()) {
+    const owner = view.players.get(u.owner);
+    mmCtx.fillStyle = owner ? owner.color : '#999999';
+    mmCtx.fillRect(u.x * k - 1.2, u.y * k - 1.2, 2.4, 2.4);
+  }
+  const vw = viewW / camera.zoom;
+  const vh = viewH / camera.zoom;
+  mmCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+  mmCtx.lineWidth = 1;
+  mmCtx.strokeRect((camera.x - vw / 2) * k, (camera.y - vh / 2) * k, vw * k, vh * k);
+}
+
+function render(now) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1c2418';
+  ctx.fillRect(0, 0, viewW, viewH);
+  const view = getRenderState(now);
+  if (!view) return;
+  const size = view.mapSize;
+  ctx.setTransform(
+    dpr * camera.zoom,
+    0,
+    0,
+    dpr * camera.zoom,
+    dpr * (viewW / 2 - camera.x * camera.zoom),
+    dpr * (viewH / 2 - camera.y * camera.zoom)
+  );
+  if (!grassPattern) grassPattern = makeGrassPattern();
+  ctx.fillStyle = grassPattern;
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(0, 0, size, size);
+  drawResources(view);
+  drawBuildings(view, now);
+  drawUnits(view, now);
+  drawFx(now);
+  drawPlacementGhost();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (mouseDown && mouseDown.dragging && mousePos) {
+    const x = Math.min(mouseDown.x, mousePos.x);
+    const y = Math.min(mouseDown.y, mousePos.y);
+    const w = Math.abs(mousePos.x - mouseDown.x);
+    const h = Math.abs(mousePos.y - mouseDown.y);
+    ctx.fillStyle = 'rgba(118,255,3,0.08)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#76ff03';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+  }
+  drawMinimap(view);
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  updateCameraKeys(dt);
+  for (let i = liveFx.length - 1; i >= 0; i--) {
+    const life = liveFx[i].kind === 2 ? 450 : liveFx[i].kind === 3 ? 500 : 260;
+    if (now - liveFx[i].born > life) liveFx.splice(i, 1);
+  }
+  for (let i = pings.length - 1; i >= 0; i--) {
+    if (now - pings[i].born > 400) pings.splice(i, 1);
+  }
+  render(now);
+  requestAnimationFrame(frame);
+}
+
+resize();
+window.addEventListener('resize', resize);
+showJoinScreen();
+connect();
+document.getElementById('btnHelp').onclick = toggleHelp;
+document.getElementById('btnMute').onclick = toggleMute;
+document.getElementById('btnMute').textContent = sound.isMuted() ? '🔇' : '🔊';
+wireMinimap();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
