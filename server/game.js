@@ -1,0 +1,828 @@
+'use strict';
+
+const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
+const { getSpawnPoints, generateResources } = require('./mapgen');
+
+const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2 };
+const BUILDING_INDEX = { base: 0, barracks: 1 };
+const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2 };
+const CARRY_INDEX = { wood: 0, food: 1, gold: 2 };
+
+function createGame(config) {
+  return {
+    config,
+    phase: 'lobby',
+    players: new Map(),
+    units: new Map(),
+    buildings: new Map(),
+    resources: new Map(),
+    nextId: 1,
+    nextPlayerId: 1,
+    tick: 0,
+    mapSize: config.mapSize,
+    winner: null,
+    fx: [],
+    events: [],
+    fxId: 1,
+    eventId: 1,
+    rngState: (Date.now() ^ 0x9e3779b9) >>> 0,
+  };
+}
+
+function joinGame(game, rawName) {
+  if (game.phase === 'playing') return { error: 'Das Spiel läuft bereits – warte auf die nächste Runde!' };
+  if (game.players.size >= game.config.maxPlayers) {
+    return { error: `Die Lobby ist voll (max. ${game.config.maxPlayers} Spieler).` };
+  }
+  let name = String(rawName == null ? '' : rawName).replace(/[<>&"']/g, '').trim().slice(0, 16);
+  if (!name) name = 'Spieler';
+  const existing = new Set([...game.players.values()].map((p) => p.name));
+  if (existing.has(name)) {
+    let i = 2;
+    while (existing.has(`${name} (${i})`)) i++;
+    name = `${name} (${i})`;
+  }
+  const usedColors = new Set([...game.players.values()].map((p) => p.color));
+  const color = game.config.colors.find((c) => !usedColors.has(c)) || game.config.colors[0];
+  const player = {
+    id: game.nextPlayerId++,
+    name,
+    color,
+    wood: 0,
+    food: 0,
+    gold: 0,
+    alive: game.phase === 'lobby',
+    connected: true,
+    baseId: null,
+    lastBaseAlert: -10000,
+  };
+  game.players.set(player.id, player);
+  return { player };
+}
+
+function playerDisconnected(game, playerId) {
+  const p = game.players.get(playerId);
+  if (!p) return;
+  p.connected = false;
+  if (game.phase === 'playing' && p.alive) {
+    eliminatePlayer(game, p, 'hat das Spiel verlassen');
+  } else if (game.phase === 'lobby') {
+    game.players.delete(playerId);
+  }
+}
+
+function eliminatePlayer(game, p, reason) {
+  if (!p.alive) return;
+  p.alive = false;
+  for (const u of [...game.units.values()]) {
+    if (u.owner === p.id) {
+      game.units.delete(u.id);
+      addFx(game, 2, u.x, u.y, u.x, u.y);
+    }
+  }
+  for (const b of [...game.buildings.values()]) {
+    if (b.owner === p.id) {
+      game.buildings.delete(b.id);
+      addFx(game, 2, b.x, b.y, b.x, b.y);
+    }
+  }
+  addEvent(game, 2, `💀 ${p.name} ${reason}!`, p.id);
+  checkWin(game);
+}
+
+function checkWin(game) {
+  if (game.phase !== 'playing') return;
+  const alive = [...game.players.values()].filter((p) => p.alive);
+  if (alive.length <= 1) {
+    game.phase = 'gameover';
+    game.winner = alive.length === 1 ? { id: alive[0].id, name: alive[0].name, color: alive[0].color } : null;
+    if (game.winner) addEvent(game, 3, `🏆 ${game.winner.name} hat gewonnen!`, game.winner.id);
+    else addEvent(game, 3, '🤝 Unentschieden – alle Basen zerstört!');
+  }
+}
+
+function startGame(game) {
+  if (game.phase !== 'lobby') return 'Das Spiel läuft bereits.';
+  const n = game.players.size;
+  if (n < game.config.minPlayers) {
+    return `Mindestens ${game.config.minPlayers} Spieler zum Starten nötig (aktuell ${n}).`;
+  }
+  if (n > game.config.maxPlayers) return `Maximal ${game.config.maxPlayers} Spieler.`;
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  game.tick = 0;
+  game.winner = null;
+  game.fx = [];
+  game.events = [];
+  game.mapSize = game.config.mapSize;
+  const players = [...game.players.values()];
+  for (const p of players) {
+    p.wood = game.config.startingResources.wood;
+    p.food = game.config.startingResources.food;
+    p.gold = game.config.startingResources.gold;
+    p.alive = true;
+    p.baseId = null;
+    p.lastBaseAlert = -10000;
+  }
+  const spawns = getSpawnPoints(players.length, game.mapSize);
+  players.forEach((p, i) => {
+    const s = spawns[i];
+    const base = createBuilding(game, p.id, 'base', s.x, s.y, true);
+    p.baseId = base.id;
+    for (let v = 0; v < game.config.startingVillagers; v++) {
+      const a = (v / game.config.startingVillagers) * Math.PI * 2;
+      createUnit(game, p.id, 'villager', s.x + Math.cos(a) * 70, s.y + Math.sin(a) * 70 + 30);
+    }
+  });
+  generateResources(game, spawns);
+  game.phase = 'playing';
+  addEvent(game, 0, `▶ Das Spiel hat begonnen – ${n} Spieler. Viel Spaß!`);
+  return null;
+}
+
+function resetToLobby(game) {
+  for (const [id, p] of [...game.players.entries()]) {
+    if (!p.connected) game.players.delete(id);
+  }
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  game.phase = 'lobby';
+  game.winner = null;
+  game.tick = 0;
+  game.fx = [];
+  game.events = [];
+  for (const p of game.players.values()) {
+    p.alive = true;
+    p.baseId = null;
+    p.wood = 0;
+    p.food = 0;
+    p.gold = 0;
+  }
+}
+
+function createUnit(game, owner, type, x, y) {
+  const def = game.config.unitTypes[type];
+  const u = {
+    id: game.nextId++,
+    owner,
+    type,
+    x: clamp(x, def.radius, game.mapSize - def.radius),
+    y: clamp(y, def.radius, game.mapSize - def.radius),
+    hp: def.hp,
+    maxHp: def.hp,
+    radius: def.radius,
+    speed: def.speed,
+    order: { type: 'idle' },
+    cooldown: 0,
+    carry: null,
+    state: 0,
+    retargetIn: rand(game) * 0.5,
+  };
+  game.units.set(u.id, u);
+  return u;
+}
+
+function createBuilding(game, owner, type, x, y, complete) {
+  const def = game.config.buildingTypes[type];
+  const b = {
+    id: game.nextId++,
+    owner,
+    type,
+    x,
+    y,
+    w: def.w,
+    h: def.h,
+    hp: complete ? def.hp : Math.round(def.hp * 0.25),
+    maxHp: def.hp,
+    complete: !!complete,
+    progress: complete ? 100 : 0,
+    queue: [],
+    rally: null,
+  };
+  game.buildings.set(b.id, b);
+  return b;
+}
+
+function addFx(game, kind, x1, y1, x2, y2) {
+  if (game.fx.length > 200) return;
+  game.fx.push([game.fxId++, kind, Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2)]);
+}
+
+function addEvent(game, kind, msg, playerId) {
+  game.events.push([game.eventId++, kind, msg, playerId || 0]);
+  if (game.events.length > 50) game.events.shift();
+}
+
+function ownedUnits(game, p, ids) {
+  if (!Array.isArray(ids)) return [];
+  const out = [];
+  for (const id of ids.slice(0, 200)) {
+    const u = game.units.get(id);
+    if (u && u.owner === p.id && u.hp > 0) out.push(u);
+  }
+  return out;
+}
+
+function checkCost(p, cost) {
+  for (const [res, amount] of Object.entries(cost)) {
+    if ((p[res] || 0) < amount) {
+      const names = { wood: 'Holz', food: 'Nahrung', gold: 'Gold' };
+      return `Nicht genug ${names[res] || res} (${Math.floor(p[res] || 0)}/${amount}).`;
+    }
+  }
+  return null;
+}
+
+function payCost(p, cost) {
+  for (const [res, amount] of Object.entries(cost)) p[res] -= amount;
+}
+
+function formationPositions(n, x, y) {
+  if (n === 1) return [{ x, y }];
+  const spacing = 24;
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(n / cols);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const cx = i % cols;
+    const cy = Math.floor(i / cols);
+    out.push({
+      x: x + (cx - (cols - 1) / 2) * spacing,
+      y: y + (cy - (rows - 1) / 2) * spacing,
+    });
+  }
+  return out;
+}
+
+function cmdMove(game, p, c) {
+  const units = ownedUnits(game, p, c.ids);
+  if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
+  const x = clamp(Number(c.x) || 0, 20, game.mapSize - 20);
+  const y = clamp(Number(c.y) || 0, 20, game.mapSize - 20);
+  const positions = formationPositions(units.length, x, y);
+  units.forEach((u, i) => {
+    u.order = { type: 'move', x: positions[i].x, y: positions[i].y };
+  });
+  return null;
+}
+
+function cmdAttack(game, p, c) {
+  const units = ownedUnits(game, p, c.ids);
+  if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
+  const target = game.units.get(c.targetId) || game.buildings.get(c.targetId);
+  if (!target || target.hp <= 0) return 'Ziel nicht gefunden.';
+  if (target.owner === p.id) return 'Das ist ein eigenes Ziel.';
+  for (const u of units) {
+    u.order = { type: 'attack', targetId: target.id, auto: false };
+  }
+  return null;
+}
+
+function cmdGather(game, p, c) {
+  const node = game.resources.get(c.resourceId);
+  if (!node) return 'Ressource nicht gefunden.';
+  const units = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
+  if (units.length === 0) return 'Nur Dorfbewohner können sammeln.';
+  for (const u of units) {
+    const depositFirst = u.carry && u.carry.amount > 0 && u.carry.type !== node.yields;
+    u.order = { type: 'gather', resourceId: node.id, phase: depositFirst ? 'back' : 'to', yieldsType: node.yields };
+  }
+  return null;
+}
+
+function validatePlacement(game, type, x, y) {
+  const def = game.config.buildingTypes[type];
+  const hw = def.w / 2;
+  const hh = def.h / 2;
+  if (x - hw < 10 || y - hh < 10 || x + hw > game.mapSize - 10 || y + hh > game.mapSize - 10) {
+    return 'Nicht genug Platz am Kartenrand.';
+  }
+  const rect = { x: x - hw - 8, y: y - hh - 8, w: def.w + 16, h: def.h + 16 };
+  for (const b of game.buildings.values()) {
+    if (rectsOverlap(rect, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
+      return 'Hier steht schon ein Gebäude.';
+    }
+  }
+  for (const r of game.resources.values()) {
+    if (circleRectDist(r.x, r.y, rect) < r.radius + 4) return 'Hier sind Ressourcen im Weg.';
+  }
+  return null;
+}
+
+function cmdBuild(game, p, c) {
+  const type = c.buildingType;
+  const def = game.config.buildingTypes[type];
+  if (!def || type === 'base' || !def.cost) return 'Dieses Gebäude kann nicht gebaut werden.';
+  const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
+  if (builders.length === 0) return 'Wähle zuerst Dorfbewohner zum Bauen aus.';
+  const costErr = checkCost(p, def.cost);
+  if (costErr) return costErr;
+  const x = Number(c.x) || 0;
+  const y = Number(c.y) || 0;
+  const posErr = validatePlacement(game, type, x, y);
+  if (posErr) return posErr;
+  payCost(p, def.cost);
+  const site = createBuilding(game, p.id, type, x, y, false);
+  addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
+  for (const u of builders) u.order = { type: 'build', siteId: site.id };
+  return null;
+}
+
+function cmdAssist(game, p, c) {
+  const site = game.buildings.get(c.siteId);
+  if (!site || site.owner !== p.id) return 'Baustelle nicht gefunden.';
+  if (site.complete) return 'Das Gebäude ist schon fertig.';
+  const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
+  if (builders.length === 0) return 'Nur Dorfbewohner können bauen.';
+  for (const u of builders) u.order = { type: 'build', siteId: site.id };
+  return null;
+}
+
+function cmdTrain(game, p, c) {
+  const b = game.buildings.get(c.buildingId);
+  if (!b || b.owner !== p.id) return 'Gebäude nicht gefunden.';
+  if (!b.complete) return 'Das Gebäude ist noch nicht fertig.';
+  const def = game.config.buildingTypes[b.type];
+  if (!def.trains.includes(c.unitType)) return 'Das kann dieses Gebäude nicht ausbilden.';
+  if (b.queue.length >= 5) return 'Die Warteschlange ist voll (max. 5).';
+  const udef = game.config.unitTypes[c.unitType];
+  if (!udef) return 'Unbekannte Einheit.';
+  const costErr = checkCost(p, udef.cost);
+  if (costErr) return costErr;
+  payCost(p, udef.cost);
+  b.queue.push({ type: c.unitType, timeLeft: udef.trainTime, total: udef.trainTime });
+  return null;
+}
+
+function cmdRally(game, p, c) {
+  const b = game.buildings.get(c.buildingId);
+  if (!b || b.owner !== p.id) return 'Gebäude nicht gefunden.';
+  b.rally = {
+    x: clamp(Number(c.x) || 0, 20, game.mapSize - 20),
+    y: clamp(Number(c.y) || 0, 20, game.mapSize - 20),
+  };
+  return null;
+}
+
+function handleCommand(game, playerId, c) {
+  if (!c || typeof c !== 'object') return 'Ungültiger Befehl.';
+  const p = game.players.get(playerId);
+  if (!p || !p.alive) return 'Du bist nicht mehr im Spiel.';
+  switch (c.t) {
+    case 'move':
+      return cmdMove(game, p, c);
+    case 'attack':
+      return cmdAttack(game, p, c);
+    case 'gather':
+      return cmdGather(game, p, c);
+    case 'build':
+      return cmdBuild(game, p, c);
+    case 'assist':
+      return cmdAssist(game, p, c);
+    case 'train':
+      return cmdTrain(game, p, c);
+    case 'rally':
+      return cmdRally(game, p, c);
+    default:
+      return 'Unbekannter Befehl.';
+  }
+}
+
+function moveToward(game, u, tx, ty, dt, stopDist) {
+  const dx = tx - u.x;
+  const dy = ty - u.y;
+  const dist = Math.hypot(dx, dy);
+  const stop = stopDist || 0;
+  if (dist <= stop + 0.01) return true;
+  const step = Math.min(u.speed * dt, dist - stop);
+  if (step <= 0) return true;
+  u.x = clamp(u.x + (dx / dist) * step, u.radius, game.mapSize - u.radius);
+  u.y = clamp(u.y + (dy / dist) * step, u.radius, game.mapSize - u.radius);
+  return dist - step <= stop + 0.01;
+}
+
+function moveTowardRect(game, u, b, dt, stopDist) {
+  const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
+  const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
+  const dist = Math.hypot(cx - u.x, cy - u.y);
+  if (dist <= stopDist) return true;
+  return moveToward(game, u, cx, cy, dt, stopDist);
+}
+
+function findNearestEnemy(game, u, range) {
+  let best = null;
+  let bestD = range * range;
+  for (const o of game.units.values()) {
+    if (o.owner === u.owner || o.hp <= 0) continue;
+    const d = dist2(o.x, o.y, u.x, u.y);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  for (const b of game.buildings.values()) {
+    if (b.owner === u.owner || b.hp <= 0) continue;
+    const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
+    const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
+    const d = dist2(cx, cy, u.x, u.y);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function findNearestResource(game, x, y, yields, maxDist) {
+  let best = null;
+  let bestD = maxDist * maxDist;
+  for (const r of game.resources.values()) {
+    if (r.yields !== yields) continue;
+    const d = dist2(r.x, r.y, x, y);
+    if (d < bestD) {
+      bestD = d;
+      best = r;
+    }
+  }
+  return best;
+}
+
+function dealDamage(game, u, target, def) {
+  target.hp -= def.attackDamage;
+  if (def.projectile) addFx(game, 0, u.x, u.y, target.x, target.y);
+  else addFx(game, 1, target.x, target.y, target.x, target.y);
+  const b = game.buildings.get(target.id);
+  if (b && b.type === 'base') {
+    const victim = game.players.get(b.owner);
+    if (victim && victim.alive && game.tick - victim.lastBaseAlert > 100) {
+      victim.lastBaseAlert = game.tick;
+      addEvent(game, 1, `⚔️ ${victim.name}s Basis wird angegriffen!`, victim.id);
+    }
+  }
+}
+
+function updateAttackOrder(game, u, dt, def) {
+  const order = u.order;
+  const target = game.units.get(order.targetId) || game.buildings.get(order.targetId);
+  if (!target || target.hp <= 0) {
+    u.order = { type: 'idle' };
+    u.state = 0;
+    return;
+  }
+  const targetRadius = target.radius || Math.max(target.w, target.h) / 2;
+  const dist = Math.hypot(target.x - u.x, target.y - u.y);
+  const range = def.attackRange + targetRadius + u.radius;
+  if (order.auto) {
+    const anchorDist = Math.hypot(u.x - order.anchorX, u.y - order.anchorY);
+    if (anchorDist > 260) {
+      u.order = { type: 'move', x: order.anchorX, y: order.anchorY };
+      return;
+    }
+  }
+  if (dist > range) {
+    u.state = 1;
+    moveToward(game, u, target.x, target.y, dt, range * 0.9);
+  } else {
+    u.state = 3;
+    if (u.cooldown <= 0) {
+      u.cooldown = def.attackCooldown;
+      dealDamage(game, u, target, def);
+    }
+  }
+}
+
+function updateGatherOrder(game, u, dt, def) {
+  const order = u.order;
+  let node = game.resources.get(order.resourceId);
+  if (!node) {
+    node = order.yieldsType ? findNearestResource(game, u.x, u.y, order.yieldsType, 600) : null;
+    if (!node) {
+      u.order = { type: 'idle' };
+      u.state = 0;
+      return;
+    }
+    order.resourceId = node.id;
+  }
+  if (order.phase === 'to') {
+    u.state = 1;
+    const arrived = moveToward(game, u, node.x, node.y, dt, node.radius + u.radius + 2);
+    if (arrived) {
+      order.phase = 'gather';
+      u.state = 2;
+    }
+  } else if (order.phase === 'gather') {
+    u.state = 2;
+    if (!u.carry || u.carry.type !== node.yields) {
+      u.carry = { type: node.yields, amount: 0 };
+    }
+    const rate = def.gatherRate * dt;
+    const space = def.carryCapacity - u.carry.amount;
+    const take = Math.min(rate, space, node.amount);
+    u.carry.amount += take;
+    node.amount -= take;
+    if (node.amount <= 0) {
+      game.resources.delete(node.id);
+      addFx(game, 2, node.x, node.y, node.x, node.y);
+      if (u.carry.amount >= def.carryCapacity - 0.001) {
+        order.phase = 'back';
+      } else {
+        const next = findNearestResource(game, u.x, u.y, node.yields, 600);
+        if (next) {
+          order.resourceId = next.id;
+          order.phase = 'to';
+        } else if (u.carry.amount > 0) {
+          order.phase = 'back';
+        } else {
+          u.order = { type: 'idle' };
+          u.state = 0;
+        }
+      }
+    } else if (u.carry.amount >= def.carryCapacity - 0.001) {
+      order.phase = 'back';
+    }
+  } else if (order.phase === 'back') {
+    const player = game.players.get(u.owner);
+    const base = player && player.baseId ? game.buildings.get(player.baseId) : null;
+    if (!base) {
+      u.order = { type: 'idle' };
+      u.state = 0;
+      return;
+    }
+    u.state = 1;
+    const arrived = moveTowardRect(game, u, base, dt, u.radius + 6);
+    if (arrived) {
+      if (u.carry && u.carry.amount > 0) {
+        player[u.carry.type] += u.carry.amount;
+      }
+      u.carry = null;
+      order.phase = 'to';
+    }
+  }
+}
+
+function updateBuildOrder(game, u, dt, def) {
+  const order = u.order;
+  const site = game.buildings.get(order.siteId);
+  if (!site || site.complete) {
+    u.order = { type: 'idle' };
+    u.state = 0;
+    return;
+  }
+  const arrived = moveTowardRect(game, u, site, dt, u.radius + 8);
+  if (!arrived) {
+    u.state = 1;
+    return;
+  }
+  u.state = 4;
+  const bdef = game.config.buildingTypes[site.type];
+  site.progress = Math.min(100, site.progress + (100 / bdef.buildTime) * dt);
+  site.hp = Math.round(site.maxHp * (0.25 + 0.75 * (site.progress / 100)));
+  if (site.progress >= 100) {
+    site.complete = true;
+    site.hp = site.maxHp;
+    addFx(game, 3, site.x, site.y, site.x, site.y);
+    const owner = game.players.get(site.owner);
+    addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
+    u.order = { type: 'idle' };
+    u.state = 0;
+  }
+}
+
+function updateUnit(game, u, dt) {
+  const def = game.config.unitTypes[u.type];
+  u.cooldown = Math.max(0, u.cooldown - dt);
+  const order = u.order;
+  switch (order.type) {
+    case 'idle': {
+      u.state = 0;
+      u.retargetIn -= dt;
+      if (u.retargetIn <= 0) {
+        u.retargetIn = 0.4 + rand(game) * 0.3;
+        const target = findNearestEnemy(game, u, def.aggroRange);
+        if (target) {
+          u.order = { type: 'attack', targetId: target.id, auto: true, anchorX: u.x, anchorY: u.y };
+        }
+      }
+      break;
+    }
+    case 'move': {
+      u.state = 1;
+      const arrived = moveToward(game, u, order.x, order.y, dt, 4);
+      if (arrived) {
+        u.order = { type: 'idle' };
+        u.state = 0;
+      }
+      break;
+    }
+    case 'attack':
+      updateAttackOrder(game, u, dt, def);
+      break;
+    case 'gather':
+      updateGatherOrder(game, u, dt, def);
+      break;
+    case 'build':
+      updateBuildOrder(game, u, dt, def);
+      break;
+    default:
+      u.order = { type: 'idle' };
+  }
+}
+
+function pushOutOfRect(u, b) {
+  const hw = b.w / 2;
+  const hh = b.h / 2;
+  const cx = clamp(u.x, b.x - hw, b.x + hw);
+  const cy = clamp(u.y, b.y - hh, b.y + hh);
+  const dx = u.x - cx;
+  const dy = u.y - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > u.radius) return;
+  if (dist < 0.001) {
+    const left = u.x - (b.x - hw);
+    const right = b.x + hw - u.x;
+    const top = u.y - (b.y - hh);
+    const bottom = b.y + hh - u.y;
+    const m = Math.min(left, right, top, bottom);
+    if (m === left) u.x = b.x - hw - u.radius;
+    else if (m === right) u.x = b.x + hw + u.radius;
+    else if (m === top) u.y = b.y - hh - u.radius;
+    else u.y = b.y + hh + u.radius;
+    return;
+  }
+  const push = u.radius - dist;
+  u.x += (dx / dist) * push;
+  u.y += (dy / dist) * push;
+}
+
+function resolveCollisions(game) {
+  const units = [...game.units.values()];
+  const buildings = [...game.buildings.values()].filter((b) => b.complete);
+  for (let i = 0; i < units.length; i++) {
+    const a = units[i];
+    for (let j = i + 1; j < units.length; j++) {
+      const b = units[j];
+      const minDist = a.radius + b.radius;
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      if (Math.abs(dx) > minDist || Math.abs(dy) > minDist) continue;
+      let dist = Math.hypot(dx, dy);
+      if (dist >= minDist) continue;
+      if (dist < 0.001) {
+        dx = rand(game) - 0.5;
+        dy = rand(game) - 0.5;
+        dist = Math.hypot(dx, dy) || 1;
+      }
+      const push = (minDist - dist) / 2;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      a.x -= nx * push;
+      a.y -= ny * push;
+      b.x += nx * push;
+      b.y += ny * push;
+    }
+  }
+  for (const u of units) {
+    for (const b of buildings) pushOutOfRect(u, b);
+    u.x = clamp(u.x, u.radius, game.mapSize - u.radius);
+    u.y = clamp(u.y, u.radius, game.mapSize - u.radius);
+  }
+}
+
+function sweepDeaths(game) {
+  for (const u of [...game.units.values()]) {
+    if (u.hp <= 0) {
+      game.units.delete(u.id);
+      addFx(game, 2, u.x, u.y, u.x, u.y);
+    }
+  }
+  for (const b of [...game.buildings.values()]) {
+    if (b.hp <= 0) {
+      game.buildings.delete(b.id);
+      addFx(game, 2, b.x, b.y, b.x, b.y);
+      if (b.type === 'base') {
+        const victim = game.players.get(b.owner);
+        if (victim) {
+          victim.baseId = null;
+          eliminatePlayer(game, victim, 'wurde besiegt');
+        }
+      }
+    }
+  }
+}
+
+function countUnits(game, ownerId) {
+  let n = 0;
+  for (const u of game.units.values()) if (u.owner === ownerId) n++;
+  return n;
+}
+
+function spawnTrainedUnit(game, b, type) {
+  const def = game.config.unitTypes[type];
+  let dx = 0;
+  let dy = 1;
+  if (b.rally) {
+    const rx = b.rally.x - b.x;
+    const ry = b.rally.y - b.y;
+    const d = Math.hypot(rx, ry) || 1;
+    dx = rx / d;
+    dy = ry / d;
+  }
+  const x = clamp(b.x + dx * (b.w / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
+  const y = clamp(b.y + dy * (b.h / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
+  const u = createUnit(game, b.owner, type, x, y);
+  if (b.rally) u.order = { type: 'move', x: b.rally.x, y: b.rally.y };
+  addFx(game, 3, x, y, x, y);
+  return u;
+}
+
+function tick(game, dt) {
+  game.tick++;
+  game.fx = [];
+  for (const b of game.buildings.values()) {
+    if (!b.complete || b.queue.length === 0) continue;
+    const owner = game.players.get(b.owner);
+    if (!owner || !owner.alive) continue;
+    if (countUnits(game, b.owner) >= game.config.maxUnitsPerPlayer) continue;
+    const item = b.queue[0];
+    item.timeLeft -= dt;
+    if (item.timeLeft <= 0) {
+      b.queue.shift();
+      spawnTrainedUnit(game, b, item.type);
+    }
+  }
+  for (const u of [...game.units.values()]) {
+    if (u.hp <= 0) continue;
+    updateUnit(game, u, dt);
+  }
+  resolveCollisions(game);
+  sweepDeaths(game);
+  checkWin(game);
+}
+
+function buildSnapshot(game) {
+  return {
+    t: 'state',
+    tick: game.tick,
+    phase: game.phase,
+    mapSize: game.mapSize,
+    winner: game.winner,
+    players: [...game.players.values()].map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      wood: Math.floor(p.wood),
+      food: Math.floor(p.food),
+      gold: Math.floor(p.gold),
+      alive: p.alive,
+      connected: p.connected,
+    })),
+    units: [...game.units.values()].map((u) => [
+      u.id,
+      u.owner,
+      UNIT_INDEX[u.type],
+      Math.round(u.x),
+      Math.round(u.y),
+      Math.max(0, Math.ceil(u.hp)),
+      u.carry ? CARRY_INDEX[u.carry.type] : -1,
+      u.carry ? Math.round(u.carry.amount) : 0,
+      u.state,
+    ]),
+    buildings: [...game.buildings.values()].map((b) => [
+      b.id,
+      b.owner,
+      BUILDING_INDEX[b.type],
+      Math.round(b.x),
+      Math.round(b.y),
+      Math.max(0, Math.ceil(b.hp)),
+      b.maxHp,
+      b.complete ? -1 : Math.round(b.progress),
+      b.queue.map((q) => [UNIT_INDEX[q.type], Math.round(100 * (1 - q.timeLeft / q.total))]),
+      b.rally ? [Math.round(b.rally.x), Math.round(b.rally.y)] : null,
+    ]),
+    resources: [...game.resources.values()].map((r) => [
+      r.id,
+      RESOURCE_INDEX[r.type],
+      Math.round(r.x),
+      Math.round(r.y),
+      Math.ceil(r.amount),
+      r.maxAmount,
+    ]),
+    fx: game.fx,
+    events: game.events,
+  };
+}
+
+module.exports = {
+  createGame,
+  joinGame,
+  playerDisconnected,
+  startGame,
+  resetToLobby,
+  createUnit,
+  createBuilding,
+  handleCommand,
+  tick,
+  buildSnapshot,
+};

@@ -1,0 +1,14 @@
+{
+  "name": "miniaoe",
+  "version": "1.0.0",
+  "description": "Mini-AoE: Browser-Echtzeit-Strategiespiel für 2-6 Spieler im lokalen Netz – Node.js ohne externe Pakete, WebSocket selbst implementiert, Single-File-Client",
+  "private": true,
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
