@@ -3,7 +3,7 @@
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
-const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5 };
+const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7 };
 const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
@@ -22,6 +22,7 @@ function createGame(config) {
     mapSize: config.mapSize,
     winner: null,
     endReason: null,
+    solo: false,
     fx: [],
     events: [],
     fxId: 1,
@@ -181,6 +182,7 @@ function eliminatePlayer(game, p, reason) {
 function checkWin(game) {
   if (game.phase !== 'playing') return;
   const alive = [...game.players.values()].filter((p) => p.alive);
+  if (game.solo && alive.length > 0) return;
   if (alive.length <= 1) {
     game.phase = 'gameover';
     game.winner = alive.length === 1 ? { id: alive[0].id, name: alive[0].name, color: alive[0].color } : null;
@@ -200,13 +202,15 @@ function endGame(game, playerId) {
   return null;
 }
 
-function startGame(game) {
+function startGame(game, options = {}) {
   if (game.phase !== 'lobby') return 'Das Spiel läuft bereits.';
   const n = game.players.size;
-  if (n < game.config.minPlayers) {
+  if (options.solo === true && n !== 1) return 'Der Solo-Test ist nur mit genau einem Spieler möglich.';
+  if (options.solo !== true && n < game.config.minPlayers) {
     return `Mindestens ${game.config.minPlayers} Spieler zum Starten nötig (aktuell ${n}).`;
   }
   if (n > game.config.maxPlayers) return `Maximal ${game.config.maxPlayers} Spieler.`;
+  game.solo = options.solo === true || n === 1;
   game.units.clear();
   game.buildings.clear();
   game.resources.clear();
@@ -244,7 +248,7 @@ function startGame(game) {
   });
   generateResources(game, spawns);
   game.phase = 'playing';
-  addEvent(game, 0, `▶ Das Spiel hat begonnen – ${n} Spieler. Viel Spaß!`);
+  addEvent(game, 0, game.solo ? '▶ Solo-Test gestartet. Der Host kann die Partie jederzeit beenden oder neu starten.' : `▶ Das Spiel hat begonnen – ${n} Spieler. Viel Spaß!`);
   return null;
 }
 
@@ -258,6 +262,7 @@ function resetToLobby(game) {
   game.phase = 'lobby';
   game.winner = null;
   game.endReason = null;
+  game.solo = false;
   game.tick = 0;
   game.fx = [];
   game.events = [];
@@ -446,6 +451,7 @@ function cmdGather(game, p, c) {
     const depositFirst = u.carry && u.carry.amount > 0 && u.carry.type !== node.yields;
     u.order = { type: 'gather', resourceId: node.id, phase: depositFirst ? 'back' : 'to', yieldsType: node.yields };
     u.buildQueue = [];
+    planRoute(game, u);
   }
   return null;
 }
@@ -457,7 +463,7 @@ function validatePlacement(game, type, x, y) {
   if (x - hw < 10 || y - hh < 10 || x + hw > game.mapSize - 10 || y + hh > game.mapSize - 10) {
     return 'Nicht genug Platz am Kartenrand.';
   }
-  const pad = type === 'wall' ? 0 : 8;
+  const pad = type === 'wall' || type === 'gate' ? 0 : 8;
   const rect = { x: x - hw - pad, y: y - hh - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
   for (const b of game.buildings.values()) {
     if (rectsOverlap(rect, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
@@ -486,7 +492,10 @@ function cmdBuild(game, p, c) {
   payCost(p, def.cost);
   const site = createBuilding(game, p.id, type, x, y, false);
   if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
-  for (const u of builders) enqueueBuild(u, site.id);
+  for (const u of builders) {
+    enqueueBuild(u, site.id);
+    planRoute(game, u);
+  }
   return null;
 }
 
@@ -496,7 +505,10 @@ function cmdAssist(game, p, c) {
   if (site.complete) return 'Das Gebäude ist schon fertig.';
   const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
   if (builders.length === 0) return 'Nur Dorfbewohner können bauen.';
-  for (const u of builders) enqueueBuild(u, site.id);
+  for (const u of builders) {
+    enqueueBuild(u, site.id);
+    planRoute(game, u);
+  }
   return null;
 }
 
@@ -736,7 +748,9 @@ function dealDamage(game, u, target, def) {
     return;
   }
   const isBuilding = game.buildings.has(target.id);
-  const dmg = def.attackDamage + (isBuilding && def.siegeBonus ? def.siegeBonus : 0);
+  const targetDef = isBuilding ? null : game.config.unitTypes[target.type];
+  const cavalryBonus = targetDef && targetDef.cavalry && def.cavalryBonus ? def.cavalryBonus : 0;
+  const dmg = def.attackDamage + (isBuilding && def.siegeBonus ? def.siegeBonus : 0) + cavalryBonus;
   damageTarget(game, target, modifiedDamage(game, u, dmg));
   if (def.projectile) addFx(game, 0, u.x, u.y, target.x, target.y);
   else addFx(game, 1, target.x, target.y, target.x, target.y);
@@ -757,6 +771,7 @@ function updateAttackOrder(game, u, dt, def) {
     const anchorDist = Math.hypot(u.x - order.anchorX, u.y - order.anchorY);
     if (anchorDist > 260) {
       u.order = { type: 'move', x: order.anchorX, y: order.anchorY };
+      planRoute(game, u);
       return;
     }
   }
@@ -799,6 +814,15 @@ function updateGatherOrder(game, u, dt, def) {
       return;
     }
     order.resourceId = node.id;
+  }
+  if (order.phase !== 'gather') {
+    const routeTarget = order.phase === 'back' ? findNearestDropOff(game, u) : node;
+    const routeKey = routeTarget ? order.phase + ':' + routeTarget.id : null;
+    if (routeTarget && order.routeKey !== routeKey) {
+      order.routeKey = routeKey;
+      planRoute(game, u);
+      if (u.order !== order) return;
+    }
   }
   if (order.phase === 'to') {
     u.state = 1;
@@ -877,12 +901,20 @@ function advanceBuildQueue(game, u) {
     u.order = { type: 'idle' };
     u.state = 0;
   }
+  planRoute(game, u);
+}
+
+function finalOrder(u) {
+  let order = u.order;
+  while (order.then) order = order.then;
+  return order;
 }
 
 function enqueueBuild(u, siteId) {
-  if (u.order.type === 'build' && u.order.siteId === siteId) return;
+  const order = finalOrder(u);
+  if (order.type === 'build' && order.siteId === siteId) return;
   if (u.buildQueue.includes(siteId)) return;
-  if (u.order.type === 'build') {
+  if (order.type === 'build') {
     u.buildQueue.push(siteId);
     if (u.buildQueue.length > 20) u.buildQueue.shift();
   } else {
@@ -915,43 +947,216 @@ function segmentHitsRect(x1, y1, x2, y2, r) {
   return true;
 }
 
+function findBuildingRoute(game, u, tx, ty, obstacles) {
+  const cell = 40;
+  const cols = Math.floor(game.mapSize / cell) + 1;
+  const rows = Math.floor(game.mapSize / cell) + 1;
+  const size = cols * rows;
+  const blocked = new Uint8Array(size);
+  const margin = u.radius + 2;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x = col * cell;
+      const y = row * cell;
+      if (x < margin || y < margin || x > game.mapSize - margin || y > game.mapSize - margin) blocked[row * cols + col] = 1;
+    }
+  }
+  for (const rect of obstacles) {
+    const minCol = Math.max(0, Math.ceil(rect.x / cell));
+    const maxCol = Math.min(cols - 1, Math.floor((rect.x + rect.w) / cell));
+    const minRow = Math.max(0, Math.ceil(rect.y / cell));
+    const maxRow = Math.min(rows - 1, Math.floor((rect.y + rect.h) / cell));
+    for (let row = minRow; row <= maxRow; row++) {
+      for (let col = minCol; col <= maxCol; col++) {
+        const x = col * cell;
+        const y = row * cell;
+        if (x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) blocked[row * cols + col] = 1;
+      }
+    }
+  }
+  const nearestWalkable = (px, py) => {
+    const baseCol = clamp(Math.round(px / cell), 0, cols - 1);
+    const baseRow = clamp(Math.round(py / cell), 0, rows - 1);
+    if (!blocked[baseRow * cols + baseCol]) return baseRow * cols + baseCol;
+    for (let radius = 1; radius <= 8; radius++) {
+      let best = -1;
+      let bestD = Infinity;
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          const col = baseCol + dx;
+          const row = baseRow + dy;
+          if (col < 0 || row < 0 || col >= cols || row >= rows) continue;
+          const idx = row * cols + col;
+          if (blocked[idx]) continue;
+          const d = dist2(px, py, col * cell, row * cell);
+          if (d < bestD) {
+            bestD = d;
+            best = idx;
+          }
+        }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  };
+  const start = nearestWalkable(u.x, u.y);
+  const goal = nearestWalkable(tx, ty);
+  if (start < 0 || goal < 0 || start === goal) return null;
+  const gScore = new Float64Array(size);
+  const fScore = new Float64Array(size);
+  gScore.fill(Infinity);
+  fScore.fill(Infinity);
+  const cameFrom = new Int32Array(size);
+  cameFrom.fill(-1);
+  const closed = new Uint8Array(size);
+  const heap = [];
+  const heuristic = (idx) => {
+    const dx = Math.abs((idx % cols) - (goal % cols));
+    const dy = Math.abs(Math.floor(idx / cols) - Math.floor(goal / cols));
+    return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
+  };
+  const push = (idx) => {
+    heap.push(idx);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (fScore[heap[parent]] <= fScore[heap[i]]) break;
+      [heap[parent], heap[i]] = [heap[i], heap[parent]];
+      i = parent;
+    }
+  };
+  const pop = () => {
+    const root = heap[0];
+    const last = heap.pop();
+    if (heap.length > 0) {
+      heap[0] = last;
+      let i = 0;
+      while (true) {
+        const left = i * 2 + 1;
+        const right = left + 1;
+        let smallest = i;
+        if (left < heap.length && fScore[heap[left]] < fScore[heap[smallest]]) smallest = left;
+        if (right < heap.length && fScore[heap[right]] < fScore[heap[smallest]]) smallest = right;
+        if (smallest === i) break;
+        [heap[i], heap[smallest]] = [heap[smallest], heap[i]];
+        i = smallest;
+      }
+    }
+    return root;
+  };
+  gScore[start] = 0;
+  fScore[start] = heuristic(start);
+  push(start);
+  let reached = false;
+  let iterations = 0;
+  while (heap.length > 0 && iterations++ < size * 4) {
+    const current = pop();
+    if (closed[current]) continue;
+    if (current === goal) {
+      reached = true;
+      break;
+    }
+    closed[current] = 1;
+    const col = current % cols;
+    const row = Math.floor(current / cols);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = col + dx;
+        const ny = row + dy;
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const next = ny * cols + nx;
+        if (blocked[next] || closed[next]) continue;
+        if (dx !== 0 && dy !== 0 && (blocked[row * cols + nx] || blocked[ny * cols + col])) continue;
+        const tentative = gScore[current] + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1);
+        if (tentative >= gScore[next]) continue;
+        cameFrom[next] = current;
+        gScore[next] = tentative;
+        fScore[next] = tentative + heuristic(next);
+        push(next);
+      }
+    }
+  }
+  if (!reached) return null;
+  const indices = [];
+  let current = goal;
+  while (current >= 0) {
+    indices.push(current);
+    if (current === start) break;
+    current = cameFrom[current];
+  }
+  if (indices[indices.length - 1] !== start) return null;
+  indices.reverse();
+  return indices.map((idx) => ({ x: (idx % cols) * cell, y: Math.floor(idx / cols) * cell }));
+}
+
 function planRoute(game, u) {
   const o = u.order;
   if (o.then) return;
   let tx;
   let ty;
+  let targetBuildingId = null;
   if (o.type === 'move' || o.type === 'bombard') {
     tx = o.x;
     ty = o.y;
+    if (o.type === 'bombard') {
+      const def = game.config.unitTypes[u.type];
+      if (Math.hypot(tx - u.x, ty - u.y) <= def.attackRange + u.radius) return;
+    }
   } else if (o.type === 'attack') {
-    const t = game.units.get(o.targetId) || game.buildings.get(o.targetId);
-    if (!t) return;
-    tx = t.x;
-    ty = t.y;
+    const target = game.units.get(o.targetId) || game.buildings.get(o.targetId);
+    if (!target) return;
+    tx = target.x;
+    ty = target.y;
+    targetBuildingId = game.buildings.has(target.id) ? target.id : null;
+    const def = game.config.unitTypes[u.type];
+    const targetRadius = target.radius || Math.max(target.w, target.h) / 2;
+    if (Math.hypot(tx - u.x, ty - u.y) <= def.attackRange + targetRadius + u.radius) return;
+  } else if (o.type === 'gather') {
+    if (o.phase === 'gather') return;
+    if (o.phase === 'back') {
+      const dropOff = game.buildings.get(o.dropOffId) || findNearestDropOff(game, u);
+      if (!dropOff) return;
+      o.dropOffId = dropOff.id;
+      tx = dropOff.x;
+      ty = dropOff.y;
+      targetBuildingId = dropOff.id;
+      o.routeKey = 'back:' + dropOff.id;
+    } else {
+      const node = game.resources.get(o.resourceId) || findNearestResource(game, u.x, u.y, o.yieldsType, 600);
+      if (!node) return;
+      o.resourceId = node.id;
+      tx = node.x;
+      ty = node.y;
+      o.routeKey = o.phase + ':' + node.id;
+    }
+  } else if (o.type === 'build') {
+    const site = game.buildings.get(o.siteId);
+    if (!site) return;
+    tx = site.x;
+    ty = site.y;
+    targetBuildingId = site.id;
   } else {
     return;
   }
+  const margin = u.radius + 2;
+  const obstacles = [];
   let blocked = false;
   for (const b of game.buildings.values()) {
-    if (b.owner !== u.owner || b.type !== 'wall' || !b.complete) continue;
-    if (segmentHitsRect(u.x, u.y, tx, ty, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
-      blocked = true;
-      break;
-    }
+    if (!b.complete || (b.owner === u.owner && b.type === 'gate')) continue;
+    const rect = { x: b.x - b.w / 2 - margin, y: b.y - b.h / 2 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
+    obstacles.push(rect);
+    if (b.id !== targetBuildingId && !blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
   }
   if (!blocked) return;
-  let best = null;
-  let bestD = Infinity;
-  for (const b of game.buildings.values()) {
-    if (b.owner !== u.owner || b.type !== 'gate' || !b.complete) continue;
-    const d = dist2(b.x, b.y, u.x, u.y) + dist2(b.x, b.y, tx, ty);
-    if (d < bestD) {
-      bestD = d;
-      best = b;
-    }
+  const path = findBuildingRoute(game, u, tx, ty, obstacles);
+  if (!path || path.length < 2) return;
+  let chain = o;
+  for (let i = path.length - 1; i >= 0; i--) {
+    chain = { type: 'move', x: path[i].x, y: path[i].y, then: chain, waypoint: true };
   }
-  if (!best) return;
-  u.order = { type: 'move', x: best.x, y: best.y, then: o };
+  u.order = chain;
 }
 
 function updateBuildOrder(game, u, dt, def) {
@@ -994,6 +1199,7 @@ function updateUnit(game, u, dt) {
           const target = findNearestEnemy(game, u, def.aggroRange);
           if (target) {
             u.order = { type: 'attack', targetId: target.id, auto: true, anchorX: u.x, anchorY: u.y };
+            planRoute(game, u);
           }
         }
       }
@@ -1001,7 +1207,7 @@ function updateUnit(game, u, dt) {
     }
     case 'move': {
       u.state = 1;
-      const arrived = moveToward(game, u, order.x, order.y, dt, 4);
+      const arrived = moveToward(game, u, order.x, order.y, dt, order.waypoint ? 8 : 4);
       if (arrived) {
         if (order.then) {
           u.order = order.then;
@@ -1059,6 +1265,7 @@ function pushOutOfCircle(game, u, r) {
   const minDist = u.radius + r.radius;
   let dx = u.x - r.x;
   let dy = u.y - r.y;
+  if (Math.abs(dx) > minDist || Math.abs(dy) > minDist) return;
   let dist = Math.hypot(dx, dy);
   if (dist >= minDist) return;
   if (dist < 0.001) {
@@ -1206,6 +1413,7 @@ function buildSnapshot(game, viewerId) {
     t: 'state',
     tick: game.tick,
     phase: game.phase,
+    solo: !!game.solo,
     mapSize: game.mapSize,
     winner: game.winner,
     endReason: game.endReason || null,
