@@ -67,7 +67,9 @@
   .pHost { margin-left: auto; font-size: 12px; color: var(--accent); white-space: nowrap; }
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 14px; margin: 8px 0; align-items: center; }
   .keys b { background: #37474f; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; text-align: center; font-weight: 600; white-space: nowrap; }
-  @media (max-width: 700px) {
+  #buildMenuGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+  #buildMenuGrid .cmdbtn { width: 100%; min-width: 0; height: 94px; }
+  @media (max-width: 1100px), (pointer: coarse) {
     #topbar { right: 8px; gap: 8px; padding: 5px 7px; font-size: 12px; }
     .res { min-width: 44px; gap: 3px; }
     #myname { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +79,7 @@
     #bottombar { left: 4px; right: 4px; bottom: 4px; height: 196px; flex-direction: column; gap: 5px; padding: 5px; }
     #selinfo { width: 100%; min-width: 0; height: 34px; flex: 0 0 34px; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; padding: 4px 6px; }
     #selinfo .selrow { display: inline-flex; flex-wrap: nowrap; margin: 0 0 0 6px; }
-    #commands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 68px; gap: 5px; width: 100%; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; align-content: start; padding: 0; }
+    #commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); grid-auto-rows: 68px; gap: 5px; width: 100%; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; align-content: start; padding: 0; }
     .cmdbtn { min-width: 0; width: 100%; height: 68px; padding: 5px 7px; font-size: 12px; gap: 2px; }
     .cmdbtn .cost { font-size: 10px; gap: 4px; flex-wrap: wrap; }
     .cmdbtn .hk { top: 2px; right: 4px; font-size: 9px; }
@@ -195,6 +197,14 @@ let wakeLock = null;
 let wakeLockPending = false;
 let wakeLockEnabled = localStorage.getItem('miniaoe-wake-lock') !== '0';
 let wakeLockWarningShown = false;
+let wakeFallbackPending = false;
+let wakeFallbackActive = false;
+let wakeFallbackVideoActive = false;
+let wakeFallbackVideo = null;
+let wakeFallbackStream = null;
+let wakeFallbackTimer = null;
+let wakeFallbackAudio = null;
+let wakeFallbackOscillator = null;
 
 let prevSnap = null;
 let curSnap = null;
@@ -494,25 +504,141 @@ function hideBanner() {
   document.getElementById('banner').classList.add('hidden');
 }
 
+function stopWakeFallback() {
+  wakeFallbackActive = false;
+  wakeFallbackVideoActive = false;
+  if (wakeFallbackTimer) {
+    clearInterval(wakeFallbackTimer);
+    wakeFallbackTimer = null;
+  }
+  if (wakeFallbackVideo) {
+    wakeFallbackVideo.pause();
+    wakeFallbackVideo.srcObject = null;
+  }
+  if (wakeFallbackStream) {
+    for (const track of wakeFallbackStream.getTracks()) track.stop();
+    wakeFallbackStream = null;
+  }
+  if (wakeFallbackOscillator) {
+    try { wakeFallbackOscillator.stop(); } catch (e) {}
+    wakeFallbackOscillator = null;
+  }
+  if (wakeFallbackAudio) {
+    try {
+      const closing = wakeFallbackAudio.close();
+      if (closing && closing.catch) closing.catch(() => {});
+    } catch (e) {}
+    wakeFallbackAudio = null;
+  }
+  updateWakeLockButton();
+}
+
+async function startWakeFallback() {
+  if (wakeFallbackActive || wakeFallbackPending || !wakeLockEnabled || !connected || gameScreen !== 'playing') {
+    updateWakeLockButton();
+    return;
+  }
+  wakeFallbackPending = true;
+  let videoActive = false;
+  let audioActive = false;
+  try {
+    const fallbackCanvas = document.createElement('canvas');
+    fallbackCanvas.width = 32;
+    fallbackCanvas.height = 32;
+    const fallbackCtx = fallbackCanvas.getContext('2d');
+    let frame = 0;
+    const draw = () => {
+      frame++;
+      fallbackCtx.fillStyle = frame % 2 ? '#000000' : '#ffffff';
+      fallbackCtx.fillRect(0, 0, 32, 32);
+      fallbackCtx.fillStyle = frame % 2 ? '#ffffff' : '#000000';
+      fallbackCtx.fillRect(frame % 32, 0, 1, 1);
+    };
+    draw();
+    const capture = fallbackCanvas.captureStream || fallbackCanvas.mozCaptureStream;
+    if (capture) {
+      wakeFallbackStream = capture.call(fallbackCanvas, 2);
+      if (!wakeFallbackVideo) {
+        wakeFallbackVideo = document.createElement('video');
+        wakeFallbackVideo.muted = true;
+        wakeFallbackVideo.defaultMuted = true;
+        wakeFallbackVideo.loop = true;
+        wakeFallbackVideo.playsInline = true;
+        wakeFallbackVideo.setAttribute('playsinline', '');
+        wakeFallbackVideo.setAttribute('webkit-playsinline', '');
+        wakeFallbackVideo.setAttribute('muted', '');
+        wakeFallbackVideo.setAttribute('aria-hidden', 'true');
+        wakeFallbackVideo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:0;';
+        document.body.appendChild(wakeFallbackVideo);
+      }
+      wakeFallbackVideo.srcObject = wakeFallbackStream;
+      await wakeFallbackVideo.play();
+      videoActive = !wakeFallbackVideo.paused;
+      wakeFallbackTimer = setInterval(draw, 500);
+    }
+  } catch (e) {
+    videoActive = false;
+    if (wakeFallbackStream) {
+      for (const track of wakeFallbackStream.getTracks()) track.stop();
+      wakeFallbackStream = null;
+    }
+    if (wakeFallbackTimer) {
+      clearInterval(wakeFallbackTimer);
+      wakeFallbackTimer = null;
+    }
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      wakeFallbackAudio = new AudioCtx();
+      if (wakeFallbackAudio.state === 'suspended') await wakeFallbackAudio.resume();
+      wakeFallbackOscillator = wakeFallbackAudio.createOscillator();
+      const gain = wakeFallbackAudio.createGain();
+      gain.gain.value = 0.00001;
+      wakeFallbackOscillator.frequency.value = 60;
+      wakeFallbackOscillator.connect(gain);
+      gain.connect(wakeFallbackAudio.destination);
+      wakeFallbackOscillator.start();
+      audioActive = wakeFallbackAudio.state === 'running';
+    }
+  } catch (e) {
+    audioActive = false;
+  }
+  wakeFallbackPending = false;
+  if (!wakeLockEnabled || !connected || gameScreen !== 'playing') {
+    stopWakeFallback();
+    return;
+  }
+  wakeFallbackVideoActive = videoActive;
+  wakeFallbackActive = videoActive || audioActive;
+  if (!wakeFallbackActive) {
+    stopWakeFallback();
+    if (!wakeLockWarningShown) {
+      wakeLockWarningShown = true;
+      addFeedItem('🔆 Weder Wake Lock noch Video/Audio-Fallback sind verfügbar. Bitte aktuellen Browser und HTTPS verwenden oder 🔆 nach einer Berührung erneut antippen.', 1);
+    }
+  } else if (!wakeLockWarningShown) {
+    wakeLockWarningShown = true;
+    addFeedItem('📹 Wake Lock ist nicht verfügbar – lokaler Video/Audio-Fallback läuft. Bei iOS-Energiesparmodus kann der Bildschirm trotzdem abdunkeln.', 1);
+  }
+  updateWakeLockButton();
+}
+
 function updateWakeLockButton() {
   const btn = document.getElementById('btnWakeLock');
   if (!btn) return;
-  btn.classList.toggle('active', wakeLockEnabled && !!wakeLock);
-  btn.textContent = !wakeLockEnabled ? '🌙' : wakeLock ? '🔆' : '📵';
-  btn.title = !wakeLockEnabled ? 'Wake Lock ist aus' : wakeLock ? 'Bildschirm bleibt wach' : 'Wake Lock nicht aktiv – antippen zum Aktivieren';
+  btn.classList.toggle('active', wakeLockEnabled && (!!wakeLock || wakeFallbackActive));
+  btn.textContent = !wakeLockEnabled ? '🌙' : wakeLock ? '🔆' : wakeFallbackActive ? (wakeFallbackVideoActive ? '📹' : '🔈') : '📵';
+  btn.title = !wakeLockEnabled ? 'Wake Lock ist aus' : wakeLock ? 'Wake Lock aktiv' : wakeFallbackActive ? 'Video/Audio-Fallback aktiv – browserabhängig' : 'Wake Lock nicht aktiv – antippen zum Aktivieren';
 }
 
 async function requestWakeLock() {
-  if (!wakeLockEnabled || gameScreen !== 'playing' || document.visibilityState === 'hidden' || wakeLock || wakeLockPending) {
+  if (!wakeLockEnabled || gameScreen !== 'playing' || document.visibilityState === 'hidden' || wakeLock || wakeFallbackActive || wakeLockPending || wakeFallbackPending) {
     updateWakeLockButton();
     return;
   }
   if (!navigator.wakeLock) {
-    if (!wakeLockWarningShown) {
-      wakeLockWarningShown = true;
-      addFeedItem('🔆 Wake Lock wird von diesem Browser/Verbindung nicht unterstützt. Für iPhone/iPad ggf. aktuelle iOS-Version und HTTPS verwenden; über 🔆 erneut versuchen.', 1);
-    }
-    updateWakeLockButton();
+    await startWakeFallback();
     return;
   }
   wakeLockPending = true;
@@ -529,10 +655,7 @@ async function requestWakeLock() {
     });
   } catch (e) {
     wakeLock = null;
-    if (!wakeLockWarningShown) {
-      wakeLockWarningShown = true;
-      addFeedItem('🔆 Wake Lock wurde vom Browser abgelehnt. Bitte 🔆 antippen; manche Browser verlangen HTTPS oder eine direkte Berührung.', 1);
-    }
+    await startWakeFallback();
   } finally {
     wakeLockPending = false;
     updateWakeLockButton();
@@ -542,7 +665,9 @@ async function requestWakeLock() {
 function releaseWakeLock() {
   const lock = wakeLock;
   wakeLock = null;
+  wakeFallbackPending = false;
   if (lock) lock.release().catch(() => {});
+  stopWakeFallback();
   updateWakeLockButton();
 }
 
@@ -718,21 +843,22 @@ function toggleHelp() {
       <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl · Shift = hinzufügen</span>
       <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q–Y / U</b><span>Buttons unten auslösen · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
+      <b>Q–Y / U</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
       <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
+      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen sechs Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
       <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
       <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
       <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich.</span>
-      <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Wird nach Tab-Wechsel erneuert. Manche Browser erlauben es nur unter HTTPS oder localhost; 📵 bedeutet nicht aktiv.</span>
+      <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Ist die API nicht verfügbar, startet ein lokaler Video/Audio-Fallback: 📹 = Video aktiv, 🔈 = Audio aktiv, 📵 = kein Schutz aktiv. Der Fallback funktioniert auch über HTTP, aber iOS-Energiesparmodus kann weiterhin abdunkeln.</span>
       <b>↻ / 🏁</b><span>Nur Host: ↻ startet für alle neu zurück in der Lobby, 🏁 beendet die aktuelle Partie für alle mit einer Meldung.</span>
     </div>
     <h2>Tipps</h2>
     <ul>
-      <li>📦 <b>Silo:</b> Mit Dorfbewohnern unten „Silo bauen“ (U) auswählen und nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
+      <li>📦 <b>Silo:</b> Mit Dorfbewohnern unten „Silo bauen“ (U) oder im Menü 🏗️ / G auswählen und nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
       <li>⬆ <b>Stufen:</b> In der Basis entwickelst du dich weiter. Stufe 2 schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei; Stufe 3 schaltet Rammböcke und Rüstung frei. Alle Spieler erhalten eine Meldung.</li>
       <li>🐴 <b>Stall</b> bildet Reiter aus. Die <b>Werkstatt</b> bildet ab Stufe 2 Katapulte und ab Stufe 3 Rammböcke mit hohem Schaden gegen Mauern und Gebäude aus.</li>
       <li>🧱 <b>Mauern</b> blockieren alle Einheiten. <b>Tore</b> lassen nur eigene Einheiten durch; eigene Einheiten suchen bei Bewegungsbefehlen automatisch den nächsten Durchlass.</li>
@@ -836,6 +962,43 @@ function addTrainButton(bar, b, unitType, hotkey) {
   }
   btn.onclick = () => {
     send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
+    sound.click();
+  };
+  bar.appendChild(btn);
+}
+
+function showBuildMenu() {
+  if (!anyVillagerSelected()) {
+    showError('Wähle zuerst Dorfbewohner aus.');
+    return;
+  }
+  const p = me();
+  const types = [1, 2, 5, 3, 4, 6];
+  const items = types.map((type) => {
+    const def = BUILDING_DEFS[type];
+    const locked = def.stage && (!p || (p.stage || 1) < def.stage);
+    const affordable = canAfford(def.cost);
+    const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : 'Auswählen';
+    return `<button class="cmdbtn" data-build="${type}" ${locked || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : 'U'}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
+  }).join('');
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle Gebäude</h1><p>Auswahl mit Dorfbewohnern · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
+  overlayEl.querySelectorAll('[data-build]').forEach((btn) => {
+    btn.onclick = () => {
+      overlayEl.classList.add('hidden');
+      startPlacement(Number(btn.dataset.build));
+      sound.click();
+    };
+  });
+  document.getElementById('btnCloseBuildMenu').onclick = () => overlayEl.classList.add('hidden');
+}
+
+function addBuildMenuButton(bar) {
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  btn.innerHTML = '<span class="hk">G</span><b>🏗️ Alle Gebäude</b><span style="font-size:11px;opacity:.85">Große Übersicht mit allen Kosten</span>';
+  btn.onclick = () => {
+    showBuildMenu();
     sound.click();
   };
   bar.appendChild(btn);
@@ -1003,6 +1166,7 @@ function updateButtons() {
     const units = [...selectedUnits].map((id) => curSnap.units.get(id)).filter(Boolean);
     const villagers = units.filter((u) => u.type === 0);
     if (villagers.length > 0) {
+      addBuildMenuButton(bar);
       addBuildButton(bar, 1, 'Q');
       addBuildButton(bar, 2, 'E');
       addBuildButton(bar, 5, 'R');
@@ -1616,8 +1780,15 @@ window.addEventListener('keydown', (e) => {
     updateSelInfo();
     return;
   }
+  if (!overlayEl.classList.contains('hidden') && document.getElementById('buildMenuGrid') && BUTTON_HOTKEYS[e.code] !== undefined) {
+    const btns = overlayEl.querySelectorAll('#buildMenuGrid [data-build]');
+    const btn = btns[BUTTON_HOTKEYS[e.code]];
+    if (btn && !btn.disabled) btn.click();
+    return;
+  }
   if (gameScreen !== 'playing' || !overlayHidden) return;
   if (e.code === 'Space') centerOnBase();
+  else if (e.code === 'KeyG') showBuildMenu();
   else if (e.code === 'KeyB') startPlacement(1);
   else if (e.code === 'KeyH' || e.code === 'F1') {
     e.preventDefault();
