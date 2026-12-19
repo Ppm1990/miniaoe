@@ -96,7 +96,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 ## Spielregeln und Entwicklung
 
-1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 400 Holz / 400 Nahrung / 200 Gold / 200 Stein / 50 Eisen.
+1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
 3. **Stufe 2 – Dorf** schaltet Werkstatt, Katapulte, Werkzeug und Waffen frei.
 4. **Stufe 3 – Burg** schaltet Rammböcke und Rüstung frei.
