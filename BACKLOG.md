@@ -60,6 +60,35 @@
 
 ## Optionale nächste Ideen
 
+### Wege-Optik nach Entwicklungsstufe
+
+- **Stufe 1:** brauner Erdweg mit unregelmäßigen Rändern und kleinen Erdspuren.
+- **Stufe 2:** heller Schotterweg mit sichtbaren Steinchen.
+- **Ab Stufe 3:** gepflasterter Weg mit regelmäßigen Steinen und klaren Rändern.
+- Zunächst **rein kosmetisch**: Tempo, Routing und Kosten bleiben unverändert. Bestehende Wege dürfen mit der aktuellen Stufe mitwachsen, damit der Fortschritt im ganzen Dorf sichtbar wird.
+
+### Strukturierte Platzierung im Bauraster
+
+- Die aktuelle freie Platzierung mit 10er-Schritten und zusätzlichem Abstandspuffer durch ein **optionales 40er-Raster** ergänzen; freies Platzieren soll als Alternative erhalten bleiben.
+- Einfache **1×1-, 2×2- und 3×3-Grundflächen** mit grüner/roter Kästchenvorschau einführen. Als erster Schritt Häuser auf eine einheitliche 2×2-Grundfläche standardisieren.
+- Client und Server müssen dieselben Rasterregeln verwenden: direkte Nachbarschaft ist erlaubt, Überlappungen werden verständlich abgelehnt.
+
+### Grafik-Überarbeitung für vorhandene Gebäude
+
+- **Schafweide:** stabilerer Holzzaun mit Tor und kleinem Unterstand, grasende Schafe mit Kopf, Beinen und kleinen Bewegungen; passive Nahrung bleibt unverändert.
+- **Bienenstock:** Holzbeute mit Dach, Flugloch und Landebrett, dazu kleine Bienen und Blumen; passive Nahrung bleibt unverändert.
+- **Dorfplatz** (als „Marktplatz“ bezeichnet): gepflasterte Platzoptik mit Flagge, Bänken und Blumen. Weiterhin ohne eigene Markt- oder Handelsfunktion.
+
+### Dekoelemente mit Funktion – konkrete Vorschläge
+
+- **Gemüsebeet:** passiv +4 Nahrung pro Minute.
+- **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
+- **Laternenpfahl:** +160 Sicht ohne Angriff.
+- **Spielplatz mit Schaukel:** wartende Dorfbewohner regenerieren außerhalb von Kämpfen +1 LP/s im kleinen, sichtbaren Umkreis.
+- **Vogelscheuche:** +10 % Feld-Ernte im Umkreis, ohne Stapelung.
+- **Blumenbeet:** +10 % Ertrag eines Bienenstocks im Umkreis, ohne Stapelung.
+- Erst nach einer kurzen Auswahl und Spielprobe zwei oder drei davon umsetzen. Jede Deko erhält genau eine verständliche Funktion und verwendet bestehende Rohstoffe ohne neue Verwaltung.
+
 ### Sichtbare Feld-Verbesserung
 
 - Eine optionale Aufwertung mit deutlich erkennbarem Wechsel der Feldgrafik.
@@ -80,7 +109,7 @@
 
 ## Derzeit nicht geplant
 
-- Marktplatz, Ressourcenhandel und Tribute
+- Eigener Marktplatz mit Handelsfunktion, Ressourcenhandel und Tribute; der vorhandene Dorfplatz bleibt handelsfrei
 - Weitere Änderungen am Solo- und Mehrspieler-Komfort außer dem umgesetzten freundlichen Koop-Modus
 - Große Zivilisations- und Technologiebäume
 - Kampagnen und Szenario-Editor
