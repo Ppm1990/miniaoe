@@ -112,6 +112,19 @@ async function main() {
     assert(modifierError, 'ungültiger Modifikator wurde nicht abgelehnt');
     console.log('  ok - nur der Host vergibt Minus, Normal und Plus pro Spieler');
 
+    c2.send({ t: 'friendly', friendly: true });
+    await new Promise((r) => setTimeout(r, 250));
+    const afterForeignFriendly = c1.messages.filter((m) => m.t === 'lobby').pop();
+    assert.strictEqual(afterForeignFriendly.friendly, false, 'Nicht-Host konnte den freundlichen Modus aktivieren');
+    c1.send({ t: 'friendly', friendly: true });
+    const friendlyLobby = await c1.waitFor((m) => m.t === 'lobby' && m.friendly === true);
+    assert(friendlyLobby, 'Freundlicher Modus wurde nicht im Lobby-Broadcast verbreitet');
+    const friendlyMessageCount = c1.messages.length;
+    c1.send({ t: 'friendly', friendly: false });
+    const normalLobby = await c1.waitFor((m) => m.t === 'lobby' && m.friendly === false && c1.messages.indexOf(m) >= friendlyMessageCount);
+    assert(normalLobby, 'Freundlicher Modus konnte nicht wieder deaktiviert werden');
+    console.log('  ok - nur der Host schaltet den freundlichen Modus in der Lobby um');
+
     c2.send({ t: 'start' });
     await new Promise((r) => setTimeout(r, 250));
     assert(!c2.messages.some((m) => m.t === 'state'), 'Nicht-Host konnte das Spiel starten');

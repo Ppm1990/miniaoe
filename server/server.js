@@ -68,6 +68,7 @@ function createApp(options = {}) {
       maxPlayers: config.maxPlayers,
       canStart: game.phase === 'lobby' && players.length >= config.minPlayers,
       canSolo: game.phase === 'lobby' && players.length === 1,
+      friendly: !!game.friendly,
       resourceModifiers: config.resourceModifiers,
       players: players.map((p) => ({
         id: p.id,
@@ -128,6 +129,14 @@ function createApp(options = {}) {
       } else if (msg.t === 'modifier') {
         if (playerId == null || playerId !== hostId() || game.phase !== 'lobby') return;
         const err = Game.setResourceModifier(game, Number(msg.playerId), msg.modifier);
+        if (err) {
+          send(conn, { t: 'error', msg: err });
+          return;
+        }
+        broadcastLobby();
+      } else if (msg.t === 'friendly') {
+        if (playerId == null || playerId !== hostId() || game.phase !== 'lobby') return;
+        const err = Game.setFriendlyMode(game, msg.friendly === true);
         if (err) {
           send(conn, { t: 'error', msg: err });
           return;

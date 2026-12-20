@@ -22,7 +22,10 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – als große Pop-ups mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
 - **Zivilisation zum Aufbauen**: Felder, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine und Denkmal
 - **Gebäude reparieren** mit Dorfbewohnern, sichtbaren Kosten und Schmieden-Bonus
-- **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; Wege sind 75 % schneller und die Routenberechnung wählt automatisch die zeitsparendere Variante
+- **Ein Ausbau für jedes Gebäude** mit genau einer verständlichen Zusatzfunktion, goldenem Stern und Kosten direkt am ausgewählten Gebäude
+- **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
+- **Wege mit 75 % Tempo-Plus** und automatischer Routenwahl; der Ausbau „Fester Fahrweg“ steigert einzelne Segmente auf +125 %
+- **Freundlicher Koop-Modus** auf Host-Wunsch: alle Spieler bauen mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde
 - **Ninjas ab Stufe 3**: freie Platzierung nach der Ausbildung, bei Bewegung sichtbar und im Stillstand für Gegner unsichtbar
 - **Verschiebbares Befehlsfeld**: einklappbar, per Griff verschiebbar und bei einer Auswahl automatisch wieder geöffnet
 - **Sichtbare Ernte**: ein kurzer Ring bestätigt das Sammeln; blockierender Wald wird bei der Wegfindung umlaufen
@@ -165,7 +168,32 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 
 **Reparatur:** Eigene beschädigte Gebäude auswählen und „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Kosten werden entsprechend der tatsächlich reparierten HP aus den Baukosten berechnet. Der Button schickt den nächstgelegenen Dorfbewohner; mit ausgewählten Dorfbewohnern können auch mehrere reparieren.
 
-**Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Eine Vorschau zeigt alle Segmente und die Gesamtkosten. Der Server prüft die gesamte Strecke atomar; ungültige Strecken bauen nichts und kosten nichts. Bis zu 200 Segmente pro Auftrag sind möglich.
+**Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
+
+### Gebäude-Ausbauten
+
+Jedes fertige eigene Gebäude kann genau einmal ausgebaut werden. Die Kosten und die Entwicklungsstufe zeigt der Button am Gebäude. Ein goldener Stern markiert den aktiven Ausbau; beim Abriss werden 25 % der Ausbau-Kosten erstattet.
+
+| Gebäude | Ausbau und Wirkung |
+|---|---|
+| Basis | **Schnelle Lehre:** neue Dorfbewohner 10 % schneller |
+| Kaserne, Stall, Werkstatt | **Trainingsplatz / Pferdegeschirr / Präzisionswerkzeug:** neue Aufträge 10 % schneller |
+| Mauer, Tor | **Verstärkte Mauer / Verstärktes Tor:** +20 % maximale HP |
+| Silo | **Sortierregal:** +5 Traglast, gleiche Silos stapeln nicht |
+| Turm | **Schärfere Pfeile:** +10 % Schaden |
+| Feld | **Fruchtbare Erde:** +25 % Ernte, zusätzlich zur Windmühle |
+| Windmühle | **Effiziente Flügel:** +65 % statt +50 % Feld-Bonus |
+| Haus | **Zusätzliche Kammer:** +7 statt +5 Einheitenlimit |
+| Weg | **Fester Fahrweg:** +125 % statt +75 % Tempo |
+| Brunnen | **Klares Quellwasser:** 3 statt 2 LP/s |
+| Bienenstock | **Blütenpracht:** +9 statt +6 Nahrung/min |
+| Aussichtsturm | **Weitblick:** 650 statt 520 Sicht |
+| Dorfplatz | **Festplatz:** +40 % statt +25 % Arbeitstempo |
+| Schmiede | **Härterer Stahl:** +10 % Reparaturtempo, insgesamt +65 % |
+| Sägewerk | **Scharfe Sägen:** +60 % statt +50 % Holzernte |
+| Mine | **Tiefenschacht:** +60 % statt +50 % Stein-/Eisenernte |
+| Denkmal | **Goldenes Denkmal:** +15 statt +10 Einheitenlimit |
+| Schafweide | **Kleeweide:** +21 statt +15 Nahrung/min |
 
 ### Spielstile: Qualität oder Quantität
 
@@ -183,6 +211,12 @@ Ab Entwicklungsstufe 2 wählst du in deiner fertigen Basis **einmal kostenlos** 
 - Verbündete teilen ihre Sicht, können sich weder direkt noch automatisch oder durch Flächenschaden angreifen und können die Tore des Partners passieren.
 - **Rohstoffe, Einheiten und Gebäude bleiben jeweils eigen.** Es gibt keine gemeinsame Steuerung oder Ressourcenkasse.
 - Das letzte überlebende Bündnis gewinnt gemeinsam. Bündnisse bleiben nach einem Neustart in der Lobby erhalten und können dort von jedem Partner über **„Bündnis lösen“** beendet werden; der Spielstil wird für die neue Partie zurückgesetzt.
+
+### Freundlicher Koop-Modus
+
+- Der Host schaltet **„🤝 Freundlicher Modus“** in der Lobby ein oder aus; die Einstellung bleibt nach einem Neustart erhalten.
+- Alle Spieler sind unabhängig von einzelnen Bündnissen miteinander freundschaftlich verbunden und teilen die Sicht.
+- Angriffe, automatische Zielsuche, Turmschaden und Katapult-Beschuss verursachen keinen Schaden. Es gibt keine automatische Siegesrunde; der Host beendet oder startet die gemeinsame Bauphase neu.
 
 ### Stufen- und Upgrade-Kosten
 
@@ -283,7 +317,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, Ninja-Tarnung inklusive Flächenschaden, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur mit Kosten und Schmieden-Bonus, Brunnen-Heilung und Kampfschutz, Bienenstock und Schafweide, große Sammelradien ohne Stapelung, rohstoffspezifische Ablage, atomarer Mauer-/Weg-Streckenbau inklusive langer Warteschlangen, Weg-Tempo und nachweislich schnellere Umwege, Aussichtsturm-Sicht, alle übrigen Spielsysteme sowie Client-Syntax, Definitionsabgleich, Drag-Gesamtaufträge, Reparatur-Button, alle zwanzig Gebäude im Baumenü und der HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 21 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle zwanzig Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
@@ -296,4 +330,4 @@ Getestet werden unter anderem Spielstile und Bündnisse, Ninja-Tarnung inklusive
 
 ## Weitere Planung
 
-Die umgesetzten Dorf-Funktionen und die nächsten optionalen Ideen stehen im [Backlog](BACKLOG.md). Nach diesem großen Dorfbau-Update stehen **Spielprobe und Balance** im Vordergrund. Markt/Handel und Änderungen am Solo-/Mehrspieler-Komfort bleiben ausgeschlossen.
+Die umgesetzten Dorf-Funktionen und die nächsten optionalen Ideen stehen im [Backlog](BACKLOG.md). Nach dem Komfort- und Ausbau-Update stehen **Spielprobe und Balance** im Vordergrund. Markt/Handel bleiben ausgeschlossen; weitere Änderungen am Solo-/Mehrspieler-Komfort sind außer dem umgesetzten freundlichen Modus nicht geplant.

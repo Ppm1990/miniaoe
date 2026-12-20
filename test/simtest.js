@@ -1828,6 +1828,272 @@ test('Aussichtsturm: große Sicht ohne Angriffsfunktion', () => {
   assert.strictEqual(tower.complete, true);
 });
 
+function comfortGame(overrides = {}) {
+  const game = makeGame(2, { startingStage: 5, fogEnabled: false, ...overrides });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  fillResources(p1);
+  return { game, p1, p2, base1, base2 };
+}
+
+function putComfortResource(game, type, x, y, amount) {
+  const def = CONFIG.resourceTypes[type];
+  const id = game.nextId++;
+  game.resources.set(id, { id, type, x, y, radius: def.radius, amount, maxAmount: amount, yields: def.yields });
+  return id;
+}
+
+test('Freundlicher Modus: alle spielen zusammen ohne Angriff, Beschuss oder automatische Siegesrunde', () => {
+  const game = makeGame(3, { fogEnabled: true });
+  const [p1, p2, p3] = players(game);
+  Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
+  Game.handleAllianceCommand(game, p2.id, { action: 'accept' });
+  assert.strictEqual(Game.setFriendlyMode(game, true), null);
+  assert.strictEqual(Game.startGame(game), null);
+  assert.strictEqual(game.friendly, true);
+  assert(!game.events.some((e) => String(e[2]).includes('gemeinsamer Sieg')), 'Freundlicher Modus kündigte einen automatischen Sieg an');
+  game.units.clear();
+  game.resources.clear();
+  const attacker = Game.createUnit(game, p1.id, 'swordsman', 1000, 1000);
+  const ally = Game.createUnit(game, p2.id, 'swordsman', 1015, 1000);
+  const third = Game.createUnit(game, p3.id, 'swordsman', 1030, 1000);
+  ally.order = { type: 'idle', hold: true };
+  third.order = { type: 'idle', hold: true };
+  attacker.order = { type: 'idle', hold: true };
+  assert(Game.handleCommand(game, p1.id, { t: 'attack', ids: [attacker.id], targetId: ally.id }).includes('keine Angriffe'));
+  const catapult = Game.createUnit(game, p1.id, 'catapult', 950, 1000);
+  assert(Game.handleCommand(game, p1.id, { t: 'bombard', ids: [catapult.id], x: 1015, y: 1000 }).includes('keinen Beschuss'));
+  run(game, 1);
+  assert.strictEqual(ally.hp, ally.maxHp, 'Im freundlichen Modus wurde eine Einheit beschädigt');
+  assert.strictEqual(third.hp, third.maxHp);
+  assert.strictEqual(game.phase, 'playing', 'Freundliche Runde endete automatisch');
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.friendly, true);
+  assert(snapshot.units.some((u) => u[1] === p2.id) && snapshot.units.some((u) => u[1] === p3.id), 'Gemeinsame Sicht fehlt im freundlichen Modus');
+  Game.resetToLobby(game);
+  assert.strictEqual(game.friendly, true, 'Freundlicher Modus blieb nach Neustart nicht erhalten');
+  assert.strictEqual(Game.setFriendlyMode(game, false), null);
+  assert.strictEqual(game.friendly, false);
+});
+
+test('Streckenbau: kleine Hindernisse werden erst nach erfolgreicher Prüfung abgeräumt', () => {
+  const { game, p1 } = comfortGame();
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  const berry = putComfortResource(game, 'berry', 1040, 1000, 120);
+  const tree = putComfortResource(game, 'tree', 1080, 1000, 200);
+  const foodBefore = p1.food;
+  const woodBefore = p1.wood;
+  const stoneBefore = p1.stone;
+  const points = [{ x: 1000, y: 1000 }, { x: 1040, y: 1000 }, { x: 1080, y: 1000 }];
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'road', points }), null);
+  assert(!game.resources.has(berry) && !game.resources.has(tree), 'Kleine Hindernisse wurden nicht entfernt');
+  assert.strictEqual(p1.food, foodBefore + 120, 'Beeren wurden nicht gutgeschrieben');
+  assert.strictEqual(p1.wood, woodBefore + 200, 'Holz wurde nicht gutgeschrieben');
+  assert.strictEqual(p1.stone, stoneBefore - 3);
+  assert.strictEqual([...game.buildings.values()].filter((b) => b.type === 'road').length, 3);
+  const blockedBerry = putComfortResource(game, 'berry', 1200, 1200, 80);
+  Game.createBuilding(game, p1.id, 'wall', 1240, 1200, true);
+  const foodBeforeInvalid = p1.food;
+  const error = Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'road', points: [{ x: 1200, y: 1200 }, { x: 1240, y: 1200 }] });
+  assert(error, 'Gebäudekollision wurde akzeptiert');
+  assert(game.resources.has(blockedBerry), 'Hindernis wurde trotz ungültiger Gesamtstrecke entfernt');
+  assert.strictEqual(p1.food, foodBeforeInvalid, 'Ungültige Strecke hat Rohstoffe gutgeschrieben');
+  const forest = putComfortResource(game, 'forest', 1300, 1300, 600);
+  assert(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'road', points: [{ x: 1300, y: 1300 }] }).includes('Ressourcen'));
+  assert(game.resources.has(forest), 'Dichter Wald wurde fälschlich abgeräumt');
+});
+
+test('Gebäude-Ausbauten: jedes Gebäude kaufen, Snapshot und Rückerstattung', () => {
+  const { game, p1, p2 } = comfortGame();
+  assert.deepStrictEqual(Object.keys(CONFIG.buildingUpgrades).sort(), Object.keys(CONFIG.buildingTypes).sort());
+  let index = 0;
+  let first = null;
+  for (const type of Object.keys(CONFIG.buildingTypes)) {
+    const b = Game.createBuilding(game, p1.id, type, 800 + (index % 5) * 160, 800 + Math.floor(index / 5) * 160, true);
+    if (!first) first = b;
+    fillResources(p1);
+    const err = Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: b.id });
+    assert.strictEqual(err, null, type + ': ' + err);
+    assert.strictEqual(b.upgraded, true, type + ' wurde nicht ausgebaut');
+    assert(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: b.id }).includes('bereits'));
+    const snapshotBuilding = Game.buildSnapshot(game, p1.id).buildings.find((item) => item[0] === b.id);
+    assert.strictEqual(snapshotBuilding[10], 1, type + ' fehlt im Snapshot');
+    index++;
+  }
+  assert(Game.handleCommand(game, p2.id, { t: 'upgradeBuilding', buildingId: first.id }).includes('nicht gefunden'));
+  p1.stage = 1;
+  const locked = Game.createBuilding(game, p1.id, 'house', 1600, 1600, true);
+  assert(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: locked.id }).includes('Stufe 2'));
+  p1.stage = 5;
+  const incomplete = Game.createBuilding(game, p1.id, 'house', 1700, 1600, false);
+  assert(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: incomplete.id }).includes('noch nicht fertig'));
+  const refundGame = comfortGame();
+  const apiary = Game.createBuilding(refundGame.game, refundGame.p1.id, 'apiary', 1000, 1000, true);
+  refundGame.p1.wood = 100;
+  refundGame.p1.food = 100;
+  assert.strictEqual(Game.handleCommand(refundGame.game, refundGame.p1.id, { t: 'upgradeBuilding', buildingId: apiary.id }), null);
+  assert.strictEqual(refundGame.p1.wood, 40);
+  assert.strictEqual(refundGame.p1.food, 50);
+  refundGame.p1.wood = 0;
+  refundGame.p1.food = 0;
+  assert.strictEqual(Game.handleCommand(refundGame.game, refundGame.p1.id, { t: 'demolish', buildingId: apiary.id }), null);
+  assert.strictEqual(refundGame.p1.wood, 25, 'Ausbau-Kosten wurden nicht anteilig erstattet');
+  assert.strictEqual(refundGame.p1.food, 12);
+});
+
+test('Gebäude-Ausbauten: Training, HP und Einheitenlimit wirken', () => {
+  const { game, p1 } = comfortGame();
+  const training = [
+    ['base', 'villager'],
+    ['barracks', 'swordsman'],
+    ['stable', 'cavalry'],
+    ['workshop', 'catapult'],
+  ];
+  training.forEach(([buildingType, unitType], index) => {
+    const b = Game.createBuilding(game, p1.id, buildingType, 800 + index * 200, 800, true);
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: b.id }), null);
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: b.id, unitType }), null);
+    assert(Math.abs(b.queue[0].total - CONFIG.unitTypes[unitType].trainTime * 0.9) < 0.0001, buildingType + ' trainiert nicht schneller');
+  });
+  for (const type of ['wall', 'gate']) {
+    const b = Game.createBuilding(game, p1.id, type, 1000, 1200, true);
+    const oldMax = b.maxHp;
+    b.hp = 100;
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: b.id }), null);
+    assert.strictEqual(b.maxHp, Math.round(oldMax * 1.2), type + ' erhielt keine zusätzlichen HP');
+    assert.strictEqual(b.hp, 100 + (b.maxHp - oldMax), type + ' heilte nicht um den HP-Zuwachs');
+  }
+  const capBefore = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id).unitCap;
+  const house = Game.createBuilding(game, p1.id, 'house', 1200, 1200, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: house.id }), null);
+  const monument = Game.createBuilding(game, p1.id, 'monument', 1400, 1200, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: monument.id }), null);
+  const capAfter = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id).unitCap;
+  assert.strictEqual(capAfter, capBefore + 22, 'Haus-/Denkmal-Ausbauten verändern das Limit falsch');
+});
+
+test('Gebäude-Ausbauten: Ernte, Traglast, passive Nahrung und Heilung wirken', () => {
+  const measure = (nodeType, configure) => {
+    const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };
+    const { game, p1 } = comfortGame({ unitTypes });
+    let node;
+    let field = null;
+    if (nodeType === 'field') {
+      field = Game.createBuilding(game, p1.id, 'field', 1000, 1000, true);
+      node = game.resources.get(field.id);
+      node.amount = 1000;
+      node.maxAmount = 1000;
+    } else {
+      putComfortResource(game, nodeType, 1000, 1000, 1000);
+      node = [...game.resources.values()].find((r) => r.x === 1000 && r.y === 1000);
+    }
+    const villager = Game.createUnit(game, p1.id, 'villager', 1040, 1000);
+    villager.order = { type: 'gather', resourceId: node.id, phase: 'gather', yieldsType: node.yields };
+    configure(game, p1, node, field);
+    run(game, 5);
+    return 1000 - node.amount;
+  };
+  const upgrade = (game, p1, b) => assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: b.id }), null);
+  const fieldYield = measure('field', (game, p1, node, field) => {
+    upgrade(game, p1, field);
+    const windmill = Game.createBuilding(game, p1.id, 'windmill', 1200, 1000, true);
+    upgrade(game, p1, windmill);
+  });
+  assert(Math.abs(fieldYield - 57) < 0.001, 'Feld und Windmühle stapeln ihre Ausbauten falsch: ' + fieldYield);
+  const woodYield = measure('tree', (game, p1) => upgrade(game, p1, Game.createBuilding(game, p1.id, 'sawmill', 1200, 1000, true)));
+  assert(Math.abs(woodYield - 48) < 0.001, 'Sägewerk-Ausbau wirkt nicht: ' + woodYield);
+  const stoneYield = measure('stone', (game, p1) => upgrade(game, p1, Game.createBuilding(game, p1.id, 'mine', 1200, 1000, true)));
+  assert(Math.abs(stoneYield - 48) < 0.001, 'Stein-Ausbau wirkt nicht: ' + stoneYield);
+  const ironYield = measure('iron', (game, p1) => upgrade(game, p1, Game.createBuilding(game, p1.id, 'mine', 1200, 1000, true)));
+  assert(Math.abs(ironYield - 48) < 0.001, 'Eisen-Ausbau wirkt nicht: ' + ironYield);
+  const plazaYield = measure('tree', (game, p1) => upgrade(game, p1, Game.createBuilding(game, p1.id, 'plaza', 1000, 1400, true)));
+  assert(Math.abs(plazaYield - 42) < 0.001, 'Dorfplatz-Ausbau wirkt nicht: ' + plazaYield);
+  const carryMeasure = (upgraded) => {
+    const { game, p1 } = comfortGame();
+    putComfortResource(game, 'tree', 1000, 1000, 1000);
+    const silo = Game.createBuilding(game, p1.id, 'silo', 1200, 1000, true);
+    if (upgraded) upgrade(game, p1, silo);
+    const villager = Game.createUnit(game, p1.id, 'villager', 1040, 1000);
+    villager.carry = { type: 'wood', amount: 19.9 };
+    const node = [...game.resources.values()].find((r) => r.x === 1000 && r.y === 1000);
+    villager.order = { type: 'gather', resourceId: node.id, phase: 'gather', yieldsType: 'wood' };
+    Game.tick(game, 0.1);
+    return villager.carry.amount;
+  };
+  assert(Math.abs(carryMeasure(false) - 20) < 0.0001);
+  assert(Math.abs(carryMeasure(true) - 20.5) < 0.0001, 'Silo-Ausbau erhöht die Traglast nicht');
+  const { game, p1 } = comfortGame();
+  const apiary = Game.createBuilding(game, p1.id, 'apiary', 800, 800, true);
+  const pasture = Game.createBuilding(game, p1.id, 'pasture', 900, 800, true);
+  const well = Game.createBuilding(game, p1.id, 'well', 1000, 1000, true);
+  const patient = Game.createUnit(game, p1.id, 'swordsman', 1100, 1000);
+  patient.hp = 50;
+  upgrade(game, p1, apiary);
+  upgrade(game, p1, pasture);
+  upgrade(game, p1, well);
+  Game.createBuilding(game, p1.id, 'well', 1050, 1000, true);
+  p1.food = 0;
+  run(game, 1);
+  assert(Math.abs(p1.food - 0.5) < 0.0001, 'Passive Ausbauten liefern falsch: ' + p1.food);
+  assert(Math.abs(patient.hp - 53) < 0.0001, 'Brunnen-Ausbau heilt falsch: ' + patient.hp);
+});
+
+test('Gebäude-Ausbauten: Sicht, Turmschaden, Reparatur und Weg-Tempo wirken', () => {
+  const sight = comfortGame({ fogEnabled: true });
+  const enemy = Game.createUnit(sight.game, sight.p2.id, 'swordsman', 1300, 500);
+  enemy.order = { type: 'idle', hold: true };
+  const watchtower = Game.createBuilding(sight.game, sight.p1.id, 'watchtower', 700, 500, true);
+  assert(!Game.buildSnapshot(sight.game, sight.p1.id).units.some((u) => u[0] === enemy.id), 'Gegner war vor dem Ausbau sichtbar');
+  assert.strictEqual(Game.handleCommand(sight.game, sight.p1.id, { t: 'upgradeBuilding', buildingId: watchtower.id }), null);
+  assert(Game.buildSnapshot(sight.game, sight.p1.id).units.some((u) => u[0] === enemy.id), 'Aussichtsturm-Ausbau aktualisiert die Sicht nicht');
+  const combat = comfortGame();
+  const tower = Game.createBuilding(combat.game, combat.p1.id, 'tower', 1000, 1000, true);
+  const target = Game.createUnit(combat.game, combat.p2.id, 'swordsman', 1100, 1000);
+  target.order = { type: 'idle', hold: true };
+  assert.strictEqual(Game.handleCommand(combat.game, combat.p1.id, { t: 'upgradeBuilding', buildingId: tower.id }), null);
+  Game.tick(combat.game, 0.1);
+  assert(Math.abs(target.hp - (target.maxHp - 8.8)) < 0.0001, 'Turm-Ausbau erhöht den Schaden nicht um 10 %');
+  const repairMeasure = (upgraded) => {
+    const { game, p1 } = comfortGame();
+    const house = Game.createBuilding(game, p1.id, 'house', 1000, 1000, true);
+    house.hp = 100;
+    const smithy = Game.createBuilding(game, p1.id, 'smithy', 1200, 1000, true);
+    if (upgraded) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: smithy.id }), null);
+    const villager = Game.createUnit(game, p1.id, 'villager', 1080, 1000);
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'repair', buildingId: house.id, ids: [villager.id] }), null);
+    run(game, 3);
+    return house.hp;
+  };
+  const normalRepair = repairMeasure(false);
+  const steelRepair = repairMeasure(true);
+  assert(steelRepair > normalRepair + 3, 'Härterer Stahl beschleunigt die Reparatur nicht');
+  const roadMeasure = (upgraded) => {
+    const { game, p1 } = comfortGame();
+    for (let x = 1000; x <= 2000; x += 40) {
+      const road = Game.createBuilding(game, p1.id, 'road', x, 1000, true);
+      if (upgraded) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: road.id }), null);
+    }
+    const villager = Game.createUnit(game, p1.id, 'villager', 1000, 1000);
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: [villager.id], x: 2000, y: 1000 }), null);
+    for (let step = 1; step <= 200; step++) {
+      Game.tick(game, 0.1);
+      if (villager.order.type === 'idle') return step;
+    }
+    return -1;
+  };
+  const normalRoad = roadMeasure(false);
+  const fastRoad = roadMeasure(true);
+  assert(normalRoad > 0 && fastRoad > 0, 'Eine Weg-Route erreichte ihr Ziel nicht');
+  assert(fastRoad < normalRoad - 5, 'Weg-Ausbau verkürzt die Reisezeit nicht: ' + fastRoad + ' gegen ' + normalRoad);
+});
+
 if (failures > 0) {
   console.error(failures + ' Simulationstest(s) fehlgeschlagen');
   process.exit(1);
