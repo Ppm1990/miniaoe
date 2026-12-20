@@ -162,6 +162,7 @@ const BUILDING_DEFS = {
   4: { key: 'workshop', name: 'Werkstatt', w: 80, h: 70, maxHp: 800, stage: 3, cost: { wood: 200, stone: 80, iron: 50 } },
   5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, stage: 3, cost: { stone: 15, wood: 10 } },
   6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, stage: 2, dropOff: true, cost: { wood: 120, stone: 40 } },
+  7: { key: 'tower', name: 'Turm', w: 50, h: 50, maxHp: 650, stage: 2, cost: { wood: 100, stone: 80 }, attackRange: 190, attackDamage: 8 },
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16 },
@@ -174,7 +175,7 @@ const RES_DEFS = {
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
 const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342'];
 const AGE_DEFS = {
-  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Werkzeug, Schnelle Füße und Größere Körbe' },
+  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Werkzeug, Schnelle Füße und Größere Körbe' },
   3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
   4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation und Waffen' },
   5: { name: 'Königreich', cost: { food: 700, wood: 600, gold: 450, stone: 350, iron: 220 }, unlocks: 'Einzelaufrüstung III und goldene Rüstungen' },
@@ -194,7 +195,7 @@ const UNIT_UPGRADE_DEFS = {
   armor: { name: 'Rüstung', icon: '🛡️', hpPerLevel: 0.15, costMultiplier: 1 },
   damage: { name: 'Angriff', icon: '⚔️', damagePerLevel: 0.2, costMultiplier: 1.25 },
 };
-const BUTTON_HOTKEYS = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU'];
+const BUTTON_HOTKEYS = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI'];
 const INTERP_DELAY = 110;
 
 const canvas = document.getElementById('game');
@@ -893,7 +894,7 @@ function toggleHelp() {
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
       <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
-      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen sechs Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
+      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen sieben Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
       <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
@@ -1036,13 +1037,13 @@ function showBuildMenu() {
     return;
   }
   const p = me();
-  const types = [1, 2, 5, 3, 4, 6];
+  const types = [1, 2, 5, 3, 4, 6, 7];
   const items = types.map((type) => {
     const def = BUILDING_DEFS[type];
     const locked = def.stage && (!p || (p.stage || 1) < def.stage);
     const affordable = canAfford(def.cost);
-    const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : 'Auswählen';
-    const hotkey = type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : 'U';
+    const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : def.attackRange ? '🏹 automatische Pfeilabwehr' : 'Auswählen';
+    const hotkey = type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : type === 6 ? 'U' : 'I';
     return `<button class="cmdbtn" data-build="${type}" data-hotkey="Key${hotkey}" ${locked || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
   }).join('');
   overlayEl.classList.remove('hidden');
@@ -1300,6 +1301,11 @@ function updateButtons() {
         info.className = 'hint';
         info.textContent = '📦 Dorfbewohner bringen Rohstoffe automatisch zur nächstgelegenen Basis oder zum nächstgelegenen Silo.';
         bar.appendChild(info);
+      } else if (b.type === 7) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '🏹 Der fertige Turm schießt automatisch auf nahe Gegner. Der grüne Kreis zeigt seine Reichweite.';
+        bar.appendChild(info);
       }
       addDemolishButton(bar, b);
       if (!b.complete) {
@@ -1322,6 +1328,7 @@ function updateButtons() {
       addBuildButton(bar, 3, 'T');
       addBuildButton(bar, 4, 'Y');
       addBuildButton(bar, 6, 'U');
+      addBuildButton(bar, 7, 'I');
     }
     addUnitUpgradeButtons(bar, units);
     addFormationButtons(bar, units);
@@ -1357,7 +1364,7 @@ function updateSelInfo() {
         `<b style="color:${owner ? owner.color : '#fff'}">${def.name}</b> (${owner ? escapeHtml(owner.name) : '?'})<br>HP ${Math.ceil(b.hp)}/${b.maxHp}` +
         (b.progress >= 0 ? `<br>Baustelle: ${b.progress}%` : '') +
         (b.queue.length ? `<br>Auftrag: ${b.queue.map((q) => UNIT_DEFS[q[0]].name + ' ' + q[1] + '%').join(', ')}` : '') +
-        (def.dropOff ? '<br><span style="opacity:.7">📦 Rohstoff-Abgabe</span>' : '<br><span style="opacity:.7">Unten: Aktionen und Abriss</span>') +
+        (def.dropOff ? '<br><span style="opacity:.7">📦 Rohstoff-Abgabe</span>' : def.attackRange ? `<br><span style="opacity:.7">🏹 ${def.attackDamage} Schaden · ${def.attackRange} Reichweite · automatisch</span>` : '<br><span style="opacity:.7">Unten: Aktionen und Abriss</span>') +
         ([0, 1, 3, 4].includes(b.type) ? '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>' : '');
       return;
     }
@@ -2339,6 +2346,37 @@ function drawHouse(b, def, color, roofColor) {
   }
 }
 
+function drawTower(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fillRect(x + 4, y + 14, def.w - 8, def.h - 14);
+  ctx.strokeStyle = '#616161';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 4, y + 14, def.w - 8, def.h - 14);
+  ctx.fillStyle = '#bdbdbd';
+  ctx.fillRect(x, y + 8, def.w, 12);
+  ctx.strokeRect(x, y + 8, def.w, 12);
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(x + i * (def.w / 5), y, def.w / 5 - 3, 10);
+    ctx.strokeRect(x + i * (def.w / 5), y, def.w / 5 - 3, 10);
+  }
+  ctx.fillStyle = shade(color, -10);
+  ctx.fillRect(x + 4, y + 18, def.w - 8, 5);
+  ctx.fillStyle = '#37474f';
+  ctx.fillRect(b.x - 3, y + 28, 6, 13);
+  ctx.fillRect(b.x - 6, y + 32, 12, 4);
+  ctx.strokeStyle = 'rgba(97,97,97,0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 5, y + 38);
+  ctx.lineTo(x + def.w - 5, y + 38);
+  ctx.moveTo(x + def.w / 2, y + 43);
+  ctx.lineTo(x + def.w / 2, y + def.h);
+  ctx.stroke();
+  drawFlag(b.x, y + 8, color, now, b.id);
+}
+
 function drawBuildings(view, now) {
   for (const b of view.buildings.values()) {
     const def = BUILDING_DEFS[b.type];
@@ -2488,6 +2526,8 @@ function drawBuildings(view, now) {
       }
       ctx.fillStyle = shade(color, -10);
       ctx.fillRect(x + 3, y + 2, def.w - 6, 5);
+    } else if (b.type === 7) {
+      drawTower(b, def, color, now);
     } else {
       ctx.fillStyle = '#b0bec5';
       ctx.fillRect(x + 9, y + 13, def.w - 18, def.h - 17);
@@ -2534,6 +2574,17 @@ function drawBuildings(view, now) {
       drawBar(x, y + def.h + 5, def.w, 5, b.hp / b.maxHp, null);
     }
     if (selectedBuilding === b.id) {
+      if (def.attackRange) {
+        ctx.fillStyle = 'rgba(118,255,3,0.04)';
+        ctx.strokeStyle = 'rgba(118,255,3,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, def.attackRange, 0, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.strokeStyle = '#76ff03';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(x - 3, y - 3, def.w + 6, def.h + 6);

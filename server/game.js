@@ -4,7 +4,7 @@ const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
@@ -366,6 +366,7 @@ function createBuilding(game, owner, type, x, y, complete) {
     progress: complete ? 100 : 0,
     queue: [],
     rally: null,
+    cooldown: 0,
   };
   game.buildings.set(b.id, b);
   const ownerPlayer = game.players.get(owner);
@@ -571,7 +572,7 @@ function cmdBuild(game, p, c) {
   if (posErr) return posErr;
   payCost(p, def.cost);
   const site = createBuilding(game, p.id, type, x, y, false);
-  if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut eine ${def.name}.`, p.id);
+  if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut: ${def.name}.`, p.id);
   for (const u of builders) {
     enqueueBuild(u, site.id);
     planRoute(game, u);
@@ -904,6 +905,16 @@ function dealDamage(game, u, target, def) {
   damageTarget(game, target, modifiedDamage(game, u, dmg));
   if (def.projectile) addFx(game, 0, u.x, u.y, target.x, target.y);
   else addFx(game, 1, target.x, target.y, target.x, target.y);
+}
+
+function updateTower(game, b, dt, def) {
+  b.cooldown = Math.max(0, b.cooldown - dt);
+  if (b.cooldown > 0) return;
+  const target = findNearestEnemy(game, b, def.attackRange);
+  if (!target) return;
+  b.cooldown = def.attackCooldown;
+  damageTarget(game, target, def.attackDamage);
+  addFx(game, 0, b.x, b.y, target.x, target.y);
 }
 
 function updateAttackOrder(game, u, dt, def) {
@@ -1535,7 +1546,10 @@ function tick(game, dt) {
   game.tick++;
   game.fx = [];
   for (const b of game.buildings.values()) {
-    if (!b.complete || b.queue.length === 0) continue;
+    if (!b.complete || b.hp <= 0) continue;
+    const def = game.config.buildingTypes[b.type];
+    if (def.attackRange) updateTower(game, b, dt, def);
+    if (b.queue.length === 0) continue;
     const owner = game.players.get(b.owner);
     if (!owner || !owner.alive) continue;
     if (countUnits(game, b.owner) >= game.config.maxUnitsPerPlayer) continue;

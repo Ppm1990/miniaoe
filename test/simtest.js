@@ -249,6 +249,62 @@ test('Bauen: Kaserne entsteht und bildet Soldaten aus', () => {
   assert(unitsOf(game, p1.id).some((u) => u.type === 'swordsman'), 'Schwertkaempfer fehlt');
 });
 
+test('Turm: Dorfbewohner bauen ihn in Stufe 2 mit den hinterlegten Kosten', () => {
+  const game = makeGame(2, { startingStage: 2, fogEnabled: false });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  game.buildings.clear();
+  game.resources.clear();
+  game.units.clear();
+  const villager = Game.createUnit(game, p1.id, 'villager', 500, 620);
+  p1.wood = 100;
+  p1.stone = 80;
+  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'tower', x: 500, y: 500 });
+  assert.strictEqual(err, null);
+  assert.strictEqual(p1.wood, 0);
+  assert.strictEqual(p1.stone, 0);
+  const tower = [...game.buildings.values()].find((b) => b.type === 'tower');
+  assert(tower && !tower.complete, 'Turm-Baustelle fehlt');
+  run(game, 15);
+  assert(tower.complete, 'Turm wurde nicht fertig gebaut');
+  assert.strictEqual(tower.hp, 650);
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === tower.id)[2], 7);
+});
+
+test('Turm: schießt automatisch Pfeile, respektiert Reichweite und Schusspause', () => {
+  const game = makeGame(2, { startingStage: 2, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.buildings.clear();
+  game.resources.clear();
+  game.units.clear();
+  const tower = Game.createBuilding(game, p1.id, 'tower', 500, 500, true);
+  const near = Game.createUnit(game, p2.id, 'swordsman', 650, 500);
+  const far = Game.createUnit(game, p2.id, 'swordsman', 800, 500);
+  const friend = Game.createUnit(game, p1.id, 'swordsman', 550, 500);
+  near.order = { type: 'idle', hold: true };
+  far.order = { type: 'idle', hold: true };
+  friend.order = { type: 'idle', hold: true };
+  Game.tick(game, 0.1);
+  assert.strictEqual(near.hp, 82, 'Turm hat nicht mit 8 Schaden getroffen');
+  assert.strictEqual(far.hp, 90, 'Turm hat ein Ziel außerhalb der Reichweite getroffen');
+  assert.strictEqual(friend.hp, 90, 'Turm hat eine eigene Einheit getroffen');
+  assert(game.fx.some((f) => f[1] === 0 && f[2] === tower.x && f[3] === tower.y && f[4] === near.x && f[5] === near.y), 'Pfeil-Effekt fehlt');
+  run(game, 0.5);
+  assert.strictEqual(near.hp, 82, 'Turm hat die Schusspause nicht eingehalten');
+  run(game, 1);
+  assert.strictEqual(near.hp, 74, 'Turm hat nach der Schusspause nicht erneut gefeuert');
+  near.x = 800;
+  run(game, 2);
+  assert.strictEqual(near.hp, 74, 'Turm feuert weiter auf ein außer Reichweite befindliches Ziel');
+  Game.createBuilding(game, p1.id, 'tower', 500, 700, false);
+  const siteTarget = Game.createUnit(game, p2.id, 'swordsman', 500, 800);
+  siteTarget.order = { type: 'idle', hold: true };
+  run(game, 2);
+  assert.strictEqual(siteTarget.hp, 90, 'Unfertiger Turm hat geschossen');
+});
+
 test('Fremde Befehle werden abgelehnt', () => {
   const game = makeGame(2);
   Game.startGame(game);
@@ -819,7 +875,7 @@ test('Stufen 1 bis 5: Gebäude, Einheiten und globale Meldungen', () => {
   const p1 = players(game)[0];
   fillResources(p1);
   const villager = unitsOf(game, p1.id)[0];
-  for (const [buildingType, stage] of [['stable', 2], ['silo', 2], ['workshop', 3], ['wall', 3], ['gate', 3]]) {
+  for (const [buildingType, stage] of [['stable', 2], ['silo', 2], ['tower', 2], ['workshop', 3], ['wall', 3], ['gate', 3]]) {
     const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType, x: 0, y: 0 });
     assert(err && err.includes('Stufe ' + stage), buildingType + ' war in Stufe 1 nicht gesperrt');
   }

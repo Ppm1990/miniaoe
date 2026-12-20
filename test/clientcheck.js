@@ -47,6 +47,10 @@ try {
     assert.deepStrictEqual(client.cost, def.cost, 'Gebäudekosten unterscheiden sich: ' + key);
     assert.strictEqual(client.maxHp, def.hp, 'Gebäude-HP unterscheiden sich: ' + key);
     assert.strictEqual(client.stage || 1, def.stage || 1, 'Gebäudestufe unterscheidet sich: ' + key);
+    assert.strictEqual(client.w, def.w, 'Gebäudebreite unterscheidet sich: ' + key);
+    assert.strictEqual(client.h, def.h, 'Gebäudehöhe unterscheidet sich: ' + key);
+    assert.strictEqual(client.attackRange || 0, def.attackRange || 0, 'Gebäudereichweite unterscheidet sich: ' + key);
+    assert.strictEqual(client.attackDamage || 0, def.attackDamage || 0, 'Gebäudeschaden unterscheidet sich: ' + key);
   }
   for (const stage of Object.keys(CONFIG.ages)) {
     assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
@@ -92,6 +96,7 @@ if (fnStart < 0 || fnEnd < 0) {
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
         [13, 1, 6, 700, 700, 500, 500, -1, [], null],
+        [14, 1, 7, 800, 800, 650, 650, -1, [], null],
       ],
       resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300]],
       fog: { cell: 70, cols: 2, rows: 2, data: [2, 1, 0, 2] },
@@ -125,6 +130,9 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.units.get(3).type !== 6 || snap.units.get(4).type !== 7) {
       throw new Error('Berittener-Bogenschütze-/Lanzenträger-Dekodierung fehlerhaft');
+    }
+    if (snap.buildings.get(14).type !== 7 || snap.buildings.get(14).maxHp !== 650) {
+      throw new Error('Turm-Dekodierung fehlerhaft');
     }
     if (snap.units.get(2).maxHp !== 220 || snap.units.get(2).armorLevel !== 3 || snap.units.get(2).damageLevel !== 2) {
       throw new Error('Einzelupgrade-Dekodierung fehlerhaft');
@@ -283,11 +291,12 @@ try {
     () => {}
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 6);
-  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 7);
+  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
-  console.log('  ok - Gebäude-Menü enthält alle sechs Bauoptionen');
+  assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
+  console.log('  ok - Gebäude-Menü enthält alle sieben Bauoptionen inklusive Turm');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -382,13 +391,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', 'data-modifier', "t: 'modifier'", 'modifierName']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'data-modifier', "t: 'modifier'", 'modifierName']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Turm, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {
