@@ -57,7 +57,20 @@ try {
     assert.strictEqual(!!client.foodField, !!def.foodField, 'Feld-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldRange || 0, def.fieldRange || 0, 'Windmühlen-Umkreis unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldBonus || 0, def.fieldBonus || 0, 'Windmühlen-Bonus unterscheidet sich: ' + key);
-    assert.strictEqual(client.unitCapBonus || 0, def.unitCapBonus || 0, 'Haus-Limit unterscheidet sich: ' + key);
+    assert.strictEqual(client.unitCapBonus || 0, def.unitCapBonus || 0, 'Gebäude-Limit unterscheidet sich: ' + key);
+    assert.strictEqual(client.auraRange || 0, def.auraRange || 0, 'Aura-Radius unterscheidet sich: ' + key);
+    assert.strictEqual(client.healPerSecond || 0, def.healPerSecond || 0, 'Heilung unterscheidet sich: ' + key);
+    assert.strictEqual(client.passiveRate || 0, def.passiveRate || 0, 'Passiver Ertrag unterscheidet sich: ' + key);
+    assert.strictEqual(client.passiveResource || null, def.passiveResource || null, 'Passive Ressource unterscheidet sich: ' + key);
+    assert.strictEqual(client.speedMultiplier || 0, def.speedMultiplier || 0, 'Weg-Tempo unterscheidet sich: ' + key);
+    assert.strictEqual(client.workMultiplier || 0, def.workMultiplier || 0, 'Arbeitstempo unterscheidet sich: ' + key);
+    assert.strictEqual(client.repairSpeedMultiplier || 0, def.repairSpeedMultiplier || 0, 'Reparaturtempo unterscheidet sich: ' + key);
+    assert.strictEqual(client.repairCostMultiplier || 0, def.repairCostMultiplier || 0, 'Reparaturkosten unterscheiden sich: ' + key);
+    assert.strictEqual(client.gatherBonus || 0, def.gatherBonus || 0, 'Sammelbonus unterscheidet sich: ' + key);
+    assert.deepStrictEqual(client.dropOffResources || [], def.dropOffResources || [], 'Ablage-Rohstoffe unterscheiden sich: ' + key);
+    assert.deepStrictEqual(client.gatherResources || [], def.gatherResources || [], 'Sammel-Rohstoffe unterscheiden sich: ' + key);
+    assert.strictEqual(!!client.unique, !!def.unique, 'Einzigartigkeit unterscheidet sich: ' + key);
+    if (key === 'watchtower') assert.strictEqual(client.sightRange, def.sightRange, 'Sichtweite unterscheidet sich: ' + key);
   }
   for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
     const client = Object.values(defs.RES_DEFS).find((d) => d.key === key);
@@ -65,7 +78,8 @@ try {
     assert.strictEqual(client.radius, def.radius, 'Ressourcenradius unterscheidet sich: ' + key);
     assert.strictEqual(!!client.renewable, !!def.renewable, 'Erneuerbarkeit unterscheidet sich: ' + key);
   }
-  assert.strictEqual(Object.keys(defs.BUILD_HOTKEYS).length, Object.keys(CONFIG.buildingTypes).length - 1);
+  assert.strictEqual(Object.keys(defs.BUILD_HOTKEYS).length, 11);
+  assert.strictEqual(defs.BUILD_HOTKEYS[11], 'N');
   for (const stage of Object.keys(CONFIG.ages)) {
     assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
     assert.strictEqual(defs.AGE_DEFS[stage].name, CONFIG.ages[stage].name, 'Stufenname unterscheidet sich: ' + stage);
@@ -437,6 +451,68 @@ try {
 try {
   const defsStart = jsSource.indexOf('const UNIT_DEFS');
   const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function isLineBuildType');
+  const end = jsSource.indexOf('function cancelPlacement');
+  const factory = new Function('placementMode', 'selectedUnits', 'curSnap', 'myId', 'placementValid', 'canAfford', 'costHtml', 'document', 'send', 'sound', 'showError', 'cancelPlacement', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { lineBuildPoints, beginLinePlacement, updateLinePlacement, finishLinePlacement };');
+  const mode = { type: 11, drag: null };
+  const sent = [];
+  const errors = [];
+  let cancelled = 0;
+  const element = () => ({ innerHTML: '', style: {} });
+  const api = factory(
+    mode,
+    new Set([1]),
+    { units: new Map([[1, { id: 1, type: 0, owner: 1 }]]) },
+    1,
+    () => true,
+    () => true,
+    (cost) => JSON.stringify(cost),
+    { getElementById: element },
+    (msg) => sent.push(msg),
+    { place() {} },
+    (msg) => errors.push(msg),
+    () => { cancelled++; }
+  );
+  assert.deepStrictEqual(api.lineBuildPoints({ x: 0, y: 0 }, { x: 80, y: 80 }), [{ x: 0, y: 0 }, { x: 40, y: 40 }, { x: 80, y: 80 }]);
+  api.beginLinePlacement({ x: 1000, y: 1000 });
+  api.updateLinePlacement({ x: 1080, y: 1000 });
+  assert.strictEqual(mode.drag.points.length, 3);
+  api.finishLinePlacement();
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'buildMany');
+  assert.strictEqual(sent[0].c.buildingType, 'road');
+  assert.strictEqual(sent[0].c.points.length, 3);
+  assert.deepStrictEqual(sent[0].c.ids, [1]);
+  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(errors.length, 0);
+  console.log('  ok - Drag-Strecke sendet einen geprüften buildMany-Gesamtauftrag');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Drag-Strecke: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function addRepairButton');
+  const end = jsSource.indexOf('function addDemolishButton');
+  const factory = new Function('document', 'send', 'sound', jsSource.slice(start, end) + '\nreturn addRepairButton;');
+  const sent = [];
+  let button = null;
+  const addRepairButton = factory({ createElement: () => ({}) }, (msg) => sent.push(msg), { click() {} });
+  addRepairButton({ appendChild: (btn) => { button = btn; } }, { id: 7, complete: true, hp: 50, maxHp: 100 });
+  assert(button && button.innerHTML.includes('Reparieren'), 'Reparatur-Button fehlt');
+  button.onclick();
+  assert.strictEqual(sent[0].c.t, 'repair');
+  assert.strictEqual(sent[0].c.buildingId, 7);
+  assert.deepStrictEqual(sent[0].c.ids, []);
+  console.log('  ok - Reparatur-Button sendet Reparatur für das ausgewählte Gebäude');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Reparatur-Button: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
   const start = jsSource.indexOf('function showBuildMenu');
   const end = jsSource.indexOf('function addBuildMenuButton');
   const factory = new Function(
@@ -464,15 +540,15 @@ try {
     () => {}
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 10);
-  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 20);
+  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Denkmal']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
   assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('dauerhafte Nahrung'), 'Feld-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+50 % Feld-Ernte'), 'Windmühlen-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+5 Einheitenlimit'), 'Haus-Funktion fehlt im Baumenü');
-  console.log('  ok - Gebäude-Menü enthält alle zehn Bauoptionen inklusive Feld, Windmühle und Haus');
+  console.log('  ok - Gebäude-Menü enthält alle zwanzig Bauoptionen inklusive Funktionsgebäude und Denkmal');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -567,13 +643,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, zehn Gebäude, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, zwanzig Gebäude, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {

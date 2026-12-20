@@ -1559,6 +1559,275 @@ test('Haus: +5 Einheitenlimit, maximal +50 und Limit beim Abriss', () => {
   assert.strictEqual(snapshotPlayer.unitCap, 46, 'Abriss hat das Haus-Limit nicht aktualisiert');
 });
 
+test('Dorfbau: Mauer- und Wegstrecken werden atomar gebaut', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  fillResources(p1);
+  const builders = [Game.createUnit(game, p1.id, 'villager', 900, 900), Game.createUnit(game, p1.id, 'villager', 940, 900)];
+  const ids = builders.map((u) => u.id);
+  const stoneBefore = p1.stone;
+  const points = [{ x: 1000, y: 1000 }, { x: 1040, y: 1000 }, { x: 1080, y: 1000 }];
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points }), null);
+  assert.strictEqual(p1.stone, stoneBefore - 3);
+  const roads = [...game.buildings.values()].filter((b) => b.type === 'road');
+  assert.strictEqual(roads.length, 3);
+  run(game, 6.5);
+  assert(roads.every((b) => b.complete), 'Wegstrecke wurde nicht vollständig gebaut');
+  assert(game.roadVersion > 0, 'Wegversion wurde nicht aktualisiert');
+  const beforeInvalid = game.buildings.size;
+  const resourcesBefore = p1.stone;
+  const err = Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 1200, y: 1200 }, points[0]] });
+  assert(err, 'Überlappende Strecke wurde akzeptiert');
+  assert.strictEqual(game.buildings.size, beforeInvalid, 'Ungültige Strecke wurde teilweise gebaut');
+  assert.strictEqual(p1.stone, resourcesBefore, 'Ungültige Strecke hat Ressourcen abgezogen');
+  const woodBefore = p1.wood;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'wall', points: [{ x: 1600, y: 1600 }, { x: 1640, y: 1600 }, { x: 1680, y: 1600 }] }), null);
+  assert.strictEqual([...game.buildings.values()].filter((b) => b.type === 'wall').length, 3);
+  assert.strictEqual(p1.stone, resourcesBefore - 30);
+  assert.strictEqual(p1.wood, woodBefore);
+});
+
+test('Reparatur: Dorfbewohner reparieren gegen Kosten und Schmiede beschleunigt', () => {
+  const setup = (withSmithy) => {
+    const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+    Game.startGame(game);
+    const [p1, p2] = players(game);
+    game.units.clear();
+    game.buildings.clear();
+    game.resources.clear();
+    const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+    const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+    p1.baseId = base1.id;
+    p2.baseId = base2.id;
+    fillResources(p1);
+    const house = Game.createBuilding(game, p1.id, 'house', 1000, 1000, true);
+    house.hp = 100;
+    if (withSmithy) Game.createBuilding(game, p1.id, 'smithy', 1200, 1000, true);
+    const villager = Game.createUnit(game, p1.id, 'villager', 1120, 1000);
+    assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'repair', buildingId: house.id, ids: [villager.id] }), null);
+    return { game, p1, p2, house, villager };
+  };
+  const normal = setup(false);
+  const boosted = setup(true);
+  run(normal.game, 2);
+  run(boosted.game, 2);
+  assert(normal.house.hp > 100, 'Reparatur heilte keine HP');
+  assert(boosted.house.hp > normal.house.hp, 'Schmiede beschleunigte die Reparatur nicht');
+  assert(normal.p1.wood < 2000 && boosted.p1.wood < 2000, 'Reparatur kostete keine Ressourcen');
+  const normalCostPerHp = (2000 - normal.p1.wood) / (normal.house.hp - 100);
+  const boostedCostPerHp = (2000 - boosted.p1.wood) / (boosted.house.hp - 100);
+  assert(boostedCostPerHp < normalCostPerHp, 'Schmiede senkte die Reparaturkosten pro HP nicht');
+  assert(Game.handleCommand(normal.game, normal.p2.id, { t: 'repair', buildingId: normal.house.id, ids: [] }).includes('nicht gefunden'));
+  run(normal.game, 18);
+  assert.strictEqual(normal.house.hp, normal.house.maxHp, 'Reparatur wurde nicht fertiggestellt');
+  const blocked = setup(false);
+  Game.createBuilding(blocked.game, blocked.p1.id, 'wall', 1060, 1000, true);
+  assert.strictEqual(Game.handleCommand(blocked.game, blocked.p1.id, { t: 'repair', buildingId: blocked.house.id, ids: [blocked.villager.id] }), null);
+  assert(blocked.villager.order.then, 'Reparatur plante keine Umgehung um die Mauer');
+});
+
+test('Dorfgebäude: Brunnen, Bienenstock, Schafweide und dauerhaftes Denkmal', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  p1.food = 0;
+  Game.createBuilding(game, p1.id, 'apiary', 800, 800, true);
+  Game.createBuilding(game, p1.id, 'pasture', 900, 800, true);
+  Game.createBuilding(game, p1.id, 'well', 1000, 1000, true);
+  const patient = Game.createUnit(game, p1.id, 'swordsman', 1100, 1000);
+  patient.hp = 50;
+  const enemy = Game.createUnit(game, p2.id, 'swordsman', 1300, 1000);
+  enemy.hp = 50;
+  run(game, 5);
+  assert(Math.abs(p1.food - 1.75) < 0.001, 'Passive Nahrung von Bienenstock und Schafweide falsch: ' + p1.food);
+  assert(patient.hp > 50, 'Brunnen heilte nicht');
+  assert.strictEqual(enemy.hp, 50, 'Brunnen heilte einen Gegner');
+  const hpBeforeRecentDamage = patient.hp;
+  patient.lastDamagedTick = game.tick;
+  run(game, 1);
+  assert.strictEqual(patient.hp, hpBeforeRecentDamage, 'Brunnen heilte trotz frischem Schaden');
+  const capBefore = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id).unitCap;
+  const monument = Game.createBuilding(game, p1.id, 'monument', 1400, 1400, true);
+  const capWithMonument = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id).unitCap;
+  assert.strictEqual(capWithMonument, capBefore + 10, 'Denkmal gibt keinen dauerhaften Bonus');
+  const villager = Game.createUnit(game, p1.id, 'villager', 1450, 1400);
+  fillResources(p1);
+  assert(Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'monument', x: 1600, y: 1600 }).includes('nur ein'));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: monument.id }), null);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id).unitCap, capBefore, 'Denkmal-Bonus blieb nach Abriss bestehen');
+});
+
+test('Sägewerk und Mine: großer Sammelradius ohne Stapelung', () => {
+  const harvest = (buildingType, resourceType, distance, count = 1, withPlaza = false) => {
+    const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };
+    const game = makeGame(2, { startingStage: 3, fogEnabled: false, unitTypes });
+    Game.startGame(game);
+    const [p1, p2] = players(game);
+    game.units.clear();
+    game.buildings.clear();
+    game.resources.clear();
+    const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+    const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+    p1.baseId = base1.id;
+    p2.baseId = base2.id;
+    const nodeId = game.nextId++;
+    const def = CONFIG.resourceTypes[resourceType];
+    game.resources.set(nodeId, { id: nodeId, type: resourceType, x: 1000, y: 1000, radius: def.radius, amount: 1000, maxAmount: 1000, yields: def.yields });
+    for (let i = 0; i < count; i++) Game.createBuilding(game, p1.id, buildingType, 1000 + distance + i * 50, 1000, true);
+    if (withPlaza) Game.createBuilding(game, p1.id, 'plaza', 1000, 1400, true);
+    const villager = Game.createUnit(game, p1.id, 'villager', 1040, 1000);
+    villager.order = { type: 'gather', resourceId: nodeId, phase: 'gather', yieldsType: def.yields };
+    run(game, 5);
+    return 1000 - game.resources.get(nodeId).amount;
+  };
+  assert(Math.abs(harvest('sawmill', 'tree', 400) - 45) < 0.001, 'Sägewerk-Bonus im großen Radius fehlt');
+  assert(Math.abs(harvest('sawmill', 'tree', 500) - 30) < 0.001, 'Sägewerk wirkt außerhalb seines Radius');
+  assert(Math.abs(harvest('sawmill', 'tree', 400, 2) - 45) < 0.001, 'Sägewerke stapeln');
+  assert(Math.abs(harvest('mine', 'stone', 400) - 45) < 0.001, 'Mine verstärkt Stein nicht');
+  assert(Math.abs(harvest('mine', 'iron', 400) - 45) < 0.001, 'Mine verstärkt Eisen nicht');
+  assert(Math.abs(harvest('mine', 'tree', 400) - 30) < 0.001, 'Mine verstärkt fälschlich Holz');
+  assert(Math.abs(harvest('sawmill', 'tree', 400, 1, true) - 56.25) < 0.001, 'Dorfplatz verstärkt die Arbeit nicht');
+});
+
+test('Sägewerk und Mine: Ablage akzeptiert nur passende Rohstoffe', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  const sawmill = Game.createBuilding(game, p1.id, 'sawmill', 1000, 1200, true);
+  const mine = Game.createBuilding(game, p1.id, 'mine', 1200, 1200, true);
+  const villager = Game.createUnit(game, p1.id, 'villager', 1100, 1000);
+  villager.carry = { type: 'wood', amount: 20 };
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'wood' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, sawmill.id, 'Sägewerk nahm Holz nicht an');
+  villager.carry = { type: 'stone', amount: 20 };
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'stone' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, mine.id, 'Mine nahm Stein nicht an');
+  villager.carry = { type: 'iron', amount: 20 };
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'iron' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, mine.id, 'Mine nahm Eisen nicht an');
+  villager.carry = { type: 'wood', amount: 20 };
+  game.buildings.delete(sawmill.id);
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'wood' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, base1.id, 'Mine nahm fälschlich Holz an');
+});
+
+test('Wege: höheres Tempo und automatisch schnellere Umwege', () => {
+  const setup = () => {
+    const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+    Game.startGame(game);
+    const [p1, p2] = players(game);
+    game.units.clear();
+    game.buildings.clear();
+    game.resources.clear();
+    const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+    const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+    p1.baseId = base1.id;
+    p2.baseId = base2.id;
+    const unit = Game.createUnit(game, p1.id, 'villager', 1000, 1000);
+    return { game, p1, unit };
+  };
+  const grass = setup();
+  const road = setup();
+  for (let x = 1000; x <= 1400; x += 40) {
+    Game.createBuilding(road.game, road.p1.id, 'road', x, 1080, true);
+  }
+  for (const y of [1000, 1040]) {
+    Game.createBuilding(road.game, road.p1.id, 'road', 1000, y, true);
+    Game.createBuilding(road.game, road.p1.id, 'road', 1400, y, true);
+  }
+  assert.strictEqual(Game.handleCommand(grass.game, grass.p1.id, { t: 'move', ids: [grass.unit.id], x: 1400, y: 1000 }), null);
+  assert.strictEqual(Game.handleCommand(road.game, road.p1.id, { t: 'move', ids: [road.unit.id], x: 1400, y: 1000 }), null);
+  assert(!grass.unit.order.then, 'Grasweg wurde unnötig umgeleitet');
+  assert(road.unit.order.then, 'Schnellerer Weg-Umweg wurde nicht gewählt');
+  let grassArrival = -1;
+  let roadArrival = -1;
+  for (let step = 1; step <= 120 && (grassArrival < 0 || roadArrival < 0); step++) {
+    Game.tick(grass.game, 0.1);
+    Game.tick(road.game, 0.1);
+    if (grassArrival < 0 && grass.unit.order.type === 'idle') grassArrival = step;
+    if (roadArrival < 0 && road.unit.order.type === 'idle') roadArrival = step;
+  }
+  assert(grassArrival > 0 && roadArrival > 0, 'Eine Route erreichte ihr Ziel nicht');
+  assert(roadArrival < grassArrival, `Weg-Route war nicht schneller: ${roadArrival} gegen ${grassArrival}`);
+  const direct = setup();
+  Game.handleCommand(direct.game, direct.p1.id, { t: 'move', ids: [direct.unit.id], x: 1200, y: 1000 });
+  const before = direct.unit.x;
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1000, 1000, true);
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1040, 1000, true);
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1080, 1000, true);
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1120, 1000, true);
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1160, 1000, true);
+  Game.createBuilding(direct.game, direct.p1.id, 'road', 1200, 1000, true);
+  run(direct.game, 1);
+  assert(direct.unit.x - before > 62, 'Weg beschleunigte die Bewegung nicht');
+});
+
+test('Dorfbau: lange Strecken bleiben vollständig eingeplant', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  fillResources(p1);
+  const villager = Game.createUnit(game, p1.id, 'villager', 900, 2000);
+  const points = Array.from({ length: 25 }, (_, i) => ({ x: 1000 + i * 40, y: 2000 }));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [villager.id], buildingType: 'road', points }), null);
+  assert.strictEqual([...game.buildings.values()].filter((b) => b.type === 'road').length, 25);
+  const assigned = (villager.order.type === 'build' ? 1 : 0) + villager.buildQueue.length;
+  assert.strictEqual(assigned, 25, 'Lange Strecke wurde durch die Bauwarteschlange abgeschnitten');
+});
+
+test('Aussichtsturm: große Sicht ohne Angriffsfunktion', () => {
+  const game = makeGame(2, { startingStage: 2, fogEnabled: true, randomSpawns: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 500, 500, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  const enemy = Game.createUnit(game, p2.id, 'swordsman', 1200, 500);
+  enemy.order = { type: 'idle', hold: true };
+  assert(!Game.buildSnapshot(game, p1.id).units.some((u) => u[0] === enemy.id), 'Gegner war ohne Aussichtsturm sichtbar');
+  const tower = Game.createBuilding(game, p1.id, 'watchtower', 800, 500, true);
+  assert.strictEqual(game.config.buildingTypes.watchtower.attackRange, undefined);
+  assert(Game.buildSnapshot(game, p1.id).units.some((u) => u[0] === enemy.id), 'Aussichtsturm deckte den Gegner nicht auf');
+  assert.strictEqual(tower.complete, true);
+});
+
 if (failures > 0) {
   console.error(failures + ' Simulationstest(s) fehlgeschlagen');
   process.exit(1);

@@ -12,7 +12,7 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Basis und Silo als Rohstofflager**: Dorfbewohner liefern automatisch beim nächstgelegenen fertigen Lager ab
 - Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
-- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeiltürme, Mauern, bündig baubare Tore sowie Felder, Windmühlen und Häuser
+- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser sowie zehn Funktions- und Dorfgebäude
 - **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme sowie Häuser mit Dächern, Fenstern und Details
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
@@ -20,7 +20,9 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
 - **Fünf Entwicklungsstufen** von der Kaserne bis zum Königreich mit globalen Benachrichtigungen und schrittweisen Freischaltungen
 - **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – als große Pop-ups mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
-- **Zivilisation zum Aufbauen**: Felder liefern dauerhaft Nahrung, Windmühlen verstärken nahe Felder um 50 % und Häuser erhöhen das Einheitenlimit
+- **Zivilisation zum Aufbauen**: Felder, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine und Denkmal
+- **Gebäude reparieren** mit Dorfbewohnern, sichtbaren Kosten und Schmieden-Bonus
+- **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; Wege sind 75 % schneller und die Routenberechnung wählt automatisch die zeitsparendere Variante
 - **Ninjas ab Stufe 3**: freie Platzierung nach der Ausbildung, bei Bewegung sichtbar und im Stillstand für Gegner unsichtbar
 - **Verschiebbares Befehlsfeld**: einklappbar, per Griff verschiebbar und bei einer Auswahl automatisch wieder geöffnet
 - **Sichtbare Ernte**: ein kurzer Ring bestätigt das Sammeln; blockierender Wald wird bei der Wegfindung umlaufen
@@ -88,13 +90,14 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 |---|---|
 | Linksklick / Tippen | Eigene Einheit oder eigenes Gebäude auswählen |
 | Drag | Mehrere Einheiten per Rechteck auswählen |
-| Rechtsklick / 👉 | Bewegen, sammeln, angreifen, Bauhilfe oder Sammelpunkt |
+| Rechtsklick / 👉 | Bewegen, sammeln, angreifen, Bauhilfe, Reparatur oder Sammelpunkt |
+| Drag bei Mauer/Weg | Ganze Baustrecke mit Vorschau und Gesamtkosten platzieren |
 | ➕ | Mehrere Einheiten nacheinander zur Auswahl hinzufügen |
 | 🔔 | Alle eigenen Dorfbewohner zur Basis holen |
 | ↔️ / ▦ | Linie oder Block wählen, dann freien Zielpunkt für Formation und Richtung antippen |
 | 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
-| Q / E / R / T / Y / U / I / O / P / K | Aktionsbuttons auslösen |
-| G | Großes Menü mit allen zehn Gebäudeoptionen und Kosten |
+| Q / E / R / T / Y / U / I / O / P / K / N | Aktionsbuttons auslösen; N = Weg |
+| G | Großes Menü mit allen zwanzig Gebäudeoptionen und Kosten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -112,10 +115,10 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 ## Spielregeln und Entwicklung
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
-2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
-3. **Stufe 1** bietet die Kaserne mit Schwertkämpfern, Bogenschützen und Lanzenträgern sowie Felder und Häuser. Lanzenträger verursachen Bonusschaden gegen Berittene.
-4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeilturm, Windmühle, berittene Bogenschützen, den kostenlosen Spielstil, Werkzeug, Schnelle Füße und Größere Körbe frei.
-5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
+2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz sowie Mine für Stein und Eisen.
+3. **Stufe 1** bietet die Kaserne, Felder, Häuser, Wege, Brunnen und Bienenstöcke. Lanzenträger verursachen Bonusschaden gegen Berittene.
+4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei.
+5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
 6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation, Waffen und die automatische Verbesserung des gewählten Spielstils frei.
 7. **Stufe 5 – Königreich** schaltet Einzelaufrüstungen der Stufe III und goldene Rüstungen frei.
 8. Stufenaufstiege und globale Upgrades werden in der Basis gekauft. Alle Spieler erhalten eine Meldung wie „🎉 Hans ist jetzt in Stufe 2 (Gehöft) weiterentwickelt!“.
@@ -140,8 +143,29 @@ Diese drei Gebäude erweitern das Bauen bewusst ohne zusätzliche Untermenüs od
 | Gebäude | Stufe und Kosten | Wirkung |
 |---|---|---|
 | 🌾 **Feld** | Stufe 1 · 30 Holz · 6 s · 200 HP | Mit Dorfbewohnern rechtsklicken: Sie ernten wiederholt 80 Nahrung pro Wachstumszyklus und liefern automatisch ab. Nur der Besitzer kann ernten; das Feld ist begehbar und kann abgerissen werden. |
-| 🌬️ **Windmühle** | Stufe 2 · 120 Holz + 40 Stein · 12 s · 500 HP | Felder im Umkreis von 220 ernten **50 % schneller**. Der grüne Kreis erscheint bei Auswahl; mehrere Windmühlen stapeln den Bonus nicht. |
+| 🌬️ **Windmühle** | Stufe 2 · 120 Holz + 40 Stein · 12 s · 500 HP | Felder im Umkreis von 420 ernten **50 % schneller**. Der grüne Kreis erscheint bei Auswahl; mehrere Windmühlen stapeln den Bonus nicht. |
 | 🏠 **Haus** | Stufe 1 · 40 Holz · 7 s · 400 HP | **+5 Einheitenlimit** pro fertigem Haus, zusammen maximal **+50**. Oben zeigt 👥 aktuelle Einheiten und Limit. |
+
+### Funktionsgebäude, Reparatur und Wege
+
+Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Dadurch lohnt sich ein zentrales Gebäude, statt überall mehrere aufzustellen.
+
+| Gebäude | Stufe und Kosten | Dauerhafte Funktion |
+|---|---|---|
+| 🛤️ **Weg** | Stufe 1 · 1 Stein pro Segment · 1 s · 100 HP | +75 % Tempo für eigene und verbündete Einheiten. Die Suche vergleicht Weg-Umweg und direkte Grasroute nach Zeit. |
+| 💧 **Brunnen** | Stufe 1 · 40 Holz + 40 Stein · 8 s · 300 HP | +2 LP/s im Umkreis, erst 5 Sekunden nach dem letzten Schaden. |
+| 🐝 **Bienenstock** | Stufe 1 · 40 Holz · 6 s · 150 HP | Automatisch +6 Nahrung pro Minute. |
+| 👀 **Aussichtsturm** | Stufe 2 · 80 Holz + 40 Stein · 10 s · 400 HP | 520 Sicht, kein Angriff. |
+| 🚩 **Dorfplatz** | Stufe 2 · 100 Holz + 60 Stein · 12 s · 500 HP | +25 % Sammel-, Bau- und Reparaturtempo im Umkreis. |
+| 🔨 **Schmiede** | Stufe 2 · 120 Holz + 80 Stein · 12 s · 500 HP | Reparaturen im Umkreis +50 % Tempo und −20 % Kosten. |
+| 🪵 **Sägewerk** | Stufe 2 · 100 Holz + 40 Stein · 10 s · 450 HP | Holz-Ablage und +50 % Holzernte im Umkreis. |
+| ⛏️ **Mine** | Stufe 2 · 100 Holz + 80 Stein · 12 s · 600 HP | Stein-/Eisen-Ablage und +50 % Abbau im Umkreis. |
+| 🐑 **Schafweide** | Stufe 2 · 80 Holz · 10 s · 350 HP | Automatisch +15 Nahrung pro Minute, ohne Tierjagd oder Mikro. |
+| 🗿 **Denkmal** | Stufe 3 · 200 Holz + 200 Stein + 100 Gold · 20 s · 1000 HP | **Dauerhaft +10 Einheitenlimit**, solange es steht. Nur ein Denkmal pro Spieler. |
+
+**Reparatur:** Eigene beschädigte Gebäude auswählen und „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Kosten werden entsprechend der tatsächlich reparierten HP aus den Baukosten berechnet. Der Button schickt den nächstgelegenen Dorfbewohner; mit ausgewählten Dorfbewohnern können auch mehrere reparieren.
+
+**Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Eine Vorschau zeigt alle Segmente und die Gesamtkosten. Der Server prüft die gesamte Strecke atomar; ungültige Strecken bauen nichts und kosten nichts. Bis zu 200 Segmente pro Auftrag sind möglich.
 
 ### Spielstile: Qualität oder Quantität
 
@@ -164,8 +188,8 @@ Ab Entwicklungsstufe 2 wählst du in deiner fertigen Basis **einmal kostenlos** 
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
 |---|---|---|
-| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Turm, Windmühle, Spielstil, Werkzeug, Schnelle Füße, Größere Körbe |
-| Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Ninjas, Mauern, Tore, Kampfausbildung, Einzel-II |
+| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Türme, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, Spielstil, Dorf-Upgrades |
+| Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung, Einzel-II |
 | Stufe 4 – Burg | 500 Nahrung + 450 Holz + 300 Gold + 250 Stein + 140 Eisen | Rammböcke, Motivation, Waffen, verbesserter Spielstil |
 | Stufe 5 – Königreich | 700 Nahrung + 600 Holz + 450 Gold + 350 Stein + 220 Eisen | Einzel-III und goldene Rüstungen |
 | 🔧 Werkzeug | 250 Holz + 150 Stein + 100 Gold | +50 % Sammelrate, ab Stufe 2 |
@@ -210,15 +234,32 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Silo (ab Stufe 2) | 120 Holz + 40 Stein | 10 s | 500 | – | – | – |
 | Turm (ab Stufe 2) | 100 Holz + 80 Stein | 12 s | 650 | 8 pro Pfeil | 190 | – |
 | Feld (Stufe 1) | 30 Holz | 6 s | 200 | – | – | – |
-| Windmühle (ab Stufe 2) | 120 Holz + 40 Stein | 12 s | 500 | – | 220 Feld-Umkreis | – |
+| Windmühle (ab Stufe 2) | 120 Holz + 40 Stein | 12 s | 500 | – | 420 Feld-Umkreis | – |
 | Haus (Stufe 1) | 40 Holz | 7 s | 400 | – | – | – |
+| Weg (Stufe 1) | 1 Stein pro Segment | 1 s | 100 | – | – | +75 % auf dem Weg |
+| Brunnen (Stufe 1) | 40 Holz + 40 Stein | 8 s | 300 | – | 420 Heil-Umkreis | – |
+| Bienenstock (Stufe 1) | 40 Holz | 6 s | 150 | – | – | – |
+| Aussichtsturm (ab Stufe 2) | 80 Holz + 40 Stein | 10 s | 400 | – | 520 Sicht | – |
+| Dorfplatz (ab Stufe 2) | 100 Holz + 60 Stein | 12 s | 500 | – | 420 Arbeits-Umkreis | – |
+| Schmiede (ab Stufe 2) | 120 Holz + 80 Stein | 12 s | 500 | – | 420 Reparatur-Umkreis | – |
+| Sägewerk (ab Stufe 2) | 100 Holz + 40 Stein | 10 s | 450 | – | 420 Holz-Umkreis | – |
+| Mine (ab Stufe 2) | 100 Holz + 80 Stein | 12 s | 600 | – | 420 Stein/Eisen-Umkreis | – |
+| Denkmal (ab Stufe 3) | 200 Holz + 200 Stein + 100 Gold | 20 s | 1000 | – | – | – |
+| Schafweide (ab Stufe 2) | 80 Holz | 10 s | 350 | – | – | – |
 
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360 · Feld: erneuerbare 80 Nahrung pro Zyklus
 - Rund 1100–1300 Ressourcenvorkommen auf der 4200×4200-Karte, darunter etwa 630–690 dichte Waldfelder; abhängig von Spielerzahl und Zufall
-- Grundlimit: 60 Einheiten pro Spieler (Masse: +15 bzw. +30, Häuser: zusammen maximal +50), max. 5 Ausbildungsaufträge pro Gebäude
+- Grundlimit: 60 Einheiten pro Spieler (Masse: +15 bzw. +30, Häuser: zusammen maximal +50, Denkmal: dauerhaft +10), max. 5 Ausbildungsaufträge pro Gebäude
 - Turm: 8 Schaden alle 1,3 s bei 190 Reichweite; nur fertig gebaute Türme feuern
 - Alle Werte stehen zentral in `server/config.js`
+
+## Reparatur
+
+- **Reparatur-Button:** bei einem beschädigten eigenen Gebäude schickt er den nächstgelegenen Dorfbewohner.
+- **Rechtsklick:** ausgewählte Dorfbewohner reparieren das angetippte eigene Gebäude.
+- **Kosten:** proportional zu den reparierten HP und den Baukosten; die Basis hat eigene Reparaturkosten.
+- **Schmiede:** im Umkreis von 420 sind Reparaturen 50 % schneller und kosten 20 % weniger.
 
 ## Abriss und Rückerstattung
 
@@ -242,12 +283,12 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem alle drei Spielstile mit Pop-up und Stufenverbesserung, Bündnisanfragen, Friendly-Fire-Schutz, gemeinsame Sicht und Team-Siege, Ninja-Platzierung und Tarnung, erneuerbare Felder mit Besitzer-Schutz und Abriss, Windmühlen-Bonus ohne Stapelung, Haus-Limits bis +50, Turmbau und automatische Turm-Pfeilangriffe, Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Definitionsabgleich, Upgrade- und Formationsbuttons, Feld-Rechtsklick, alle zehn Gebäude im Baumenü und den HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Spielstile und Bündnisse, Ninja-Tarnung inklusive Flächenschaden, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur mit Kosten und Schmieden-Bonus, Brunnen-Heilung und Kampfschutz, Bienenstock und Schafweide, große Sammelradien ohne Stapelung, rohstoffspezifische Ablage, atomarer Mauer-/Weg-Streckenbau inklusive langer Warteschlangen, Weg-Tempo und nachweislich schnellere Umwege, Aussichtsturm-Sicht, alle übrigen Spielsysteme sowie Client-Syntax, Definitionsabgleich, Drag-Gesamtaufträge, Reparatur-Button, alle zwanzig Gebäude im Baumenü und der HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
 - Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte.
-- Gebäude und blockierender dichter Wald werden über ein 40er-Raster umlaufen; eine lokale Ausweichbewegung hilft zusätzlich an Bäumen. Das ist bewusst kein feines Pfadfinding für jede Einheit in Echtzeit. Eigene und verbündete Tore sind passierbar.
+- Gebäude und blockierender dichter Wald werden über ein 40er-Raster umlaufen. Wege erhalten dabei niedrigere Zeitkosten; die Suche vergleicht Umweg und Direktroute. Das bleibt bewusst ein vereinfachtes Raster statt feinem Pfadfinding für jede Einheit in Echtzeit.
 - Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; eine separate zwei-Klick-Richtungsauswahl gibt es nicht.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
 - Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
@@ -255,4 +296,4 @@ Getestet werden unter anderem alle drei Spielstile mit Pop-up und Stufenverbesse
 
 ## Weitere Planung
 
-Die priorisierten, kinderfreundlichen Erweiterungen und bewusst ausgenommenen Themen stehen im [Backlog](BACKLOG.md). **Gebäude reparieren** ist der nächste geplante Schritt. Markt/Handel und Änderungen am Solo-/Mehrspieler-Komfort sind nicht geplant.
+Die umgesetzten Dorf-Funktionen und die nächsten optionalen Ideen stehen im [Backlog](BACKLOG.md). Nach diesem großen Dorfbau-Update stehen **Spielprobe und Balance** im Vordergrund. Markt/Handel und Änderungen am Solo-/Mehrspieler-Komfort bleiben ausgeschlossen.

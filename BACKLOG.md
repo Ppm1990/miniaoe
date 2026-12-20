@@ -4,51 +4,60 @@
 
 - **Bauen und Bewirtschaften stehen im Vordergrund.** Neue Inhalte müssen sofort sichtbar und ohne lange Erklärung verständlich sein.
 - Bestehende Rohstoffe, Gebäude und Bedienelemente wiederverwenden. Keine neuen Währungen oder komplexen Verwaltungen.
+- **Funktionsgebäude haben genau eine klare Regel und einen großen, sichtbaren Umkreis.** Gleiche Boni stapeln nicht.
 - Kleine Schritte mit Tests und einer kurzen Probe mit den Kindern, bevor weitere Systeme dazukommen.
 - **Kein Markt, kein Handel und kein Tribute.**
 - **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays.
 
-## Priorität 1 – als Nächstes
+## Umgesetzt im Dorfbau-Update
 
-### Gebäude reparieren
+### Reparieren und Schmiede
 
-- Eigene beschädigte Gebäude auswählen und unten einen klar beschrifteten **Reparieren**-Button anbieten.
-- Dorfbewohner können per Rechtsklick zur Reparatur geschickt werden; der Auftrag ist jederzeit abbrechbar.
-- Kosten richten sich nach den fehlenden HP und den Baukosten. Kosten und Reparaturfortschritt sind vorher beziehungsweise währenddessen sichtbar.
-- Nur eigene Gebäude, einschließlich der Basis; keine Reparatur von gegnerischen oder verbündeten Gebäuden.
-- Sichtbare HP-Leiste und ein kleiner Reparatur-Effekt. Tests für Kosten, Besitzer-Rechte, Baufortschritt und Abbruch.
+- Eigene beschädigte Gebäude per Button oder Dorfbewohner-Rechtsklick reparieren.
+- Kosten nach tatsächlich reparierten HP; Abbruch jederzeit möglich.
+- Schmiede im Umkreis von 420: +50 % Reparaturtempo und −20 % Kosten.
 
-## Priorität 2 – sichtbares Bauen und Bewirtschaften
+### Funktionsgebäude
 
-### Dekorationsgebäude
+- **Weg:** +75 % Tempo; die Routenberechnung vergleicht Weg-Umweg und direkte Grasroute.
+- **Brunnen:** +2 LP/s im Umkreis von 420, erst 5 Sekunden nach dem letzten Schaden.
+- **Bienenstock:** +6 Nahrung pro Minute.
+- **Aussichtsturm:** 520 Sicht ohne Angriff.
+- **Dorfplatz:** +25 % Sammel-, Bau- und Reparaturtempo im Umkreis von 420.
+- **Sägewerk:** Holz-Ablage und +50 % Holzernte im Umkreis von 420.
+- **Mine:** Stein-/Eisen-Ablage und +50 % Abbau im Umkreis von 420.
+- **Schafweide:** +15 Nahrung pro Minute ohne Tierjagd oder Mikro.
+- **Denkmal:** dauerhaft +10 Einheitenlimit, solange es steht; nur eines pro Spieler.
+- **Windmühle:** der Feldradius wurde ebenfalls auf 420 vergrößert.
 
-- **Zaun, Weg, Brunnen, Garten und Banner** als günstige, überwiegend kosmetische Bauoptionen.
-- Damit können Kinder ein Dorf sichtbar gestalten, ohne zusätzliche Werte oder Ressourcen verwalten zu müssen.
-- Zunächst ohne Drehen, Formeleditor oder weitere Einstellungsfenster.
+### Mauern und Wege als Strecke
 
-### Ruhige Schafweide
+- Ziehen statt Einzelklicken, mit Segmentvorschau und Gesamtkosten.
+- Ein atomarer `buildMany`-Auftrag pro Strecke; ungültige Strecken bauen nichts.
+- Bis zu 200 Segmente und ausreichend lange Bauwarteschlangen.
+- Neue Wege lösen eine neue Routenberechnung für bereits laufenden Aufträge aus.
 
-- Eine baubare Weide mit sichtbarem Zaun und Schafen.
-- Dorfbewohner betreuen die Schafe und erhalten in ruhigen Intervallen Nahrung.
-- Bewusst **ohne Tierjagd, Töten oder aufwendiges Tier-Mikromanagement**.
-- Erst nach einer Probe mit den Kindern festlegen, ob Ertrag und Kosten gut ausbalanciert sind.
+## Jetzt: Spielprobe und Balance
+
+- Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
+- Passive Nahrung, Weg-Tempo, Reparaturkosten und Denkmal-Bonus in echten Partien beobachten.
+- Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
+
+## Optionale nächste Ideen
 
 ### Sichtbare Feld-Verbesserung
 
-- Eine optionale Aufwertung für Felder mit deutlich erkennbarem Wechsel der Feldgrafik.
+- Eine optionale Aufwertung mit deutlich erkennbarem Wechsel der Feldgrafik.
 - Ein einziger, verständlicher Ertragsbonus; keine zusätzliche Technologieübersicht.
-
-## Priorität 3 – kleine Motivation
 
 ### Dorfaufträge
 
 - Kleine, freiwillige Ziele wie „Baue zwei Häuser“ oder „Ernte 100 Nahrung vom Feld“.
-- Belohnung durch Banner, Gartenschmuck oder andere kosmetische Details.
-- Keine Strafen, kein Zeitdruck und kein Verlust von Rohstoffen bei nicht erfüllten Aufträgen.
+- Belohnung durch Banner, Gartenschmuck oder andere kosmetische Details mit kleiner Funktion.
+- Keine Strafen, kein Zeitdruck und kein Verlust von Rohstoffen.
 
 ## Später erst nach erneuter Bewertung
 
-- Getrennte Holz-, Stein- und Goldlager
 - Jagdbare Tiere in der offenen Karte
 - Weitere gut unterscheidbare Einheiten
 - Angriffsbewegung und einfache Verhaltensmodi
@@ -60,10 +69,3 @@
 - Änderungen am Solo- und Mehrspieler-Komfort
 - Große Zivilisations- und Technologiebäume
 - Kampagnen und Szenario-Editor
-
-## Empfohlene Reihenfolge
-
-1. **Gebäude reparieren**
-2. **Dekorationsgebäude**
-3. **Ruhige Schafweide**
-4. Mit den Kindern spielen und erst danach über Feld-Verbesserungen oder Dorfaufträge entscheiden
