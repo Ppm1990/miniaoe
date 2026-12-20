@@ -268,6 +268,93 @@ test('Bündnis: Letztes Team gewinnt gemeinsam auch mit bereits ausgeschiedenem 
   assert.strictEqual(game.winner.name, `${p1.name} & ${p2.name}`);
 });
 
+test('Ninja: Stufenfreischaltung, freie Platzierung und Ausbildung am Zielpunkt', () => {
+  const game = makeGame(2, { startingStage: 2, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  fillResources(p1);
+  game.buildings.clear();
+  game.resources.clear();
+  game.units.clear();
+  const barracks = Game.createBuilding(game, p1.id, 'barracks', 1400, 1400, true);
+  let err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'ninja', x: 1000, y: 1000 });
+  assert(err && err.includes('Stufe 3'), 'Ninja war vor Stufe 3 verfügbar');
+  p1.stage = 3;
+  err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'ninja' });
+  assert(err && err.includes('freien Punkt'), 'Ninja wurde ohne Zielpunkt ausgebildet');
+  err = Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'ninja', x: 1400, y: 1400 });
+  assert(err && err.includes('Gebäude'), 'Ninja wurde auf einem Gebäude platziert');
+  const foodBefore = p1.food;
+  const goldBefore = p1.gold;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'ninja', x: 1000, y: 1000 }), null);
+  assert.strictEqual(p1.food, foodBefore - 60);
+  assert.strictEqual(p1.gold, goldBefore - 50);
+  assert.strictEqual(barracks.queue[0].x, 1000);
+  assert.strictEqual(barracks.queue[0].y, 1000);
+  run(game, 11.2);
+  const ninja = unitsOf(game, p1.id).find((u) => u.type === 'ninja');
+  assert(ninja, 'Ninja wurde nicht ausgebildet');
+  assert.strictEqual(ninja.x, 1000);
+  assert.strictEqual(ninja.y, 1000);
+  assert.strictEqual(ninja.hidden, true);
+  const own = Game.buildSnapshot(game, p1.id);
+  const ownNinja = own.units.find((u) => u[0] === ninja.id);
+  assert.strictEqual(ownNinja[2], 8);
+  assert.strictEqual(ownNinja[12], 1);
+  assert(!Game.buildSnapshot(game, p2.id).units.some((u) => u[0] === ninja.id), 'Getarnter Ninja ist im feindlichen Snapshot');
+});
+
+test('Ninja: Bewegung enthüllt ihn, Stillstand tarnt ihn und blockiert Angriffe', () => {
+  const game = makeGame(2, { startingStage: 3, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.buildings.clear();
+  game.resources.clear();
+  game.units.clear();
+  const ninja = Game.createUnit(game, p1.id, 'ninja', 1000, 1000);
+  const hunter = Game.createUnit(game, p2.id, 'swordsman', 1100, 1000);
+  hunter.retargetIn = 0;
+  Game.tick(game, 0.1);
+  assert.strictEqual(ninja.hidden, true);
+  assert.strictEqual(hunter.order.type, 'idle', 'Jäger hat den getarnten Ninja automatisch erfasst');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: [ninja.id], x: 1100, y: 1000 }), null);
+  Game.tick(game, 0.1);
+  assert.strictEqual(ninja.hidden, false, 'Bewegter Ninja bleibt getarnt');
+  assert(Game.buildSnapshot(game, p2.id).units.some((u) => u[0] === ninja.id), 'Bewegter Ninja bleibt unsichtbar');
+  hunter.retargetIn = 0;
+  Game.tick(game, 0.1);
+  assert.strictEqual(hunter.order.targetId, ninja.id, 'Sichtbarer Ninja wurde nicht erfasst');
+  Game.handleCommand(game, p1.id, { t: 'stop', ids: [ninja.id] });
+  Game.tick(game, 0.1);
+  assert.strictEqual(ninja.hidden, true, 'Stehender Ninja wurde nicht wieder getarnt');
+  Game.tick(game, 0.1);
+  assert.strictEqual(hunter.order.type, 'idle', 'Angriff auf getarnten Ninja läuft weiter');
+  const err = Game.handleCommand(game, p2.id, { t: 'attack', ids: [hunter.id], targetId: ninja.id });
+  assert(err && err.includes('getarnt'), 'Getarnter Ninja konnte manuell angegriffen werden');
+  const catapult = Game.createUnit(game, p2.id, 'catapult', 1100, 1100);
+  const hpBeforeBombard = ninja.hp;
+  assert.strictEqual(Game.handleCommand(game, p2.id, { t: 'bombard', ids: [catapult.id], x: ninja.x, y: ninja.y }), null);
+  Game.tick(game, 0.1);
+  assert.strictEqual(ninja.hp, hpBeforeBombard, 'Flächenschaden traf den getarnten Ninja');
+});
+
+test('Abbau: kurzer visueller Ring bestätigt Sammeln und vollständige Rodung', () => {
+  const game = makeGame(2, { fogEnabled: false });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  game.buildings.clear();
+  game.resources.clear();
+  game.units.clear();
+  const berry = { id: game.nextId++, type: 'berry', x: 1000, y: 1000, radius: 14, amount: 0.15, maxAmount: 300, yields: 'food' };
+  game.resources.set(berry.id, berry);
+  const villager = Game.createUnit(game, p1.id, 'villager', 1030, 1000);
+  villager.order = { type: 'gather', resourceId: berry.id, phase: 'gather', yieldsType: 'food' };
+  Game.tick(game, 0.1);
+  assert(game.fx.some((f) => f[1] === 6 && f[2] === berry.x && f[3] === berry.y), 'Abbau-Ring fehlt');
+  assert(!game.resources.has(berry.id), 'Beerenstrauch wurde nicht vollständig abgebaut');
+  assert(game.fx.filter((f) => f[1] === 6).length >= 1, 'Rodungsbestätigung fehlt');
+});
+
 test('Ressourcen: ergiebige Karte und große Traglast bei unverändertem Start', () => {
   const game = makeGame(2);
   assert.strictEqual(game.config.unitTypes.villager.gatherRate, 6);
@@ -925,7 +1012,7 @@ test('Einzelupgrades: drei Stufen, Goldkosten, HP und Schaden', () => {
   run(game, 0.1);
   assert(Math.abs(target.hp - 79.2) < 0.001, 'Einzelangriffsstufe erhöht den Schaden nicht: ' + target.hp);
   const snapshotUnit = Game.buildSnapshot(game, p1.id).units.find((u) => u[0] === unit.id);
-  assert.strictEqual(snapshotUnit.length, 12);
+  assert.strictEqual(snapshotUnit.length, 13);
   assert.strictEqual(snapshotUnit[9], 131);
   assert.strictEqual(snapshotUnit[10], 3);
   assert.strictEqual(snapshotUnit[11], 1);
@@ -1224,7 +1311,7 @@ test('Eisen sammeln: Dorfbewohner bringt Eisen zur Basis', () => {
   assert(p1.iron > 0, 'Eisen wurde nicht gesammelt');
 });
 
-test('Dichter Wald blockiert und wird durch Holzsammeln passierbar', () => {
+test('Dichter Wald: Einheiten laufen herum; Rodung macht den Weg frei', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
@@ -1234,16 +1321,22 @@ test('Dichter Wald blockiert und wird durch Holzsammeln passierbar', () => {
   game.resources.set(forest.id, forest);
   const walker = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [walker.id], x: 1400, y: 1500 });
-  run(game, 6);
-  assert(walker.y < 1370, 'Einheit ist durch dichten Wald gelaufen: y=' + walker.y.toFixed(1));
+  let minDist = Infinity;
+  for (let i = 0; i < 60; i++) {
+    Game.tick(game, 0.1);
+    minDist = Math.min(minDist, Math.hypot(walker.x - forest.x, walker.y - forest.y));
+  }
+  assert(walker.y > 1420, 'Einheit umläuft den Wald nicht bis zum Ziel: y=' + walker.y.toFixed(1));
+  assert(minDist >= 34.5, 'Einheit überschneidet den Wald statt ihn zu umlaufen: ' + minDist.toFixed(1));
+  assert(game.resources.has(forest.id), 'Wald wurde beim Umlaufen zerstört');
   const gatherer = Game.createUnit(game, p1.id, 'villager', 1340, 1400);
   const err = Game.handleCommand(game, p1.id, { t: 'gather', ids: [gatherer.id], resourceId: forest.id });
   assert.strictEqual(err, null);
   run(game, 12);
   assert(!game.resources.has(forest.id), 'Wald wurde nicht gerodet');
-  Game.handleCommand(game, p1.id, { t: 'move', ids: [walker.id], x: 1400, y: 1500 });
+  Game.handleCommand(game, p1.id, { t: 'move', ids: [walker.id], x: 1400, y: 1300 });
   run(game, 8);
-  assert(walker.y > 1420, 'Gerodeter Wald ist nicht passierbar: y=' + walker.y.toFixed(1));
+  assert(walker.y < 1380, 'Gerodeter Wald ist nicht passierbar: y=' + walker.y.toFixed(1));
 });
 
 test('Katapult: Flächenbeschuss auf frei gewähltes Zielgebiet', () => {
@@ -1364,7 +1457,7 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert.strictEqual(back.players.length, 3);
   assert.strictEqual(back.units.length, 9);
   assert(Array.isArray(back.units[0]));
-  assert.strictEqual(back.units[0].length, 12);
+  assert.strictEqual(back.units[0].length, 13);
   assert.strictEqual(back.buildings.length, 3);
   assert.strictEqual(typeof back.players[0].stone, 'number');
   assert.strictEqual(typeof back.players[0].iron, 'number');
@@ -1374,6 +1467,96 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert(back.resources.length > 40);
   assert.strictEqual(back.tick, snap.tick);
   assert(json.length < 200000, 'Snapshot zu gross: ' + json.length);
+});
+
+test('Feld: dauerhafte Nahrung, Besitzer-Schutz und Abriss', () => {
+  const game = makeGame(2, { startingStage: 1, fogEnabled: false });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  p1.food = 0;
+  p1.wood = 0;
+  const base1 = Game.createBuilding(game, p1.id, 'base', 900, 1000, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  const field = Game.createBuilding(game, p1.id, 'field', 1100, 1000, true);
+  const node = game.resources.get(field.id);
+  assert(node && node.type === 'field' && node.owner === p1.id, 'Feld-Ressource fehlt oder gehört nicht dem Besitzer');
+  assert.strictEqual(node.amount, 80);
+  const enemy = Game.createUnit(game, p2.id, 'villager', 2400, 2400);
+  assert(Game.handleCommand(game, p2.id, { t: 'gather', ids: [enemy.id], resourceId: field.id }).includes('anderen Spieler'));
+  const villager = Game.createUnit(game, p1.id, 'villager', 1140, 1000);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: field.id }), null);
+  run(game, 45);
+  assert(p1.food > 0, 'Feld lieferte keine Nahrung am Lager ab');
+  assert(game.resources.has(field.id), 'Erneuerbares Feld wurde nach der Ernte gelöscht');
+  assert(node.amount > 0 && node.amount <= node.maxAmount, 'Feld-Wachstumszyklus ist ungültig: ' + node.amount);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: field.id }), null);
+  assert(!game.resources.has(field.id), 'Abriss hat die verknüpfte Feld-Ressource nicht entfernt');
+  assert(p1.wood > 0, 'Feld-Abriss hat keine Rückerstattung gegeben');
+});
+
+test('Windmühle: +50 % Feldernte im Umkreis ohne Stapelung', () => {
+  const harvest = (windmills) => {
+    const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };
+    const game = makeGame(2, { startingStage: 2, fogEnabled: false, unitTypes });
+    Game.startGame(game);
+    const [p1, p2] = players(game);
+    game.units.clear();
+    game.buildings.clear();
+    game.resources.clear();
+    const base1 = Game.createBuilding(game, p1.id, 'base', 700, 1000, true);
+    const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+    p1.baseId = base1.id;
+    p2.baseId = base2.id;
+    const field = Game.createBuilding(game, p1.id, 'field', 1100, 1000, true);
+    for (let i = 0; i < windmills; i++) Game.createBuilding(game, p1.id, 'windmill', 1150 + i * 70, 1000, true);
+    const villager = Game.createUnit(game, p1.id, 'villager', 1140, 1000);
+    villager.order = { type: 'gather', resourceId: field.id, phase: 'gather', yieldsType: 'food' };
+    run(game, 5);
+    return game.resources.get(field.id).amount;
+  };
+  const normal = harvest(0);
+  const boosted = harvest(1);
+  const stacked = harvest(2);
+  assert(Math.abs(normal - 50) < 0.001, 'Normale Feldernte falsch: ' + normal);
+  assert(Math.abs(boosted - 35) < 0.001, 'Windmühlen-Bonus fehlt oder ist falsch: ' + boosted);
+  assert(Math.abs(stacked - boosted) < 0.001, 'Mehrere Windmühlen stapeln unerwartet: ' + stacked);
+});
+
+test('Haus: +5 Einheitenlimit, maximal +50 und Limit beim Abriss', () => {
+  const game = makeGame(2, { startingStage: 1, fogEnabled: false, maxUnitsPerPlayer: 1 });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.buildings.clear();
+  game.resources.clear();
+  const base1 = Game.createBuilding(game, p1.id, 'base', 700, 700, true);
+  const base2 = Game.createBuilding(game, p2.id, 'base', 2400, 2400, true);
+  p1.baseId = base1.id;
+  p2.baseId = base2.id;
+  const barracks = Game.createBuilding(game, p1.id, 'barracks', 1000, 1000, true);
+  Game.createUnit(game, p1.id, 'swordsman', 1200, 1200);
+  fillResources(p1);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'swordsman' }), null);
+  run(game, 20);
+  assert.strictEqual(unitsOf(game, p1.id).length, 1, 'Einheitenlimit blockierte die Produktion nicht');
+  const houses = [Game.createBuilding(game, p1.id, 'house', 1100, 1000, true)];
+  let snapshotPlayer = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id);
+  assert.strictEqual(snapshotPlayer.unitCap, 6);
+  assert.strictEqual(snapshotPlayer.unitCount, 1);
+  run(game, 20);
+  assert.strictEqual(unitsOf(game, p1.id).length, 2, 'Haus-Limit ermöglichte die Ausbildung nicht');
+  for (let i = 0; i < 10; i++) houses.push(Game.createBuilding(game, p1.id, 'house', 1400 + i * 70, 1400, true));
+  snapshotPlayer = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id);
+  assert.strictEqual(snapshotPlayer.unitCap, 51, 'Haus-Bonus ist nicht auf +50 begrenzt: ' + snapshotPlayer.unitCap);
+  assert.strictEqual(snapshotPlayer.unitCount, 2);
+  for (const house of houses.slice(0, 2)) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: house.id }), null);
+  snapshotPlayer = Game.buildSnapshot(game, p1.id).players.find((p) => p.id === p1.id);
+  assert.strictEqual(snapshotPlayer.unitCap, 46, 'Abriss hat das Haus-Limit nicht aktualisiert');
 });
 
 if (failures > 0) {

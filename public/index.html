@@ -38,11 +38,15 @@
   .feeditem { background: rgba(20,24,28,.85); border-left: 4px solid var(--accent); padding: 5px 10px; border-radius: 6px; font-size: 14px; animation: fadein .2s; }
   .feeditem.alert { border-left-color: #ff5252; }
   .feeditem.good { border-left-color: #69f0ae; }
-  #bottombar { position: fixed; left: 8px; right: 8px; bottom: 8px; height: 100px; display: flex; gap: 10px; padding: 8px; z-index: 5; align-items: stretch; }
+  #bottombar { position: fixed; left: 8px; right: 8px; bottom: 8px; height: 100px; display: flex; gap: 10px; padding: 8px; z-index: 5; align-items: stretch; transition: transform .18s ease; }
+  #bottombar.collapsed { transform: translateY(calc(100% - 32px)); }
+  #bottombar.collapsed #selinfo, #bottombar.collapsed #commands { visibility: hidden; }
+  #bottombarToggle { position: absolute; top: 3px; right: 4px; z-index: 2; width: 44px; height: 26px; padding: 0; border: 1px solid var(--edge); border-radius: 8px; background: #37474f; color: var(--text); font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; touch-action: none; }
+  body.bottombar-collapsed #groups, body.bottombar-collapsed #feed, body.bottombar-collapsed #ghostHint { bottom: 42px; }
   #selinfo { width: 250px; min-width: 200px; overflow: hidden; padding: 6px 8px; font-size: 13px; line-height: 1.45; }
   #selinfo .selrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .selchip { background: #2c343d; border-radius: 6px; padding: 2px 7px; font-size: 12px; border: 1px solid var(--edge); }
-  #commands { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px; overflow-y: auto; align-content: flex-start; }
+  #commands { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 44px 4px 4px; overflow-y: auto; align-content: flex-start; }
   .hint { opacity: .75; font-size: 14px; padding: 0 8px; line-height: 1.5; }
   .cmdbtn { position: relative; background: #37474f; border: 1px solid #546e7a; border-radius: 10px; color: var(--text); padding: 8px 12px; min-width: 128px; height: 76px; cursor: pointer; text-align: left; font-size: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; font-family: inherit; }
   .cmdbtn:hover:not(:disabled) { background: #455a64; border-color: var(--accent); }
@@ -88,7 +92,7 @@
     .iconbtn { width: 30px; height: 30px; flex-shrink: 0; }
     #minimap { width: 112px; height: 112px; top: 54px; }
     #bottombar { left: 4px; right: 4px; bottom: 4px; height: 196px; flex-direction: column; gap: 5px; padding: 5px; }
-    #selinfo { width: 100%; min-width: 0; height: 34px; flex: 0 0 34px; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; padding: 4px 6px; }
+    #selinfo { width: 100%; min-width: 0; height: 34px; flex: 0 0 34px; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; padding: 4px 44px 4px 6px; }
     #selinfo .selrow { display: inline-flex; flex-wrap: nowrap; margin: 0 0 0 6px; }
     #commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); grid-auto-rows: 68px; gap: 5px; width: 100%; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; align-content: start; padding: 0; }
     .cmdbtn { min-width: 0; width: 100%; height: 68px; padding: 5px 7px; font-size: 12px; gap: 2px; }
@@ -104,7 +108,7 @@
   @media (max-height: 500px) and (pointer: coarse) {
     #bottombar { height: 132px; }
     #selinfo { display: none; }
-    #commands { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)); grid-auto-rows: 56px; width: 100%; flex: 1; align-content: start; padding: 0; overflow-x: auto; overflow-y: hidden; }
+    #commands { display: grid; grid-template-columns: repeat(5, minmax(110px, 1fr)); grid-auto-rows: 56px; width: 100%; flex: 1; align-content: start; padding: 28px 0 0; overflow-x: auto; overflow-y: hidden; }
     .cmdbtn { height: 56px; min-width: 110px; }
     #groups, #feed, #ghostHint { bottom: 142px; }
     #minimap { width: 96px; height: 96px; }
@@ -121,6 +125,7 @@
   <span class="res"><span class="dot gold"></span><span id="resGold">0</span></span>
   <span class="res"><span class="dot stone"></span><span id="resStone">0</span></span>
   <span class="res"><span class="dot iron"></span><span id="resIron">0</span></span>
+  <span class="res" title="Einheiten / Einheitenlimit">👥 <span id="resUnits">0/60</span></span>
   <span id="topbtns">
     <button class="iconbtn hidden" id="btnAddSelect" title="Auswahl-Modus: mehrere Einheiten nacheinander antippen">➕</button>
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
@@ -144,6 +149,7 @@
 </div>
 <div id="feed"></div>
 <div id="bottombar" class="panel hidden">
+  <button id="bottombarToggle" type="button" title="Befehlsfeld einklappen: antippen oder nach unten ziehen" aria-expanded="true">▾</button>
   <div id="selinfo"></div>
   <div id="commands"></div>
 </div>
@@ -160,6 +166,7 @@ const UNIT_DEFS = {
   5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 4, cost: { wood: 100, stone: 40, gold: 40, iron: 60 }, upgradeCost: 45, armorName: 'Panzerplatten', damageName: 'Verstärkte Ramme' },
   6: { key: 'horseArcher', name: 'Berittener Bogenschütze', radius: 10, maxHp: 90, stage: 2, cost: { food: 70, wood: 50, gold: 60 }, upgradeCost: 30, armorName: 'Pferdepanzer', damageName: 'Bessere Spitzen', hint: 'Schneller Fernkampf zu Pferd' },
   7: { key: 'spearman', name: 'Lanzenträger', radius: 9, maxHp: 80, cost: { food: 50, wood: 40 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Geschärfte Lanzen', hint: 'Bonusschaden gegen Reiter und berittene Bogenschützen' },
+  8: { key: 'ninja', name: 'Ninja', radius: 8, maxHp: 70, stage: 3, cost: { food: 60, gold: 50 }, upgradeCost: 25, armorName: 'Schattenkleid', damageName: 'Schärfere Klingen', deploy: true, stealth: true, hint: 'Nach der Ausbildung frei auf einem sichtbaren, freien Punkt platzieren. Im Stillstand für Gegner unsichtbar.' },
 };
 const BUILDING_DEFS = {
   0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500, dropOff: true },
@@ -170,6 +177,9 @@ const BUILDING_DEFS = {
   5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, stage: 3, cost: { stone: 15, wood: 10 } },
   6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, stage: 2, dropOff: true, cost: { wood: 120, stone: 40 } },
   7: { key: 'tower', name: 'Turm', w: 50, h: 50, maxHp: 650, stage: 2, cost: { wood: 100, stone: 80 }, attackRange: 190, attackDamage: 8 },
+  8: { key: 'field', name: 'Feld', w: 70, h: 50, maxHp: 200, cost: { wood: 30 }, walkable: true, foodField: true },
+  9: { key: 'windmill', name: 'Windmühle', w: 60, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 40 }, fieldRange: 220, fieldBonus: 0.5 },
+  10: { key: 'house', name: 'Haus', w: 60, h: 50, maxHp: 400, cost: { wood: 40 }, unitCapBonus: 5 },
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16 },
@@ -178,12 +188,13 @@ const RES_DEFS = {
   3: { key: 'stone', name: 'Felsen', radius: 16 },
   4: { key: 'iron', name: 'Eisenvorkommen', radius: 15 },
   5: { key: 'forest', name: 'Dichter Wald', radius: 26 },
+  6: { key: 'field', name: 'Feld', radius: 30, renewable: true },
 };
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
-const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342'];
+const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342', '#5e35b1'];
 const AGE_DEFS = {
-  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Spielstil, Werkzeug, Schnelle Füße und Größere Körbe' },
-  3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
+  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Windmühle, Spielstil, Werkzeug, Schnelle Füße und Größere Körbe' },
+  3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Ninjas, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
   4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation, Waffen und verbesserter Spielstil' },
   5: { name: 'Königreich', cost: { food: 700, wood: 600, gold: 450, stone: 350, iron: 220 }, unlocks: 'Einzelaufrüstung III und goldene Rüstungen' },
 };
@@ -228,7 +239,8 @@ const UNIT_UPGRADE_DEFS = {
   armor: { name: 'Rüstung', icon: '🛡️', hpPerLevel: 0.15, costMultiplier: 1 },
   damage: { name: 'Angriff', icon: '⚔️', damagePerLevel: 0.2, costMultiplier: 1.25 },
 };
-const BUTTON_HOTKEYS = ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI'];
+const BUILD_HOTKEYS = { 1: 'Q', 2: 'E', 5: 'R', 3: 'T', 4: 'Y', 6: 'U', 7: 'I', 8: 'O', 9: 'P', 10: 'K' };
+const BUTTON_HOTKEYS = Object.values(BUILD_HOTKEYS).map((key) => 'Key' + key);
 const INTERP_DELAY = 110;
 
 const canvas = document.getElementById('game');
@@ -269,6 +281,10 @@ const camera = { x: 2100, y: 2100, zoom: 1 };
 let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
+let deployMode = null;
+let specializationPromptShown = false;
+let specializationLevelShown = 0;
+let bottombarDrag = null;
 let commandMode = false;
 let addSelectMode = false;
 let barrageMode = false;
@@ -367,6 +383,7 @@ function resize() {
   canvas.height = Math.round(viewH * dpr);
   canvas.style.width = viewW + 'px';
   canvas.style.height = viewH + 'px';
+  keepBottombarInViewport();
 }
 
 function connect() {
@@ -409,7 +426,7 @@ function me() {
 function decodeSnapshot(s) {
   const units = new Map();
   for (const a of s.units) {
-    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8], maxHp: a[9] || UNIT_DEFS[a[2]].maxHp, armorLevel: a[10] || 0, damageLevel: a[11] || 0 });
+    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8], maxHp: a[9] || UNIT_DEFS[a[2]].maxHp, armorLevel: a[10] || 0, damageLevel: a[11] || 0, hidden: a[12] || 0 });
   }
   const bombards = new Map();
   for (const a of s.bombards || []) bombards.set(a[0], { id: a[0], x: a[1], y: a[2], radius: a[3] });
@@ -457,6 +474,7 @@ function onState(raw) {
   updateTopbar();
   updateButtons();
   updateSelInfo();
+  maybeShowSpecializationPopup();
   processEvents(raw.events);
   processFx(raw.fx);
   detectSounds(oldPrev, snap);
@@ -768,7 +786,7 @@ function showJoinScreen() {
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
       <b>Rechtsklick</b><span>Bewegen · Ressourcen sammeln · Gegner angreifen · Sammelpunkt setzen</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mausrad = Zoom · Leertaste = zur eigenen Basis</span>
-      <b>Q–Y / U / I</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q/E/R/T/Y/U/I/O/P/K</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Auswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
@@ -794,6 +812,8 @@ function showJoinScreen() {
 
 function onLobby(msg) {
   if (msg.phase !== 'lobby') return;
+  specializationPromptShown = false;
+  specializationLevelShown = 0;
   gameScreen = 'lobby';
   hideGameUI();
   selectedUnits = new Set();
@@ -854,7 +874,7 @@ function onLobby(msg) {
       <b>Linksklick</b><span>Auswählen · Drag = mehrere Einheiten</span>
       <b>Rechtsklick</b><span>Bewegen · Sammeln · Angreifen · Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q–Y / U / I</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q/E/R/T/Y/U/I/O/P/K</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = Mehrfachauswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
@@ -961,11 +981,11 @@ function toggleHelp() {
       <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl · Shift = hinzufügen</span>
       <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q–Y / U / I</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
+      <b>Q/E/R/T/Y/U/I/O/P/K</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
       <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
-      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen sieben Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
+      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen zehn Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
       <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
@@ -977,7 +997,10 @@ function toggleHelp() {
     <h2>Tipps</h2>
     <ul>
       <li>📦 <b>Silo ab Stufe 2:</b> Nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
-      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit Stall/Silo/Turm und Spielstil · 3 Werkstadt mit Werkstatt/Katapulten/Mauern · 4 Burg mit Rammböcken und verbessertem Spielstil · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
+      <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder um 50 %; ihr grüner Kreis zeigt den Umkreis.</li>
+      <li>🏠 <b>Haus:</b> Jedes fertige Haus erhöht das Einheitenlimit um 5, zusammen maximal um 50. Oben zeigt 👥 aktuelle Einheiten und Limit.</li>
+      <li>🥷 <b>Ninja ab Stufe 3:</b> Nach der Ausbildung frei auf einem sichtbaren freien Punkt platzieren. Bewegung enthüllt ihn; im Stillstand ist er für Gegner unsichtbar und kann nicht angegriffen werden.</li>
+      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit Stall/Silo/Turm/Windmühle und Spielstil · 3 Werkstadt mit Werkstatt/Katapulten/Mauern · 4 Burg mit Rammböcken und verbessertem Spielstil · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
       <li>🎯 <b>Spielstil ab Stufe 2:</b> Wähle in der Basis einmal <b>🛡️ Defensive</b> (zäher, weniger Schaden), <b>⚔️ Angriff</b> (mehr Schaden, weniger zäh) oder <b>👥 Masse</b> (schnellere Ausbildung und höheres Limit, weniger zäh). Die Wahl ist kostenlos und wird in Stufe 4 automatisch stärker.</li>
       <li>🤝 <b>Bündnis in der Lobby:</b> Frage einen freien Spieler an; er muss annehmen. Ihr seid zu zweit, habt gemeinsame Sicht, könnt euch nicht angreifen und gewinnt gemeinsam. Das Bündnis bleibt nach einem Neustart erhalten und kann in der Lobby von jedem Partner wieder gelöst werden.</li>
       <li>🛡️ <b>Einzelaufrüstungen:</b> Kampfeinheiten einzeln oder als Gruppe auswählen und unten Rüstung oder Angriff kaufen. Kosten nur Gold und steigen pro Stufe. Stufe II ab Werkstadt, Stufe III ab Königreich; die dritte Rüstungsstufe leuchtet golden. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.</li>
@@ -1017,6 +1040,103 @@ function onDisconnect() {
   </div>`;
 }
 
+function keepBottombarInViewport() {
+  const bar = document.getElementById('bottombar');
+  if (!bar || bar.dataset.moved !== 'true' || !bar.style.top) return;
+  const width = Math.min(parseFloat(bar.style.width) || bar.offsetWidth, Math.max(0, window.innerWidth - 8));
+  const height = Math.min(parseFloat(bar.style.height) || bar.offsetHeight, Math.max(0, window.innerHeight - 8));
+  const visibleHeight = bar.classList.contains('collapsed') ? Math.min(42, height) : height;
+  const left = Math.max(4, Math.min(parseFloat(bar.style.left) || 4, window.innerWidth - width - 4));
+  const top = Math.max(4, Math.min(parseFloat(bar.style.top) || 4, window.innerHeight - visibleHeight - 4));
+  bar.style.width = width + 'px';
+  bar.style.height = height + 'px';
+  bar.style.left = left + 'px';
+  bar.style.top = top + 'px';
+}
+
+function setBottombarCollapsed(collapsed) {
+  const bar = document.getElementById('bottombar');
+  const toggle = document.getElementById('bottombarToggle');
+  if (!bar || !toggle) return;
+  const wasCollapsed = bar.classList.contains('collapsed');
+  if (collapsed && !wasCollapsed && bar.dataset.moved === 'true') bar.dataset.expandedTop = bar.style.top;
+  bar.classList.toggle('collapsed', collapsed);
+  document.body.classList.toggle('bottombar-collapsed', collapsed);
+  if (!collapsed && wasCollapsed && bar.dataset.expandedTop) {
+    bar.style.top = bar.dataset.expandedTop;
+    delete bar.dataset.expandedTop;
+  }
+  keepBottombarInViewport();
+  toggle.textContent = collapsed ? '▴' : '▾';
+  toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  toggle.title = collapsed ? 'Befehlsfeld öffnen: antippen oder nach oben ziehen' : 'Befehlsfeld einklappen: antippen, Griff ziehen = verschieben';
+}
+
+function expandBottombarForSelection() {
+  if (selectedUnits.size > 0 || selectedBuilding) setBottombarCollapsed(false);
+}
+
+function initBottombarToggle() {
+  const toggle = document.getElementById('bottombarToggle');
+  toggle.addEventListener('pointerdown', (e) => {
+    const bar = document.getElementById('bottombar');
+    const rect = bar.getBoundingClientRect();
+    bottombarDrag = {
+      x: e.clientX,
+      y: e.clientY,
+      id: e.pointerId,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      collapsed: bar.classList.contains('collapsed'),
+      moved: false,
+    };
+    if (toggle.setPointerCapture) toggle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  toggle.addEventListener('pointermove', (e) => {
+    const drag = bottombarDrag;
+    if (!drag || drag.id !== e.pointerId || drag.collapsed) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+    drag.moved = true;
+    const bar = document.getElementById('bottombar');
+    const left = Math.max(4, Math.min(drag.left + dx, window.innerWidth - drag.width - 4));
+    const top = Math.max(4, Math.min(drag.top + dy, window.innerHeight - drag.height - 4));
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+    bar.style.right = 'auto';
+    bar.style.bottom = 'auto';
+    bar.style.width = drag.width + 'px';
+    bar.style.height = drag.height + 'px';
+    bar.dataset.moved = 'true';
+    e.preventDefault();
+  });
+  toggle.addEventListener('pointerup', (e) => {
+    const drag = bottombarDrag;
+    if (!drag || drag.id !== e.pointerId) return;
+    bottombarDrag = null;
+    if (drag.moved) {
+      keepBottombarInViewport();
+      e.preventDefault();
+      return;
+    }
+    const dy = e.clientY - drag.y;
+    const collapsed = document.getElementById('bottombar').classList.contains('collapsed');
+    if (dy > 30) setBottombarCollapsed(true);
+    else if (dy < -30) setBottombarCollapsed(false);
+    else setBottombarCollapsed(!collapsed);
+    e.preventDefault();
+  });
+  toggle.addEventListener('pointercancel', () => { bottombarDrag = null; });
+  toggle.addEventListener('click', (e) => {
+    if (e.detail !== 0) return;
+    setBottombarCollapsed(!document.getElementById('bottombar').classList.contains('collapsed'));
+  });
+}
+
 function updateTopbar() {
   if (!curSnap) return;
   const p = curSnap.players.get(myId);
@@ -1026,6 +1146,7 @@ function updateTopbar() {
   document.getElementById('resGold').textContent = p.gold;
   document.getElementById('resStone').textContent = p.stone || 0;
   document.getElementById('resIron').textContent = p.iron || 0;
+  document.getElementById('resUnits').textContent = `${p.unitCount || 0}/${p.unitCap || 60}`;
   const nameEl = document.getElementById('myname');
   const modifierSuffix = p.modifier && p.modifier !== 'normal' ? ` · ${p.modifierName || ''} Start` : '';
   const specialization = specializationForPlayer(p);
@@ -1086,6 +1207,7 @@ function addTrainButton(bar, b, unitType, hotkey) {
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
   btn.dataset.hotkey = hotkey ? 'Key' + hotkey : '';
+  btn.dataset.unitType = def.key;
   const inQueue = b.queue.filter((q) => q[0] === unitType);
   const first = inQueue[0];
   btn.innerHTML =
@@ -1101,7 +1223,8 @@ function addTrainButton(bar, b, unitType, hotkey) {
   }
   if (def.hint) btn.title = def.hint + (btn.title ? ' ' + btn.title : '');
   btn.onclick = () => {
-    send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
+    if (def.deploy) startNinjaPlacement(b.id);
+    else send({ t: 'cmd', c: { t: 'train', buildingId: b.id, unitType: def.key } });
     sound.click();
   };
   bar.appendChild(btn);
@@ -1113,13 +1236,13 @@ function showBuildMenu() {
     return;
   }
   const p = me();
-  const types = [1, 2, 5, 3, 4, 6, 7];
+  const types = [1, 2, 5, 3, 4, 6, 7, 8, 9, 10];
   const items = types.map((type) => {
     const def = BUILDING_DEFS[type];
     const locked = def.stage && (!p || (p.stage || 1) < def.stage);
     const affordable = canAfford(def.cost);
-    const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : def.attackRange ? '🏹 automatische Pfeilabwehr' : 'Auswählen';
-    const hotkey = type === 1 ? 'Q' : type === 2 ? 'E' : type === 5 ? 'R' : type === 3 ? 'T' : type === 4 ? 'Y' : type === 6 ? 'U' : 'I';
+    const status = locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.dropOff ? 'Rohstoff-Abgabe' : def.attackRange ? '🏹 automatische Pfeilabwehr' : def.foodField ? '🌾 dauerhafte Nahrung' : def.fieldRange ? '🌾 +50 % Feld-Ernte' : def.unitCapBonus ? '+' + def.unitCapBonus + ' Einheitenlimit' : 'Auswählen';
+    const hotkey = BUILD_HOTKEYS[type];
     return `<button class="cmdbtn" data-build="${type}" data-hotkey="Key${hotkey}" ${locked || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
   }).join('');
   overlayEl.classList.remove('hidden');
@@ -1213,6 +1336,55 @@ function specializationForPlayer(p) {
   return { def, level, effects: def.levels[level - 1] };
 }
 
+function showSpecializationChoicePopup(player) {
+  const p = player || me();
+  if (!p || p.specialization) return;
+  const stage = p.stage || 1;
+  const choices = Object.entries(SPECIALIZATION_DEFS).map(([key, def]) => {
+    const previewLevel = stage >= def.masterStage ? 2 : 1;
+    return `<button class="bigbtn" data-specialization-choice="${key}" title="${def.description}"><b>${def.icon} ${def.name}</b><br><span style="font-size:14px">${def.tag}</span><br><span style="font-size:12px;font-weight:400">${def.levels[previewLevel - 1].text}</span></button>`;
+  }).join('');
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `<div class="card" style="width:min(760px,94vw);text-align:center"><h1>🎯 Wähle deinen Spielstil</h1><p>Entscheide dich einmal kostenlos: <b>Qualität</b> oder <b>Quantität</b>. Jeder Stil hat einen Vorteil und einen Nachteil.</p><div class="allianceChoices">${choices}</div><button class="bigbtn" id="btnSpecializationLater" style="background:#b0bec5">Später in der Basis wählen</button><p style="font-size:13px;opacity:.7">Das Spiel läuft währenddessen weiter.</p></div>`;
+  overlayEl.querySelectorAll('[data-specialization-choice]').forEach((btn) => {
+    btn.onclick = () => {
+      send({ t: 'cmd', c: { t: 'specialize', key: btn.dataset.specializationChoice } });
+      overlayEl.classList.add('hidden');
+      sound.ready();
+    };
+  });
+  document.getElementById('btnSpecializationLater').onclick = () => overlayEl.classList.add('hidden');
+}
+
+function showSpecializationImprovedPopup(p) {
+  const current = specializationForPlayer(p);
+  if (!current) return;
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `<div class="card" style="text-align:center"><h1>${current.def.icon} Spielstil verbessert!</h1><p><b>${current.def.name} ist jetzt Stufe ${current.level}.</b></p><p style="font-size:19px">${current.effects.text}</p><button class="bigbtn" id="btnSpecializationOk">Weiter spielen</button><p style="font-size:13px;opacity:.7">Das Spiel läuft währenddessen weiter.</p></div>`;
+  document.getElementById('btnSpecializationOk').onclick = () => overlayEl.classList.add('hidden');
+}
+
+function maybeShowSpecializationPopup() {
+  const p = me();
+  if (!p || gameScreen !== 'playing') return;
+  if ((p.stage || 1) < 2) {
+    specializationPromptShown = false;
+    specializationLevelShown = 0;
+    return;
+  }
+  if (p.specialization) {
+    const level = p.specializationLevel || 1;
+    if (specializationLevelShown > 0 && level > specializationLevelShown) showSpecializationImprovedPopup(p);
+    specializationLevelShown = level;
+    return;
+  }
+  specializationLevelShown = 0;
+  if (!specializationPromptShown) {
+    specializationPromptShown = true;
+    showSpecializationChoicePopup(p);
+  }
+}
+
 function addSpecializationButtons(bar, p) {
   const stage = p.stage || 1;
   const current = specializationForPlayer(p);
@@ -1226,24 +1398,15 @@ function addSpecializationButtons(bar, p) {
   const directMaster = Object.values(SPECIALIZATION_DEFS).every((def) => stage >= def.masterStage);
   const info = document.createElement('div');
   info.className = 'hint';
-  info.textContent = directMaster
-    ? '🎯 Wähle einmal kostenlos deinen Spielstil. Du bist schon in Stufe 4 und startest deshalb direkt mit der verbesserten Stufe II.'
-    : '🎯 Wähle einmal kostenlos deinen Spielstil. Jede Richtung hat einen Vorteil und einen Nachteil. Stufe 4 verbessert ihn automatisch.';
+  info.textContent = directMaster ? 'Noch kein Spielstil – deine Wahl startet direkt mit Stufe II.' : 'Noch kein Spielstil – die Wahl wird in Stufe 4 automatisch verbessert.';
   bar.appendChild(info);
-  for (const [key, def] of Object.entries(SPECIALIZATION_DEFS)) {
-    const previewLevel = stage >= def.masterStage ? 2 : 1;
-    const btn = document.createElement('button');
-    btn.className = 'cmdbtn';
-    btn.dataset.specialization = key;
-    btn.innerHTML = `<b>${def.icon} ${def.name}</b><span style="font-size:12px;opacity:.85">${def.tag}</span><span style="font-size:11px;opacity:.9">${def.levels[previewLevel - 1].text}</span>`;
-    btn.title = def.description;
-    btn.disabled = stage < def.stage || !p.alive;
-    btn.onclick = () => {
-      send({ t: 'cmd', c: { t: 'specialize', key } });
-      sound.ready();
-    };
-    bar.appendChild(btn);
-  }
+  const btn = document.createElement('button');
+  btn.className = 'cmdbtn';
+  btn.dataset.specializationOpen = 'true';
+  btn.innerHTML = '<b>🎯 Spielstil wählen</b><span style="font-size:12px">Defensive · Angriff · Masse</span><span style="font-size:11px;opacity:.85">Kostenlos · als großes Pop-up</span>';
+  btn.disabled = !p.alive;
+  btn.onclick = () => showSpecializationChoicePopup(p);
+  bar.appendChild(btn);
 }
 
 function addBaseDevelopmentButtons(bar, p) {
@@ -1403,6 +1566,7 @@ function updateButtons() {
         addTrainButton(bar, b, 1, 'Q');
         addTrainButton(bar, b, 2, 'E');
         addTrainButton(bar, b, 7, 'R');
+        addTrainButton(bar, b, 8, 'T');
         const info = document.createElement('div');
         info.className = 'hint';
         info.textContent = '💡 Dorfbewohner baut die Kaserne. Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Ressource antippen.';
@@ -1422,6 +1586,21 @@ function updateButtons() {
         const info = document.createElement('div');
         info.className = 'hint';
         info.textContent = '🏹 Der fertige Turm schießt automatisch auf nahe Gegner. Der grüne Kreis zeigt seine Reichweite.';
+        bar.appendChild(info);
+      } else if (b.type === 8) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '🌾 Rechtsklick mit Dorfbewohnern auf das Feld: Sie ernten dauerhaft Nahrung und liefern sie automatisch ab.';
+        bar.appendChild(info);
+      } else if (b.type === 9) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '🌾 Felder im grünen Umkreis ernten 50 % schneller. Mehrere Windmühlen stapeln den Bonus nicht.';
+        bar.appendChild(info);
+      } else if (b.type === 10) {
+        const info = document.createElement('div');
+        info.className = 'hint';
+        info.textContent = '🏠 +5 Einheitenlimit. Bis zu +50 durch Häuser; das aktuelle Limit steht oben mit 👥.';
         bar.appendChild(info);
       }
       addDemolishButton(bar, b);
@@ -1446,6 +1625,9 @@ function updateButtons() {
       addBuildButton(bar, 4, 'Y');
       addBuildButton(bar, 6, 'U');
       addBuildButton(bar, 7, 'I');
+      addBuildButton(bar, 8, 'O');
+      addBuildButton(bar, 9, 'P');
+      addBuildButton(bar, 10, 'K');
     }
     addUnitUpgradeButtons(bar, units);
     addFormationButtons(bar, units);
@@ -1481,7 +1663,7 @@ function updateSelInfo() {
         `<b style="color:${owner ? owner.color : '#fff'}">${def.name}</b> (${owner ? escapeHtml(owner.name) : '?'})<br>HP ${Math.ceil(b.hp)}/${b.maxHp}` +
         (b.progress >= 0 ? `<br>Baustelle: ${b.progress}%` : '') +
         (b.queue.length ? `<br>Auftrag: ${b.queue.map((q) => UNIT_DEFS[q[0]].name + ' ' + q[1] + '%').join(', ')}` : '') +
-        (def.dropOff ? '<br><span style="opacity:.7">📦 Rohstoff-Abgabe</span>' : def.attackRange ? `<br><span style="opacity:.7">🏹 ${def.attackDamage} Schaden · ${def.attackRange} Reichweite · automatisch</span>` : '<br><span style="opacity:.7">Unten: Aktionen und Abriss</span>') +
+        (def.dropOff ? '<br><span style="opacity:.7">📦 Rohstoff-Abgabe</span>' : def.attackRange ? `<br><span style="opacity:.7">🏹 ${def.attackDamage} Schaden · ${def.attackRange} Reichweite · automatisch</span>` : def.foodField ? '<br><span style="opacity:.7">🌾 Dauerhafte Nahrung · rechtsklicken zum Ernten</span>' : def.fieldRange ? `<br><span style="opacity:.7">🌾 +50 % Feld-Ernte im Umkreis von ${def.fieldRange}</span>` : def.unitCapBonus ? `<br><span style="opacity:.7">🏠 +${def.unitCapBonus} Einheitenlimit</span>` : '<br><span style="opacity:.7">Unten: Aktionen und Abriss</span>') +
         ([0, 1, 3, 4].includes(b.type) ? '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>' : '');
       return;
     }
@@ -1606,6 +1788,7 @@ function clickSelect(w, shift) {
     selectedUnits = new Set();
     selectedBuilding = null;
   }
+  expandBottombarForSelection();
   updateButtons();
   updateSelInfo();
 }
@@ -1625,6 +1808,7 @@ function boxSelect(a, b, additive) {
       if (u.owner === myId && u.x >= x1 && u.x <= x2 && u.y >= y1 && u.y <= y2) selectedUnits.add(u.id);
     }
   }
+  expandBottombarForSelection();
   updateButtons();
   updateSelInfo();
 }
@@ -1641,6 +1825,10 @@ function issueRightClick(w) {
   const meP = me();
   if (!meP || !meP.alive) return;
   if (selectedUnits.size === 0 && !selectedBuilding) return;
+  if (deployMode) {
+    tryDeployAt(w);
+    return;
+  }
   const hit = hitTest(w.x, w.y);
   if (selectedBuilding && selectedUnits.size === 0) {
     const b = curSnap.buildings.get(selectedBuilding);
@@ -1685,6 +1873,17 @@ function issueRightClick(w) {
     setBarrageMode(false);
     return;
   }
+  if (hit && hit.kind === 'building' && hit.entity.type === 8 && hit.entity.owner === myId && hit.entity.complete) {
+    const villagers = myUnits.filter((u) => u.type === 0).map((u) => u.id);
+    if (villagers.length === 0) {
+      showError('Wähle Dorfbewohner aus, um auf dem Feld Nahrung zu ernten.');
+      return;
+    }
+    send({ t: 'cmd', c: { t: 'gather', ids: villagers, resourceId: hit.entity.id } });
+    pingAt(w.x, w.y, '#69f0ae');
+    sound.click();
+    return;
+  }
   if (hit && (hit.kind === 'unit' || hit.kind === 'building') && hit.entity.owner !== myId) {
     send({ t: 'cmd', c: { t: 'attack', ids, targetId: hit.entity.id } });
     pingAt(w.x, w.y, '#ff5252');
@@ -1725,7 +1924,7 @@ function anyVillagerSelected() {
 
 function refreshModeHint() {
   const hint = document.getElementById('ghostHint');
-  if (placementMode) return;
+  if (placementMode || deployMode) return;
   if (formationMode) {
     hint.innerHTML = `${formationMode === 'line' ? '↔️ <b>Linienformation</b>' : '▦ <b>Blockformation</b>'}: freien Zielpunkt antippen. Die Richtung ergibt sich aus Gruppe → Ziel. <button id="btnCancelFormation" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;">✕</button>`;
     hint.style.display = 'block';
@@ -1758,7 +1957,7 @@ function setCommandMode(on) {
     addSelectMode = false;
     barrageMode = false;
     formationMode = null;
-    if (placementMode) cancelPlacement();
+    if (placementMode || deployMode) cancelPlacement();
   }
   commandMode = on;
   refreshModeButtons();
@@ -1770,7 +1969,7 @@ function setAddSelectMode(on) {
     commandMode = false;
     barrageMode = false;
     formationMode = null;
-    if (placementMode) cancelPlacement();
+    if (placementMode || deployMode) cancelPlacement();
   }
   addSelectMode = on;
   refreshModeButtons();
@@ -1792,7 +1991,7 @@ function setBarrageMode(on) {
     commandMode = false;
     addSelectMode = false;
     formationMode = null;
-    if (placementMode) cancelPlacement();
+    if (placementMode || deployMode) cancelPlacement();
   }
   barrageMode = on;
   refreshModeButtons();
@@ -1815,7 +2014,7 @@ function setFormationMode(mode) {
     commandMode = false;
     addSelectMode = false;
     barrageMode = false;
-    if (placementMode) cancelPlacement();
+    if (placementMode || deployMode) cancelPlacement();
   }
   formationMode = next;
   refreshModeButtons();
@@ -1847,7 +2046,78 @@ function startPlacement(type) {
 
 function cancelPlacement() {
   placementMode = null;
+  deployMode = null;
   refreshModeHint();
+}
+
+function startNinjaPlacement(buildingId) {
+  const p = me();
+  const def = UNIT_DEFS[8];
+  const building = curSnap ? curSnap.buildings.get(buildingId) : null;
+  if (!building || building.owner !== myId || !building.complete) {
+    showError('Wähle zuerst eine fertige eigene Kaserne aus.');
+    return;
+  }
+  if (!p || (p.stage || 1) < def.stage) {
+    showError(`${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`);
+    return;
+  }
+  if (!canAfford(def.cost)) {
+    showError('Für den Ninja fehlen noch Ressourcen.');
+    return;
+  }
+  cancelPlacement();
+  setCommandMode(false);
+  setAddSelectMode(false);
+  setBarrageMode(false);
+  formationMode = null;
+  deployMode = { buildingId };
+  const hint = document.getElementById('ghostHint');
+  hint.innerHTML = `🥷 <b>Ninja platzieren</b>: sichtbaren freien Punkt antippen. Im Stillstand ist er für Gegner unsichtbar. <button id="btnCancelDeploy" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
+  hint.style.display = 'block';
+  document.getElementById('btnCancelDeploy').onclick = cancelPlacement;
+}
+
+function deploymentValid(wx, wy) {
+  if (!curSnap) return false;
+  const def = UNIT_DEFS[8];
+  const size = curSnap.mapSize;
+  if (wx < def.radius + 10 || wy < def.radius + 10 || wx > size - def.radius - 10 || wy > size - def.radius - 10) return false;
+  if (curSnap.fog) {
+    const fog = curSnap.fog;
+    const col = Math.floor(wx / fog.cell);
+    const row = Math.floor(wy / fog.cell);
+    if (col < 0 || row < 0 || col >= fog.cols || row >= fog.rows || fog.data[row * fog.cols + col] !== 2) return false;
+  }
+  for (const b of curSnap.buildings.values()) {
+    const bd = BUILDING_DEFS[b.type];
+    const cx = Math.max(b.x - bd.w / 2, Math.min(wx, b.x + bd.w / 2));
+    const cy = Math.max(b.y - bd.h / 2, Math.min(wy, b.y + bd.h / 2));
+    if (Math.hypot(wx - cx, wy - cy) < def.radius + 4) return false;
+  }
+  for (const r of curSnap.resources.values()) {
+    const rd = RES_DEFS[r.type];
+    if (Math.hypot(wx - r.x, wy - r.y) < rd.radius + def.radius + 2) return false;
+  }
+  for (const u of curSnap.units.values()) {
+    const ud = UNIT_DEFS[u.type];
+    if (Math.hypot(wx - u.x, wy - u.y) < ud.radius + def.radius + 2) return false;
+  }
+  return true;
+}
+
+function tryDeployAt(w) {
+  if (!deployMode) return;
+  const x = Math.round(w.x);
+  const y = Math.round(w.y);
+  if (!deploymentValid(x, y)) {
+    showError('Hier ist kein freier sichtbarer Platz. Wähle einen grünen Punkt.');
+    return;
+  }
+  const buildingId = deployMode.buildingId;
+  send({ t: 'cmd', c: { t: 'train', buildingId, unitType: 'ninja', x, y } });
+  sound.place();
+  cancelPlacement();
 }
 
 function placementValid(wx, wy, type) {
@@ -1903,7 +2173,7 @@ function fireLongPress(p) {
   if (gameScreen !== 'playing' && gameScreen !== 'gameover') return;
   p.longPressFired = true;
   const w = screenToWorld(p.x, p.y);
-  if (placementMode) {
+  if (placementMode || deployMode) {
     cancelPlacement();
     return;
   }
@@ -1931,6 +2201,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') {
     const w = screenToWorld(pos.x, pos.y);
     if (e.button === 0) {
+      if (deployMode && gameScreen === 'playing') {
+        tryDeployAt(w);
+        return;
+      }
       if (placementMode && gameScreen === 'playing') {
         tryPlaceAt(w);
         return;
@@ -1940,7 +2214,7 @@ canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       middleDrag = { x: pos.x, y: pos.y };
     } else if (e.button === 2) {
-      if (placementMode) {
+      if (placementMode || deployMode) {
         cancelPlacement();
         return;
       }
@@ -2013,7 +2287,7 @@ window.addEventListener('pointermove', (e) => {
   if (!p.moved && Math.hypot(pos.x - p.sx, pos.y - p.sy) > 10) {
     p.moved = true;
     if (p.timer) { clearTimeout(p.timer); p.timer = null; }
-    if (!placementMode && gameScreen === 'playing') {
+    if (!placementMode && !deployMode && gameScreen === 'playing') {
       const w = screenToWorld(p.sx, p.sy);
       selectionDrag = { sx: p.sx, sy: p.sy, cx: pos.x, cy: pos.y, wx: w.x, wy: w.y };
     }
@@ -2072,6 +2346,10 @@ window.addEventListener('pointerup', (e) => {
     if (barrageMode) setBarrageMode(false);
     return;
   }
+  if (deployMode) {
+    tryDeployAt(w);
+    return;
+  }
   if (placementMode) {
     tryPlaceAt(w);
     return;
@@ -2109,7 +2387,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const overlayHidden = overlayEl.classList.contains('hidden');
   if (e.code === 'Escape') {
-    if (placementMode) cancelPlacement();
+    if (placementMode || deployMode) cancelPlacement();
     setCommandMode(false);
     setAddSelectMode(false);
     setBarrageMode(false);
@@ -2193,6 +2471,7 @@ function recallGroup(n) {
   }
   selectedUnits = new Set(alive);
   selectedBuilding = null;
+  expandBottombarForSelection();
   updateButtons();
   updateSelInfo();
   sound.click();
@@ -2282,6 +2561,7 @@ function drawBar(x, y, w, h, frac, color) {
 function drawResources(view) {
   for (const r of view.resources.values()) {
     const def = RES_DEFS[r.type];
+    if (r.type === 6) continue;
     const frac = r.amount / r.maxAmount;
     if (r.type === 5) {
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
@@ -2506,6 +2786,61 @@ function drawTower(b, def, color, now) {
   drawFlag(b.x, y + 8, color, now, b.id);
 }
 
+function drawField(b, def, color, view) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  const crop = view.resources.get(b.id);
+  const frac = crop ? crop.amount / crop.maxAmount : 1;
+  ctx.fillStyle = '#795548';
+  ctx.fillRect(x, y, def.w, def.h);
+  ctx.strokeStyle = shade(color, -15);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, def.w, def.h);
+  for (let row = 0; row < 4; row++) {
+    const ry = y + 7 + row * 11;
+    ctx.strokeStyle = '#5d4037';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, ry + 4);
+    ctx.lineTo(x + def.w - 5, ry + 4);
+    ctx.stroke();
+    for (let col = 0; col < 7; col++) {
+      const px = x + 8 + col * 9;
+      const height = 3 + frac * 7;
+      ctx.strokeStyle = frac > 0.75 ? '#ffd54a' : frac > 0.35 ? '#69f0ae' : '#2e7d32';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, ry + 4);
+      ctx.lineTo(px, ry + 4 - height);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawWindmill(b, def, color, now) {
+  drawHouse(b, def, color, '#8d6e63');
+  const cx = b.x;
+  const cy = b.y - def.h * 0.25;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(now / 850 + b.id);
+  ctx.fillStyle = '#eceff1';
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.fillRect(4, -3, def.w * 0.55, 6);
+    ctx.strokeRect(4, -3, def.w * 0.55, 6);
+  }
+  ctx.restore();
+  ctx.fillStyle = '#ffd54a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 5, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#6d4c41';
+  ctx.stroke();
+}
+
 function drawBuildings(view, now) {
   for (const b of view.buildings.values()) {
     const def = BUILDING_DEFS[b.type];
@@ -2657,6 +2992,13 @@ function drawBuildings(view, now) {
       ctx.fillRect(x + 3, y + 2, def.w - 6, 5);
     } else if (b.type === 7) {
       drawTower(b, def, color, now);
+    } else if (b.type === 8) {
+      drawField(b, def, color, view);
+    } else if (b.type === 9) {
+      drawWindmill(b, def, color, now);
+    } else if (b.type === 10) {
+      drawHouse(b, def, color, '#795548');
+      drawFlag(x + 5, y + 5, color, now, b.id);
     } else {
       ctx.fillStyle = '#b0bec5';
       ctx.fillRect(x + 9, y + 13, def.w - 18, def.h - 17);
@@ -2703,13 +3045,14 @@ function drawBuildings(view, now) {
       drawBar(x, y + def.h + 5, def.w, 5, b.hp / b.maxHp, null);
     }
     if (selectedBuilding === b.id) {
-      if (def.attackRange) {
+      const range = def.attackRange || def.fieldRange;
+      if (range) {
         ctx.fillStyle = 'rgba(118,255,3,0.04)';
         ctx.strokeStyle = 'rgba(118,255,3,0.55)';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
-        ctx.arc(b.x, b.y, def.attackRange, 0, 7);
+        ctx.arc(b.x, b.y, range, 0, 7);
         ctx.fill();
         ctx.stroke();
         ctx.setLineDash([]);
@@ -2792,8 +3135,69 @@ function drawUnitHead(x, y, r, helmetColor) {
   ctx.fill();
 }
 
+function drawNinja(x, y, r, color, hidden) {
+  drawUnitLegs(x, y, r, '#263238');
+  ctx.fillStyle = '#263238';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.65, y - r * 0.45);
+  ctx.lineTo(x + r * 0.65, y - r * 0.45);
+  ctx.lineTo(x + r * 0.45, y + r * 0.65);
+  ctx.lineTo(x - r * 0.45, y + r * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#111820';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillRect(x - r * 0.55, y + r * 0.05, r * 1.1, r * 0.22);
+  ctx.fillStyle = '#37474f';
+  ctx.beginPath();
+  ctx.arc(x, y - r * 0.85, r * 0.55, 0, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffcc80';
+  ctx.fillRect(x - r * 0.32, y - r * 0.95, r * 0.64, r * 0.3);
+  ctx.fillStyle = '#263238';
+  ctx.fillRect(x - r * 0.32, y - r * 1.02, r * 0.64, r * 0.16);
+  ctx.fillStyle = '#eceff1';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.14, y - r * 0.84, 1.1, 0, 7);
+  ctx.arc(x + r * 0.14, y - r * 0.84, 1.1, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = shade(color, -15);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.55, y - r * 0.35);
+  ctx.lineTo(x - r * 1.25, y + r * 0.15);
+  ctx.lineTo(x - r * 0.45, y + r * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#cfd8dc';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.45, y + r * 0.55);
+  ctx.lineTo(x + r * 1.15, y - r * 1.15);
+  ctx.stroke();
+  if (hidden) {
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#b39ddb';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6, 0, 7);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🙈', x, y - r - 10);
+    ctx.restore();
+  }
+}
+
 function drawUnits(view, now) {
   for (const u of view.units.values()) {
+    ctx.save();
+    if (u.type === 8 && u.hidden) ctx.globalAlpha = 0.35;
     const def = UNIT_DEFS[u.type];
     const owner = view.players.get(u.owner);
     const color = owner ? owner.color : '#999999';
@@ -3017,6 +3421,8 @@ function drawUnits(view, now) {
       ctx.stroke();
       ctx.fillStyle = color;
       ctx.fillRect(x - r * 1.1, y + r * 0.3, r * 0.35, r * 0.45);
+    } else if (u.type === 8) {
+      drawNinja(x, y, r, color, u.hidden);
     } else {
       drawWheel(x - r * 0.75, y + r * 0.75, r * 0.34);
       drawWheel(x + r * 0.75, y + r * 0.75, r * 0.34);
@@ -3080,6 +3486,7 @@ function drawUnits(view, now) {
       ctx.fillRect(u.x - 3.5, u.y - r - 21, 7, 7);
       ctx.strokeRect(u.x - 3.5, u.y - r - 21, 7, 7);
     }
+    ctx.restore();
   }
 }
 
@@ -3158,6 +3565,14 @@ function drawFx(now) {
       ctx.beginPath();
       ctx.arc(x, y, 5 + Math.sin(age / 45) * 1.5, 0, 7);
       ctx.fill();
+    } else if (f.kind === 6) {
+      const a = Math.max(0, 1 - age / 450);
+      const r = 10 + (age / 450) * 22;
+      ctx.strokeStyle = `rgba(255,213,74,${a})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, r, 0, 7);
+      ctx.stroke();
     }
   }
   for (const p of pings) {
@@ -3185,6 +3600,25 @@ function drawPlacementGhost() {
   ctx.strokeStyle = `rgba(${col},0.9)`;
   ctx.lineWidth = 2;
   ctx.strokeRect(x - def.w / 2, y - def.h / 2, def.w, def.h);
+}
+
+function drawDeployGhost() {
+  if (!deployMode || !mousePos || !curSnap) return;
+  const w = screenToWorld(mousePos.x, mousePos.y);
+  const x = Math.round(w.x);
+  const y = Math.round(w.y);
+  const def = UNIT_DEFS[8];
+  const valid = deploymentValid(x, y);
+  const col = valid ? '105,240,174' : '255,82,82';
+  ctx.fillStyle = `rgba(${col},0.2)`;
+  ctx.strokeStyle = `rgba(${col},0.95)`;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(x, y, def.radius + 7, 0, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawFog(view) {
@@ -3238,6 +3672,7 @@ function drawMinimap(view) {
   mmCtx.fillRect(0, 0, S, S);
   const resourceColors = ['#2e7d32', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5', '#1b5e20'];
   for (const r of view.resources.values()) {
+    if (r.type === 6) continue;
     mmCtx.fillStyle = resourceColors[r.type];
     mmCtx.fillRect(r.x * k - 1, r.y * k - 1, 2.5, 2.5);
   }
@@ -3300,6 +3735,7 @@ function render(now) {
   drawFog(view);
   drawBarrageGhost();
   drawPlacementGhost();
+  drawDeployGhost();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (selectionDrag && selectionDrag.cx !== undefined) {
     const x = Math.min(selectionDrag.sx, selectionDrag.cx);
@@ -3321,7 +3757,7 @@ function frame(now) {
   lastFrame = now;
   updateCameraKeys(dt);
   for (let i = liveFx.length - 1; i >= 0; i--) {
-    const life = liveFx[i].kind === 2 || liveFx[i].kind === 4 ? 450 : liveFx[i].kind === 3 ? 500 : 260;
+    const life = liveFx[i].kind === 2 || liveFx[i].kind === 4 || liveFx[i].kind === 6 ? 450 : liveFx[i].kind === 3 ? 500 : 260;
     if (now - liveFx[i].born > life) liveFx.splice(i, 1);
   }
   for (let i = pings.length - 1; i >= 0; i--) {
@@ -3331,6 +3767,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+initBottombarToggle();
 resize();
 window.addEventListener('resize', resize);
 showJoinScreen();

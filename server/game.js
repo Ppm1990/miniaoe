@@ -3,9 +3,9 @@
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
-const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7 };
-const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5 };
+const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10 };
+const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
 function createGame(config) {
@@ -91,6 +91,10 @@ function canSeePoint(game, p, x, y) {
   return fogAt(computeFog(game, p), x, y) === 2;
 }
 
+function canSeeEntity(game, player, entity) {
+  return !isHiddenFrom(game, player.id, entity) && canSeePoint(game, player, entity.x, entity.y);
+}
+
 function modifierFor(game, player) {
   const modifiers = game.config.resourceModifiers || {};
   return modifiers[player.modifier] || modifiers.normal || { name: 'Normal', factor: 1 };
@@ -114,6 +118,10 @@ function isFriendly(game, ownerA, ownerB) {
   const player = game.players.get(ownerA);
   const partner = alliancePartner(game, player);
   return !!partner && partner.id === ownerB;
+}
+
+function isHiddenFrom(game, viewerId, entity) {
+  return !!entity && entity.type === 'ninja' && entity.hidden && !isFriendly(game, viewerId, entity.owner);
 }
 
 function allianceKey(game, player) {
@@ -148,7 +156,13 @@ function unitTrainTime(game, player, def) {
 
 function maxUnitsForPlayer(game, player) {
   const specialization = specializationFor(game, player);
-  return game.config.maxUnitsPerPlayer + (specialization ? specialization.effects.unitCapBonus : 0);
+  let houseBonus = 0;
+  for (const b of game.buildings.values()) {
+    if (b.owner !== player.id || !b.complete || b.type !== 'house') continue;
+    houseBonus += game.config.buildingTypes.house.unitCapBonus || 0;
+  }
+  houseBonus = Math.min(houseBonus, game.config.maxHouseUnitCapBonus || 50);
+  return game.config.maxUnitsPerPlayer + (specialization ? specialization.effects.unitCapBonus : 0) + houseBonus;
 }
 
 function refreshUnitHp(game, u, healDifference) {
@@ -245,6 +259,7 @@ function eliminatePlayer(game, p, reason) {
   for (const b of [...game.buildings.values()]) {
     if (b.owner === p.id) {
       game.buildings.delete(b.id);
+      game.resources.delete(b.id);
       addFx(game, 2, b.x, b.y, b.x, b.y);
     }
   }
@@ -476,10 +491,28 @@ function createUnit(game, owner, type, x, y) {
     armorLevel: 0,
     damageLevel: 0,
     retargetIn: rand(game) * 0.5,
+    hidden: !!def.stealth,
+    lastHarvestFxTick: -1000,
   };
   game.units.set(u.id, u);
   if (ownerPl) ownerPl.fogCache = null;
   return u;
+}
+
+function createFieldResource(game, building) {
+  if (!building.complete || game.resources.has(building.id)) return;
+  const def = game.config.resourceTypes.field;
+  game.resources.set(building.id, {
+    id: building.id,
+    type: 'field',
+    owner: building.owner,
+    x: building.x,
+    y: building.y,
+    radius: def.radius,
+    amount: def.amount,
+    maxAmount: def.amount,
+    yields: def.yields,
+  });
 }
 
 function createBuilding(game, owner, type, x, y, complete) {
@@ -501,6 +534,7 @@ function createBuilding(game, owner, type, x, y, complete) {
     cooldown: 0,
   };
   game.buildings.set(b.id, b);
+  if (complete && def.foodField) createFieldResource(game, b);
   const ownerPlayer = game.players.get(owner);
   if (ownerPlayer) ownerPlayer.fogCache = null;
   return b;
@@ -631,7 +665,7 @@ function cmdAttack(game, p, c) {
   const target = game.units.get(c.targetId) || game.buildings.get(c.targetId);
   if (!target || target.hp <= 0) return 'Ziel nicht gefunden.';
   if (isFriendly(game, p.id, target.owner)) return 'Das ist ein eigenes oder verbündetes Ziel.';
-  if (!canSeePoint(game, p, target.x, target.y)) return 'Das Ziel liegt außerhalb deines Sichtbereichs.';
+  if (!canSeeEntity(game, p, target)) return 'Das Ziel liegt außerhalb deines Sichtbereichs oder ist getarnt.';
   for (const u of units) {
     u.order = { type: 'attack', targetId: target.id, auto: false };
     u.buildQueue = [];
@@ -657,6 +691,7 @@ function cmdBombard(game, p, c) {
 function cmdGather(game, p, c) {
   const node = game.resources.get(c.resourceId);
   if (!node) return 'Ressource nicht gefunden.';
+  if (node.owner && node.owner !== p.id) return 'Dieses Feld gehört einem anderen Spieler.';
   if (!canSeePoint(game, p, node.x, node.y)) return 'Die Ressource liegt außerhalb deines Sichtbereichs.';
   const units = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
   if (units.length === 0) return 'Nur Dorfbewohner können sammeln.';
@@ -685,6 +720,30 @@ function validatePlacement(game, type, x, y) {
   }
   for (const r of game.resources.values()) {
     if (circleRectDist(r.x, r.y, rect) < r.radius + 4) return 'Hier sind Ressourcen im Weg.';
+  }
+  return null;
+}
+
+function validateDeployment(game, player, type, x, y) {
+  const def = game.config.unitTypes[type];
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 'Wähle einen freien Punkt auf der Karte.';
+  if (x < def.radius + 10 || y < def.radius + 10 || x > game.mapSize - def.radius - 10 || y > game.mapSize - def.radius - 10) {
+    return 'Der Ninja muss vollständig auf der Karte stehen.';
+  }
+  if (!canSeePoint(game, player, x, y)) return 'Der Ninja kann nur im eigenen Sichtbereich platziert werden.';
+  for (const b of game.buildings.values()) {
+    const rect = { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h };
+    if (circleRectDist(x, y, rect) < def.radius + 4) return 'Auf einem Gebäude ist kein Platz.';
+  }
+  for (const r of game.resources.values()) {
+    const resource = game.config.resourceTypes[r.type];
+    const minDist = resource.radius + def.radius + 2;
+    if (dist2(x, y, r.x, r.y) < minDist * minDist) return 'Hier steht eine Ressource im Weg.';
+  }
+  for (const u of game.units.values()) {
+    if (u.hp <= 0) continue;
+    const minDist = u.radius + def.radius + 2;
+    if (dist2(x, y, u.x, u.y) < minDist * minDist) return 'Hier steht schon eine Einheit.';
   }
   return null;
 }
@@ -731,6 +790,7 @@ function cmdDemolish(game, p, c) {
   if (b.type === 'base') return 'Die Basis kann nicht abgerissen werden.';
   const def = game.config.buildingTypes[b.type];
   game.buildings.delete(b.id);
+  game.resources.delete(b.id);
   refundCost(p, def.cost, b.complete ? 0.25 : 1);
   addFx(game, 2, b.x, b.y, b.x, b.y);
   for (const u of game.units.values()) {
@@ -753,9 +813,22 @@ function cmdTrain(game, p, c) {
   if (udef.stage && p.stage < udef.stage) return `${udef.name} erfordert Stufe ${udef.stage}.`;
   const costErr = checkCost(p, udef.cost);
   if (costErr) return costErr;
+  let deployment = null;
+  if (udef.deploy) {
+    const x = Number(c.x);
+    const y = Number(c.y);
+    const deploymentErr = validateDeployment(game, p, c.unitType, x, y);
+    if (deploymentErr) return deploymentErr;
+    deployment = { x, y };
+  }
   payCost(p, udef.cost);
   const trainTime = unitTrainTime(game, p, udef);
-  b.queue.push({ type: c.unitType, timeLeft: trainTime, total: trainTime });
+  const item = { type: c.unitType, timeLeft: trainTime, total: trainTime };
+  if (deployment) {
+    item.x = deployment.x;
+    item.y = deployment.y;
+  }
+  b.queue.push(item);
   return null;
 }
 
@@ -935,6 +1008,39 @@ function handleCommand(game, playerId, c) {
   }
 }
 
+function blockingResourceAt(game, x, y, radius) {
+  for (const r of game.resources.values()) {
+    const def = game.config.resourceTypes[r.type];
+    if (!def.blocks) continue;
+    const minDist = radius + r.radius;
+    if (Math.abs(x - r.x) > minDist || Math.abs(y - r.y) > minDist) continue;
+    if (dist2(x, y, r.x, r.y) < minDist * minDist) return r;
+  }
+  return null;
+}
+
+function slideAroundResource(game, u, hit, dx, dy, step) {
+  let radialX = u.x - hit.x;
+  let radialY = u.y - hit.y;
+  let length = Math.hypot(radialX, radialY);
+  if (length < 0.001) {
+    radialX = dx;
+    radialY = dy;
+    length = Math.hypot(radialX, radialY) || 1;
+  }
+  radialX /= length;
+  radialY /= length;
+  const tangentX = -radialY;
+  const tangentY = radialX;
+  const preferred = tangentX * dx + tangentY * dy >= 0 ? 1 : -1;
+  for (const direction of [preferred, -preferred]) {
+    const x = clamp(u.x + tangentX * direction * step, u.radius, game.mapSize - u.radius);
+    const y = clamp(u.y + tangentY * direction * step, u.radius, game.mapSize - u.radius);
+    if (!blockingResourceAt(game, x, y, u.radius)) return { x, y };
+  }
+  return { x: u.x, y: u.y };
+}
+
 function moveToward(game, u, tx, ty, dt, stopDist) {
   const dx = tx - u.x;
   const dy = ty - u.y;
@@ -943,9 +1049,17 @@ function moveToward(game, u, tx, ty, dt, stopDist) {
   if (dist <= stop + 0.01) return true;
   const step = Math.min(u.speed * dt, dist - stop);
   if (step <= 0) return true;
-  u.x = clamp(u.x + (dx / dist) * step, u.radius, game.mapSize - u.radius);
-  u.y = clamp(u.y + (dy / dist) * step, u.radius, game.mapSize - u.radius);
-  return dist - step <= stop + 0.01;
+  let x = clamp(u.x + (dx / dist) * step, u.radius, game.mapSize - u.radius);
+  let y = clamp(u.y + (dy / dist) * step, u.radius, game.mapSize - u.radius);
+  const hit = blockingResourceAt(game, x, y, u.radius);
+  if (hit) {
+    const slide = slideAroundResource(game, u, hit, dx, dy, step);
+    x = slide.x;
+    y = slide.y;
+  }
+  u.x = x;
+  u.y = y;
+  return Math.hypot(tx - u.x, ty - u.y) <= stop + 0.01;
 }
 
 function moveTowardRect(game, u, b, dt, stopDist) {
@@ -960,7 +1074,7 @@ function findNearestEnemy(game, u, range) {
   let best = null;
   let bestD = range * range;
   for (const o of game.units.values()) {
-    if (isFriendly(game, u.owner, o.owner) || o.hp <= 0) continue;
+    if (isFriendly(game, u.owner, o.owner) || o.hp <= 0 || isHiddenFrom(game, u.owner, o)) continue;
     const d = dist2(o.x, o.y, u.x, u.y);
     if (d < bestD) {
       bestD = d;
@@ -980,11 +1094,11 @@ function findNearestEnemy(game, u, range) {
   return best;
 }
 
-function findNearestResource(game, x, y, yields, maxDist) {
+function findNearestResource(game, x, y, yields, maxDist, ownerId) {
   let best = null;
   let bestD = maxDist * maxDist;
   for (const r of game.resources.values()) {
-    if (r.yields !== yields) continue;
+    if (r.amount <= 0 || r.yields !== yields || (r.owner && r.owner !== ownerId)) continue;
     const d = dist2(r.x, r.y, x, y);
     if (d < bestD) {
       bestD = d;
@@ -1039,7 +1153,7 @@ function dealAreaDamage(game, u, x, y, def) {
   addFx(game, u.type === 'catapult' && u.damageLevel > 0 ? 5 : 0, u.x, u.y, x, y);
   addFx(game, 4, x, y, x, y);
   for (const target of game.units.values()) {
-    if (isFriendly(game, u.owner, target.owner) || target.hp <= 0) continue;
+    if (isFriendly(game, u.owner, target.owner) || target.hp <= 0 || isHiddenFrom(game, u.owner, target)) continue;
     if (dist2(target.x, target.y, x, y) <= (radius + target.radius) * (radius + target.radius)) {
       damageTarget(game, target, modifiedDamage(game, u, def.splashDamage || def.attackDamage));
     }
@@ -1054,7 +1168,7 @@ function dealAreaDamage(game, u, x, y, def) {
 }
 
 function dealDamage(game, u, target, def) {
-  if (isFriendly(game, u.owner, target.owner)) return;
+  if (isFriendly(game, u.owner, target.owner) || isHiddenFrom(game, u.owner, target)) return;
   if (def.splashRadius) {
     dealAreaDamage(game, u, target.x, target.y, def);
     return;
@@ -1081,7 +1195,7 @@ function updateTower(game, b, dt, def) {
 function updateAttackOrder(game, u, dt, def) {
   const order = u.order;
   const target = game.units.get(order.targetId) || game.buildings.get(order.targetId);
-  if (!target || target.hp <= 0 || isFriendly(game, u.owner, target.owner)) {
+  if (!target || target.hp <= 0 || isFriendly(game, u.owner, target.owner) || isHiddenFrom(game, u.owner, target)) {
     u.order = { type: 'idle' };
     u.state = 0;
     return;
@@ -1125,13 +1239,24 @@ function updateBombardOrder(game, u, dt, def) {
   }
 }
 
+function fieldYieldMultiplier(game, node) {
+  if (node.type !== 'field') return 1;
+  let bonus = 0;
+  for (const b of game.buildings.values()) {
+    if (!b.complete || b.type !== 'windmill' || b.owner !== node.owner) continue;
+    const def = game.config.buildingTypes.windmill;
+    if (dist2(node.x, node.y, b.x, b.y) <= def.fieldRange * def.fieldRange) bonus = Math.max(bonus, def.fieldBonus || 0);
+  }
+  return 1 + bonus;
+}
+
 function updateGatherOrder(game, u, dt, def) {
   const order = u.order;
   const owner = game.players.get(u.owner);
   const carryCapacity = def.carryCapacity + (owner && owner.upgrades && owner.upgrades.carry ? 10 : 0);
   let node = game.resources.get(order.resourceId);
   if (!node && order.phase !== 'back') {
-    node = order.yieldsType ? findNearestResource(game, u.x, u.y, order.yieldsType, 600) : null;
+    node = order.yieldsType ? findNearestResource(game, u.x, u.y, order.yieldsType, 600, u.owner) : null;
     if (!node) {
       u.order = { type: 'idle' };
       u.state = 0;
@@ -1161,18 +1286,28 @@ function updateGatherOrder(game, u, dt, def) {
       u.carry = { type: node.yields, amount: 0 };
     }
     const tools = owner && owner.upgrades && owner.upgrades.tools ? 1.5 : 1;
-    const rate = def.gatherRate * tools * dt;
+    const rate = def.gatherRate * tools * fieldYieldMultiplier(game, node) * dt;
     const space = carryCapacity - u.carry.amount;
     const take = Math.min(rate, space, node.amount);
     u.carry.amount += take;
     node.amount -= take;
+    if (take > 0 && game.tick - u.lastHarvestFxTick >= 10) {
+      addFx(game, 6, node.x, node.y, node.x, node.y);
+      u.lastHarvestFxTick = game.tick;
+    }
+    const resourceDef = game.config.resourceTypes[node.type];
+    if (node.amount <= 0 && resourceDef.renewable) {
+      node.amount = node.maxAmount;
+      addFx(game, 6, node.x, node.y, node.x, node.y);
+    }
     if (node.amount <= 0) {
       game.resources.delete(node.id);
+      addFx(game, 6, node.x, node.y, node.x, node.y);
       addFx(game, 2, node.x, node.y, node.x, node.y);
       if (u.carry.amount >= carryCapacity - 0.001) {
         order.phase = 'back';
       } else {
-        const next = findNearestResource(game, u.x, u.y, node.yields, 600);
+        const next = findNearestResource(game, u.x, u.y, node.yields, 600, u.owner);
         if (next) {
           order.resourceId = next.id;
           order.phase = 'to';
@@ -1420,6 +1555,7 @@ function planRoute(game, u) {
   let tx;
   let ty;
   let targetBuildingId = null;
+  let targetResourceId = null;
   if (o.type === 'move' || o.type === 'bombard') {
     tx = o.x;
     ty = o.y;
@@ -1447,9 +1583,10 @@ function planRoute(game, u) {
       targetBuildingId = dropOff.id;
       o.routeKey = 'back:' + dropOff.id;
     } else {
-      const node = game.resources.get(o.resourceId) || findNearestResource(game, u.x, u.y, o.yieldsType, 600);
+      const node = game.resources.get(o.resourceId) || findNearestResource(game, u.x, u.y, o.yieldsType, 600, u.owner);
       if (!node) return;
       o.resourceId = node.id;
+      targetResourceId = node.id;
       tx = node.x;
       ty = node.y;
       o.routeKey = o.phase + ':' + node.id;
@@ -1467,10 +1604,18 @@ function planRoute(game, u) {
   const obstacles = [];
   let blocked = false;
   for (const b of game.buildings.values()) {
-    if (!b.complete || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
+    const bdef = game.config.buildingTypes[b.type];
+    if (!b.complete || bdef.walkable || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
     const rect = { x: b.x - b.w / 2 - margin, y: b.y - b.h / 2 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
     obstacles.push(rect);
     if (b.id !== targetBuildingId && !blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
+  }
+  for (const r of game.resources.values()) {
+    const def = game.config.resourceTypes[r.type];
+    if (!def.blocks || r.id === targetResourceId) continue;
+    const rect = { x: r.x - r.radius - margin, y: r.y - r.radius - margin, w: (r.radius + margin) * 2, h: (r.radius + margin) * 2 };
+    obstacles.push(rect);
+    if (!blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
   }
   if (!blocked) return;
   const path = findBuildingRoute(game, u, tx, ty, obstacles);
@@ -1501,6 +1646,7 @@ function updateBuildOrder(game, u, dt, def) {
   if (site.progress >= 100) {
     site.complete = true;
     site.hp = site.maxHp;
+    if (bdef.foodField) createFieldResource(game, site);
     addFx(game, 3, site.x, site.y, site.x, site.y);
     const owner = game.players.get(site.owner);
     if (site.type !== 'wall' && site.type !== 'gate') addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
@@ -1604,7 +1750,7 @@ function pushOutOfCircle(game, u, r) {
 
 function resolveCollisions(game) {
   const units = [...game.units.values()];
-  const buildings = [...game.buildings.values()].filter((b) => b.complete);
+  const buildings = [...game.buildings.values()].filter((b) => b.complete && !game.config.buildingTypes[b.type].walkable);
   for (let i = 0; i < units.length; i++) {
     const a = units[i];
     for (let j = i + 1; j < units.length; j++) {
@@ -1653,6 +1799,7 @@ function sweepDeaths(game) {
   for (const b of [...game.buildings.values()]) {
     if (b.hp <= 0) {
       game.buildings.delete(b.id);
+      game.resources.delete(b.id);
       addFx(game, 2, b.x, b.y, b.x, b.y);
       if (b.type === 'base') {
         const victim = game.players.get(b.owner);
@@ -1671,8 +1818,13 @@ function countUnits(game, ownerId) {
   return n;
 }
 
-function spawnTrainedUnit(game, b, type) {
+function spawnTrainedUnit(game, b, type, item) {
   const def = game.config.unitTypes[type];
+  if (item && Number.isFinite(item.x) && Number.isFinite(item.y)) {
+    const u = createUnit(game, b.owner, type, item.x, item.y);
+    addFx(game, 3, item.x, item.y, item.x, item.y);
+    return u;
+  }
   let dx = 0;
   let dy = 1;
   if (b.rally) {
@@ -1718,14 +1870,22 @@ function tick(game, dt) {
     item.timeLeft -= dt;
     if (item.timeLeft <= 0) {
       b.queue.shift();
-      spawnTrainedUnit(game, b, item.type);
+      spawnTrainedUnit(game, b, item.type, item);
     }
   }
+  const previousPositions = new Map();
+  for (const u of game.units.values()) previousPositions.set(u.id, { x: u.x, y: u.y });
   for (const u of [...game.units.values()]) {
     if (u.hp <= 0) continue;
     updateUnit(game, u, dt);
   }
   resolveCollisions(game);
+  for (const u of game.units.values()) {
+    const def = game.config.unitTypes[u.type];
+    if (!def.stealth) continue;
+    const previous = previousPositions.get(u.id);
+    u.hidden = !previous || Math.hypot(u.x - previous.x, u.y - previous.y) <= 0.01;
+  }
   sweepDeaths(game);
   checkDisconnected(game);
   checkWin(game);
@@ -1734,7 +1894,11 @@ function tick(game, dt) {
 function buildSnapshot(game, viewerId) {
   const viewer = viewerId == null ? null : game.players.get(viewerId);
   const fog = viewer && viewer.alive && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
-  const visibleToViewer = (entity) => !fog || isFriendly(game, viewer.id, entity.owner) || fogAt(fog, entity.x, entity.y) === 2;
+  const visibleToViewer = (entity) => {
+    if (!viewer || !viewer.alive) return true;
+    if (isHiddenFrom(game, viewer.id, entity)) return false;
+    return !fog || isFriendly(game, viewer.id, entity.owner) || fogAt(fog, entity.x, entity.y) === 2;
+  };
   return {
     t: 'state',
     tick: game.tick,
@@ -1765,6 +1929,8 @@ function buildSnapshot(game, viewerId) {
         specializationText: specialization ? specialization.effects.text : null,
         allianceId: partner ? partner.id : null,
         allianceName: partner ? partner.name : null,
+        unitCount: countUnits(game, p.id),
+        unitCap: maxUnitsForPlayer(game, p),
         alive: p.alive,
         connected: p.connected,
         upgrades: p.upgrades || {},
@@ -1783,6 +1949,7 @@ function buildSnapshot(game, viewerId) {
       u.maxHp,
       u.armorLevel || 0,
       u.damageLevel || 0,
+      u.hidden ? 1 : 0,
     ]),
     bombards: [...game.units.values()]
       .filter(visibleToViewer)
