@@ -4,7 +4,7 @@ const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
@@ -540,7 +540,7 @@ function createFieldResource(game, building) {
   });
 }
 
-function createBuilding(game, owner, type, x, y, complete) {
+function createBuilding(game, owner, type, x, y, complete, gridSize = 0) {
   const def = game.config.buildingTypes[type];
   const b = {
     id: game.nextId++,
@@ -550,6 +550,7 @@ function createBuilding(game, owner, type, x, y, complete) {
     y,
     w: def.w,
     h: def.h,
+    gridSize: Math.max(0, Number(gridSize) || 0),
     hp: complete ? def.hp : Math.round(def.hp * 0.25),
     maxHp: def.hp,
     complete: !!complete,
@@ -733,19 +734,53 @@ function cmdGather(game, p, c) {
   return null;
 }
 
+const GRID_CELL_SIZE = 40;
+
+function gridSizeForType(game, type) {
+  return (game.config.buildingGridSizes && game.config.buildingGridSizes[type]) || 1;
+}
+
+function gridCoordinateOffset(gridSize) {
+  return gridSize % 2 === 0 ? GRID_CELL_SIZE / 2 : 0;
+}
+
+function snapGridCoordinate(value, gridSize) {
+  const offset = gridCoordinateOffset(gridSize);
+  return Math.round((value - offset) / GRID_CELL_SIZE) * GRID_CELL_SIZE + offset;
+}
+
+function gridCoordinateValid(value, gridSize) {
+  return Number.isFinite(value) && snapGridCoordinate(value, gridSize) === value;
+}
+
+function placementRect(game, type, x, y, gridSize = 0, includePadding = true) {
+  const def = game.config.buildingTypes[type];
+  const w = gridSize > 0 ? gridSize * GRID_CELL_SIZE : def.w;
+  const h = gridSize > 0 ? gridSize * GRID_CELL_SIZE : def.h;
+  const pad = includePadding && gridSize === 0 && type !== 'wall' && type !== 'gate' && type !== 'road' ? 8 : 0;
+  return { x: x - w / 2 - pad, y: y - h / 2 - pad, w: w + 2 * pad, h: h + 2 * pad };
+}
+
+function existingBuildingRect(b) {
+  const w = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.w;
+  const h = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.h;
+  return { x: b.x - w / 2, y: b.y - h / 2, w, h };
+}
+
 function validatePlacement(game, type, x, y, options = {}) {
   const def = game.config.buildingTypes[type];
-  const hw = def.w / 2;
-  const hh = def.h / 2;
-  if (x - hw < 10 || y - hh < 10 || x + hw > game.mapSize - 10 || y + hh > game.mapSize - 10) {
+  if (!def || !Number.isFinite(x) || !Number.isFinite(y)) return 'Ungültige Bauposition.';
+  const gridSize = options.gridCells === true ? gridSizeForType(game, type) : Math.max(0, Number(options.gridCells) || 0);
+  if (gridSize > 0 && (!gridCoordinateValid(x, gridSize) || !gridCoordinateValid(y, gridSize))) {
+    return 'Die Bauposition muss zum 40er-Bauraster passen.';
+  }
+  const boundaryRect = placementRect(game, type, x, y, gridSize, false);
+  if (boundaryRect.x < 10 || boundaryRect.y < 10 || boundaryRect.x + boundaryRect.w > game.mapSize - 10 || boundaryRect.y + boundaryRect.h > game.mapSize - 10) {
     return 'Nicht genug Platz am Kartenrand.';
   }
-  const pad = type === 'wall' || type === 'gate' || type === 'road' ? 0 : 8;
-  const rect = { x: x - hw - pad, y: y - hh - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
+  const rect = placementRect(game, type, x, y, gridSize);
   for (const b of game.buildings.values()) {
-    if (rectsOverlap(rect, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
-      return 'Hier steht schon ein Gebäude.';
-    }
+    if (rectsOverlap(rect, existingBuildingRect(b))) return 'Hier steht schon ein Gebäude.';
   }
   for (const r of game.resources.values()) {
     const resourceDef = game.config.resourceTypes[r.type];
@@ -807,12 +842,13 @@ function cmdBuild(game, p, c) {
   if (builders.length === 0) return 'Wähle zuerst Dorfbewohner zum Bauen aus.';
   const costErr = checkCost(p, def.cost);
   if (costErr) return costErr;
-  const x = Number(c.x) || 0;
-  const y = Number(c.y) || 0;
-  const posErr = validatePlacement(game, type, x, y);
+  const x = Number(c.x);
+  const y = Number(c.y);
+  const gridSize = c.grid === true ? gridSizeForType(game, type) : 0;
+  const posErr = validatePlacement(game, type, x, y, { gridCells: gridSize });
   if (posErr) return posErr;
   payCost(p, def.cost);
-  const site = createBuilding(game, p.id, type, x, y, false);
+  const site = createBuilding(game, p.id, type, x, y, false, gridSize);
   if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut: ${def.name}.`, p.id);
   for (const u of builders) {
     enqueueBuild(u, site.id);
@@ -832,12 +868,16 @@ function cmdBuildMany(game, p, c) {
   const points = [];
   const planned = [];
   const cleared = new Map();
+  const gridSize = c.grid === true ? gridSizeForType(game, type) : 0;
   for (const raw of c.points) {
-    const x = Math.round((Number(raw && raw.x) || 0) / 40) * 40;
-    const y = Math.round((Number(raw && raw.y) || 0) / 40) * 40;
-    const posErr = validatePlacement(game, type, x, y, { clearSmall: true });
+    const rawX = Number(raw && raw.x);
+    const rawY = Number(raw && raw.y);
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return 'Ungültige Bauposition.';
+    const x = gridSize > 0 ? rawX : Math.round(rawX / GRID_CELL_SIZE) * GRID_CELL_SIZE;
+    const y = gridSize > 0 ? rawY : Math.round(rawY / GRID_CELL_SIZE) * GRID_CELL_SIZE;
+    const posErr = validatePlacement(game, type, x, y, { clearSmall: true, gridCells: gridSize });
     if (posErr) return posErr;
-    const rect = { x: x - def.w / 2, y: y - def.h / 2, w: def.w, h: def.h };
+    const rect = placementRect(game, type, x, y, gridSize, false);
     if (planned.some((other) => rectsOverlap(rect, other))) return 'Die Baustrecke enthält doppelte oder überlappende Segmente.';
     planned.push(rect);
     collectLineClearable(game, rect, cleared);
@@ -853,7 +893,7 @@ function cmdBuildMany(game, p, c) {
     addFx(game, 6, r.x, r.y, r.x, r.y);
   }
   payCost(p, totalCost);
-  const sites = points.map((point) => createBuilding(game, p.id, type, point.x, point.y, false));
+  const sites = points.map((point) => createBuilding(game, p.id, type, point.x, point.y, false, gridSize));
   sites.forEach((site, index) => enqueueBuild(builders[index % builders.length], site.id));
   for (const u of builders) planRoute(game, u);
   addEvent(game, 0, `🔨 ${p.name} baut ${points.length} ${def.name}-Segmente.${cleared.size ? ` ${cleared.size} kleine Hindernisse wurden abgeräumt und ihre Rohstoffe gutgeschrieben.` : ''}`, p.id);
@@ -1448,6 +1488,19 @@ function resourceYieldMultiplier(game, node, ownerId) {
     if (range > 0 && dist2(node.x, node.y, b.x, b.y) <= range * range) bonus = Math.max(bonus, amount);
   }
   return 1 + bonus + ownFieldBonus;
+}
+
+function apiaryYieldMultiplier(game, apiary) {
+  const flowerDef = game.config.buildingTypes.flowerbed;
+  if (!flowerDef) return 1;
+  let bonus = 0;
+  for (const b of game.buildings.values()) {
+    if (b.owner !== apiary.owner || b.type !== 'flowerbed' || !b.complete || b.hp <= 0) continue;
+    const range = flowerDef.auraRange || game.config.villageAuraRange || 420;
+    if (dist2(apiary.x, apiary.y, b.x, b.y) > range * range) continue;
+    bonus = Math.max(bonus, buildingEffectValue(game, b, 'apiaryBonus', flowerDef.apiaryBonus || 0));
+  }
+  return 1 + bonus;
 }
 
 function carryCapacityFor(game, u, def) {
@@ -2169,7 +2222,9 @@ function tick(game, dt) {
     const def = game.config.buildingTypes[b.type];
     const owner = game.players.get(b.owner);
     if (def.passiveResource && owner && owner.alive) {
-      owner[def.passiveResource] = (owner[def.passiveResource] || 0) + buildingEffectValue(game, b, 'passiveRate', def.passiveRate) * dt;
+      let rate = buildingEffectValue(game, b, 'passiveRate', def.passiveRate);
+      if (b.type === 'apiary') rate *= apiaryYieldMultiplier(game, b);
+      owner[def.passiveResource] = (owner[def.passiveResource] || 0) + rate * dt;
     }
     if (def.attackRange) updateTower(game, b, dt, def);
     if (b.queue.length === 0) continue;
@@ -2282,6 +2337,7 @@ function buildSnapshot(game, viewerId) {
       b.queue.map((q) => [UNIT_INDEX[q.type], Math.round(100 * (1 - q.timeLeft / q.total))]),
       b.rally ? [Math.round(b.rally.x), Math.round(b.rally.y)] : null,
       b.upgraded ? 1 : 0,
+      b.gridSize || 0,
     ]),
     resources: [...game.resources.values()].filter((r) => !fog || fogAt(fog, r.x, r.y) === 2).map((r) => [
       r.id,

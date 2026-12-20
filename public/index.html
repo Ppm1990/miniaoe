@@ -128,6 +128,7 @@
   <span class="res" title="Einheiten / Einheitenlimit">👥 <span id="resUnits">0/60</span></span>
   <span id="topbtns">
     <button class="iconbtn hidden" id="btnAddSelect" title="Auswahl-Modus: mehrere Einheiten nacheinander antippen">➕</button>
+    <button class="iconbtn hidden" id="btnGridPlacement" title="Bauraster an/aus: 40er-Kästchen mit 1×1-, 2×2- und 3×3-Grundflächen">▦</button>
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
     <button class="iconbtn hidden" id="btnVillagerRally" title="Glocke: Alle Dorfbewohner zur Basis holen">🔔</button>
     <button class="iconbtn hidden" id="btnEndGame" title="Spiel beenden (nur Host)">🏁</button>
@@ -180,7 +181,7 @@ const BUILDING_DEFS = {
   8: { key: 'field', name: 'Feld', w: 70, h: 50, maxHp: 200, cost: { wood: 30 }, walkable: true, foodField: true },
   9: { key: 'windmill', name: 'Windmühle', w: 60, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 40 }, dropOff: true, dropOffResources: ['food'], fieldRange: 420, fieldBonus: 0.5, menuStatus: '🌾 +50 % Feld-Ernte · 📦 Nahrungs-Abgabe', hint: 'Verstärkt Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an.' },
   10: { key: 'house', name: 'Haus', w: 60, h: 50, maxHp: 400, cost: { wood: 40 }, unitCapBonus: 5 },
-  11: { key: 'road', name: 'Weg', w: 40, h: 40, maxHp: 100, cost: { stone: 1 }, walkable: true, speedMultiplier: 1.75, menuStatus: '+75 % Tempo · ziehen baut Strecke', hint: 'Wege beschleunigen eigene und verbündete Einheiten um 75 %. Die Routenberechnung wählt automatisch den schnelleren Weg oder Grasweg. Ziehen baut eine ganze Strecke.' },
+  11: { key: 'road', name: 'Weg', w: 40, h: 40, maxHp: 100, cost: { stone: 1 }, walkable: true, speedMultiplier: 1.75, menuStatus: '+75 % Tempo · ziehen baut Strecke', hint: 'Wege beschleunigen eigene und verbündete Einheiten um 75 %. Die Routenberechnung wählt automatisch den schnelleren Weg oder Grasweg. Ziehen baut eine ganze Strecke. Optik: Erde in Stufe 1, Schotter in Stufe 2, Pflaster ab Stufe 3.' },
   12: { key: 'well', name: 'Brunnen', w: 50, h: 50, maxHp: 300, cost: { wood: 40, stone: 40 }, auraRange: 420, healPerSecond: 2, menuStatus: 'LP-Regeneration im Umkreis 420', hint: 'Eigene Einheiten im Umkreis von 420 regenerieren 2 LP pro Sekunde, aber erst 5 Sekunden nach dem letzten Schaden.' },
   13: { key: 'apiary', name: 'Bienenstock', w: 35, h: 35, maxHp: 150, cost: { wood: 40 }, passiveResource: 'food', passiveRate: 0.1, menuStatus: '+6 Nahrung pro Minute', hint: 'Der fertige Bienenstock erzeugt automatisch 6 Nahrung pro Minute.' },
   14: { key: 'watchtower', name: 'Aussichtsturm', w: 45, h: 45, maxHp: 400, stage: 2, cost: { wood: 80, stone: 40 }, sightRange: 520, menuStatus: '520 Sicht · kein Angriff', hint: 'Der Aussichtsturm deckt 520 Sicht auf, greift aber nicht an.' },
@@ -190,6 +191,8 @@ const BUILDING_DEFS = {
   18: { key: 'mine', name: 'Mine', w: 70, h: 60, maxHp: 600, stage: 2, cost: { wood: 100, stone: 80 }, dropOff: true, dropOffResources: ['stone', 'iron'], gatherResources: ['stone', 'iron'], gatherBonus: 0.5, auraRange: 420, menuStatus: 'Stein/Eisen-Abgabe · +50 % im Umkreis 420', hint: 'Nimmt Stein und Eisen als Ablage an und steigert deren Abbau im Umkreis von 420 um 50 %.' },
   19: { key: 'monument', name: 'Denkmal', w: 80, h: 80, maxHp: 1000, stage: 3, cost: { wood: 200, stone: 200, gold: 100 }, unitCapBonus: 10, unique: true, menuStatus: 'Dauerhaft +10 Einheitenlimit', hint: 'Solange das Denkmal steht, gibt es dauerhaft +10 Einheitenlimit. Pro Spieler ist nur ein Denkmal erlaubt.' },
   20: { key: 'pasture', name: 'Schafweide', w: 90, h: 70, maxHp: 350, stage: 2, cost: { wood: 80 }, passiveResource: 'food', passiveRate: 0.25, menuStatus: '+15 Nahrung pro Minute', hint: 'Die fertige Schafweide erzeugt automatisch 15 Nahrung pro Minute – ohne Tierjagd oder Mikro.' },
+  21: { key: 'vegetablebed', name: 'Gemüsebeet', w: 40, h: 40, maxHp: 120, cost: { wood: 20, food: 10 }, passiveResource: 'food', passiveRate: 4 / 60, menuStatus: '🥕 +4 Nahrung pro Minute', hint: 'Das fertige Gemüsebeet erzeugt automatisch 4 Nahrung pro Minute. Der Ausbau Kräuterbeet steigert den Ertrag auf 6.' },
+  22: { key: 'flowerbed', name: 'Blumenbeet', w: 40, h: 40, maxHp: 120, cost: { wood: 25, food: 10 }, auraRange: 420, apiaryBonus: 0.1, menuStatus: '🌸 +10 % Bienenstock-Ertrag im Umkreis 420', hint: 'Eigene fertige Bienenstöcke im Umkreis von 420 liefern 10 % mehr Nahrung. Mehrere Blumenbeete stapeln nicht; der Ausbau steigert den Bonus auf 20 %.' },
 };
 const BUILDING_UPGRADE_DEFS = {
   base: { name: 'Schnelle Lehre', description: 'Neue Dorfbewohner sind 10 % schneller fertig.', stage: 2, cost: { food: 150, wood: 100 }, effect: { trainTimeMultiplier: 0.9 } },
@@ -213,6 +216,13 @@ const BUILDING_UPGRADE_DEFS = {
   mine: { name: 'Tiefenschacht', description: '+60 % statt +50 % Stein- und Eisenernte im Umkreis.', stage: 2, cost: { wood: 120, stone: 80, iron: 40 }, effect: { gatherBonus: 0.6 } },
   monument: { name: 'Goldenes Denkmal', description: '+15 statt +10 Einheitenlimit durch dieses Denkmal.', stage: 3, cost: { wood: 200, stone: 200, gold: 150 }, effect: { unitCapBonus: 15 } },
   pasture: { name: 'Kleeweide', description: '+21 statt +15 Nahrung pro Minute.', stage: 2, cost: { wood: 100, food: 80 }, effect: { passiveRate: 0.35 } },
+  vegetablebed: { name: 'Kräuterbeet', description: '+6 statt +4 Nahrung pro Minute.', stage: 2, cost: { wood: 30, food: 30 }, effect: { passiveRate: 0.1 } },
+  flowerbed: { name: 'Bunte Blumenpracht', description: '+20 % statt +10 % Bienenstock-Ertrag im Umkreis.', stage: 2, cost: { wood: 40, food: 40 }, effect: { apiaryBonus: 0.2 } },
+};
+const BUILDING_GRID_SIZES = {
+  base: 3, barracks: 2, wall: 1, stable: 2, workshop: 2, gate: 1, silo: 2, tower: 2,
+  field: 2, windmill: 2, house: 2, road: 1, well: 2, apiary: 1, watchtower: 2, plaza: 2,
+  smithy: 2, sawmill: 2, mine: 2, monument: 2, pasture: 3, vegetablebed: 1, flowerbed: 1,
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16, lineClear: true },
@@ -272,6 +282,36 @@ const UNIT_UPGRADE_DEFS = {
   armor: { name: 'Rüstung', icon: '🛡️', hpPerLevel: 0.15, costMultiplier: 1 },
   damage: { name: 'Angriff', icon: '⚔️', damagePerLevel: 0.2, costMultiplier: 1.25 },
 };
+function buildingGridSize(type) {
+  const key = typeof type === 'number' ? BUILDING_DEFS[type].key : type;
+  return BUILDING_GRID_SIZES[key] || 1;
+}
+
+function gridCoordinateOffset(gridSize) {
+  return gridSize % 2 === 0 ? 20 : 0;
+}
+
+function snapGridCoordinate(value, gridSize) {
+  const offset = gridCoordinateOffset(gridSize);
+  return Math.round((value - offset) / 40) * 40 + offset;
+}
+
+function gridCoordinateValid(value, gridSize) {
+  return Number.isFinite(value) && snapGridCoordinate(value, gridSize) === value;
+}
+
+function snapPlacementPoint(w, type, grid) {
+  if (!grid) return { x: Math.round(w.x / 10) * 10, y: Math.round(w.y / 10) * 10 };
+  const gridSize = buildingGridSize(type);
+  return { x: snapGridCoordinate(w.x, gridSize), y: snapGridCoordinate(w.y, gridSize) };
+}
+
+function placementFootprint(type, grid) {
+  const def = BUILDING_DEFS[type];
+  const size = grid ? buildingGridSize(type) * 40 : 0;
+  return { w: size || def.w, h: size || def.h };
+}
+
 const BUILD_HOTKEYS = { 1: 'Q', 2: 'E', 5: 'R', 3: 'T', 4: 'Y', 6: 'U', 7: 'I', 8: 'O', 9: 'P', 10: 'K', 11: 'N' };
 const BUTTON_HOTKEYS = Object.values(BUILD_HOTKEYS).map((key) => 'Key' + key);
 const INTERP_DELAY = 110;
@@ -314,6 +354,7 @@ const camera = { x: 2100, y: 2100, zoom: 1 };
 let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
+let gridPlacement = localStorage.getItem('miniaoe-grid-placement') === '1';
 let deployMode = null;
 let specializationPromptShown = false;
 let specializationLevelShown = 0;
@@ -465,7 +506,7 @@ function decodeSnapshot(s) {
   for (const a of s.bombards || []) bombards.set(a[0], { id: a[0], x: a[1], y: a[2], radius: a[3] });
   const buildings = new Map();
   for (const a of s.buildings) {
-    buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], complete: a[7] < 0, queue: a[8], rally: a[9], upgraded: a[10] || 0 });
+    buildings.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], maxHp: a[6], progress: a[7], complete: a[7] < 0, queue: a[8], rally: a[9], upgraded: a[10] || 0, gridSize: a[11] || 0 });
   }
   const resources = new Map();
   for (const a of s.resources) {
@@ -1028,9 +1069,10 @@ function toggleHelp() {
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
       <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
-      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen zwanzig Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
+      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen 22 Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
       <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
+      <b>▦</b><span>Optionales Bauraster ein/aus: 40er-Kästchen mit 1×1-, 2×2- und 3×3-Grundflächen. Grüne Kästchen sind frei, direkte Nachbarschaft ist erlaubt; ohne Raster bleibt freies Platzieren möglich. Die Einstellung wird lokal gespeichert.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
       <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
       <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht mit dir.</span>
@@ -1041,10 +1083,11 @@ function toggleHelp() {
     <ul>
       <li>📦 <b>Lager ab Stufe 2:</b> Basis und Silo nehmen alles an. Das Sägewerk nimmt Holz, die Mine Stein und Eisen, die Windmühle Nahrung. Dorfbewohner wählen automatisch das nächstgelegene passende Lager.</li>
       <li>🔨 <b>Reparieren:</b> Beschädigtes eigenes Gebäude auswählen und unten „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Schmiede macht Reparaturen im großen Umkreis schneller und günstiger.</li>
-      <li>🛤️ <b>Mauern und Wege ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus.</li>
+      <li>🛤️ <b>Mauern und Wege ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus. Wege sehen in Stufe 1 wie Erdwege, in Stufe 2 wie Schotter und ab Stufe 3 wie Pflaster aus; Tempo und Routing bleiben gleich.</li>
+      <li>▦ <b>Strukturiert bauen:</b> Oben ▦ schaltet das optionale 40er-Bauraster ein. Häuser nutzen 2×2, die Schafweide 3×3, Wege, Mauern, Beete und Bienenstöcke 1×1. Die Vorschau zeigt die belegten Kästchen; Überlappungen und falsche Ausrichtung werden abgelehnt.</li>
       <li>⭐ <b>Gebäude ausbauen:</b> Ein fertiges eigenes Gebäude auswählen und unten den goldenen Ausbau kaufen. Jedes Gebäude hat genau eine verständliche Verbesserung, zum Beispiel „Härterer Stahl“ in der Schmiede oder „Blütenpracht“ im Bienenstock.</li>
       <li>🤝 <b>Freundlicher Modus:</b> Der Host kann ihn in der Lobby einschalten. Dann bauen alle mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde.</li>
-      <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock und Schafweide liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Denkmal gibt dauerhaft +10 Einheitenlimit.</li>
+      <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock, Schafweide und Gemüsebeet liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Blumenbeet steigert eigene Bienenstöcke im gleichen großen Radius, ohne zu stapeln. Das Denkmal gibt dauerhaft +10 Einheitenlimit.</li>
       <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an; ihr grüner Kreis zeigt den Umkreis.</li>
       <li>🏠 <b>Haus:</b> Jedes fertige Haus erhöht das Einheitenlimit um 5, zusammen maximal um 50. Oben zeigt 👥 aktuelle Einheiten und Limit.</li>
       <li>🥷 <b>Ninja ab Stufe 3:</b> Nach der Ausbildung frei auf einem sichtbaren freien Punkt platzieren. Bewegung enthüllt ihn; im Stillstand ist er für Gegner unsichtbar und kann nicht angegriffen werden.</li>
@@ -1185,6 +1228,25 @@ function initBottombarToggle() {
   });
 }
 
+function refreshGridPlacementButton() {
+  const btn = document.getElementById('btnGridPlacement');
+  if (!btn) return;
+  btn.classList.toggle('active', gridPlacement);
+  btn.title = gridPlacement ? 'Bauraster ist AN: 40er-Kästchen, direkte Nachbarschaft erlaubt. Antippen für freies Platzieren.' : 'Bauraster ist AUS: freies Platzieren. Antippen für 40er-Kästchen mit 1×1-, 2×2- und 3×3-Grundflächen.';
+}
+
+function toggleGridPlacement() {
+  gridPlacement = !gridPlacement;
+  localStorage.setItem('miniaoe-grid-placement', gridPlacement ? '1' : '0');
+  refreshGridPlacementButton();
+  if (placementMode) {
+    const type = placementMode.type;
+    placementMode = null;
+    startPlacement(type);
+  }
+  sound.click();
+}
+
 function updateTopbar() {
   if (!curSnap) return;
   const p = curSnap.players.get(myId);
@@ -1208,6 +1270,8 @@ function updateTopbar() {
   document.getElementById('btnEndGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
   document.getElementById('btnWakeLock').classList.toggle('hidden', gameScreen !== 'playing');
   updateWakeLockButton();
+  document.getElementById('btnGridPlacement').classList.toggle('hidden', gameScreen !== 'playing');
+  refreshGridPlacementButton();
   document.getElementById('btnCommandMode').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('btnVillagerRally').classList.toggle('hidden', gameScreen !== 'playing');
   document.getElementById('btnAddSelect').classList.toggle('hidden', gameScreen !== 'playing');
@@ -1284,7 +1348,7 @@ function showBuildMenu() {
     return;
   }
   const p = me();
-  const types = [1, 2, 11, 5, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 20, 19];
+  const types = [1, 2, 11, 5, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 19];
   const items = types.map((type) => {
     const def = BUILDING_DEFS[type];
     const locked = def.stage && (!p || (p.stage || 1) < def.stage);
@@ -1296,7 +1360,7 @@ function showBuildMenu() {
     return `<button class="cmdbtn" data-build="${type}"${hotkeyAttr} ${locked || uniqueBuilt || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
   }).join('');
   overlayEl.classList.remove('hidden');
-  overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle ${types.length} Gebäude</h1><p>Auswahl mit Dorfbewohnern · Mauern und Wege durch Ziehen als Strecke · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
+  overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle ${types.length} Gebäude</h1><p>Auswahl mit Dorfbewohnern · Mauern und Wege durch Ziehen als Strecke · ▦ oben schaltet das optionale Bauraster um · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
   overlayEl.querySelectorAll('[data-build]').forEach((btn) => {
     btn.onclick = () => {
       overlayEl.classList.add('hidden');
@@ -1750,6 +1814,7 @@ function buildingEffectText(def) {
   if (def.attackRange) return `🏹 ${def.attackDamage} Schaden · ${def.attackRange} Reichweite · automatisch`;
   if (def.foodField) return '🌾 Dauerhafte Nahrung · rechtsklicken zum Ernten';
   if (def.healPerSecond) return `💧 +${def.healPerSecond} LP/s im Umkreis ${def.auraRange} · erst 5 s nach dem letzten Schaden`;
+  if (def.apiaryBonus) return `🌸 +${Math.round(def.apiaryBonus * 100)} % Ertrag eigener Bienenstöcke im Umkreis ${def.auraRange} · stapelt nicht`;
   if (def.passiveRate) return `${def.passiveResource === 'food' ? '🍎' : '📦'} +${Math.round(def.passiveRate * 60)} Nahrung pro Minute`;
   if (def.key === 'watchtower') return `👀 ${def.sightRange} Sicht · kein Angriff`;
   if (def.workMultiplier) return `🚩 +${Math.round((def.workMultiplier - 1) * 100)} % Arbeitstempo im Umkreis ${def.auraRange}`;
@@ -2165,10 +2230,11 @@ function startPlacement(type) {
   setAddSelectMode(false);
   setBarrageMode(false);
   formationMode = null;
-  placementMode = { type, drag: null };
+  placementMode = { type, drag: null, grid: gridPlacement };
   const hint = document.getElementById('ghostHint');
   const multi = isLineBuildType(type) ? ' Ziehen baut eine Strecke; danach direkt die nächste ziehen. Mausrad/Zwei-Finger-Zoom bleibt aktiv. Kleine Bäume und Büsche werden abgeräumt. Esc beendet.' : type === 5 ? ' Weitere Segmente: einfach weiter klicken/tippen. Tore dürfen sich bündig berühren.' : '';
-  hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
+  const gridHint = gridPlacement ? ` ▦ Bauraster AN: ${buildingGridSize(type)}×${buildingGridSize(type)} Kästchen, bündige Nachbarschaft erlaubt.` : ' Freies Platzieren; ▦ oben schaltet das optionale Bauraster ein.';
+  hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${gridHint}${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
   hint.style.display = 'block';
   document.getElementById('btnCancelPlace').onclick = cancelPlacement;
 }
@@ -2250,7 +2316,7 @@ function finishLinePlacement() {
     cancelPlacement();
     return;
   }
-  if (points.some((point) => !placementValid(point.x, point.y, mode.type, true))) {
+  if (points.some((point) => !placementValid(point.x, point.y, mode.type, true, mode.grid === true))) {
     showError('Die Strecke enthält ein belegtes Segment. Bitte anders ziehen.');
     mode.drag = null;
     showLineReadyHint('Strecke nicht gebaut – bitte neu ziehen.');
@@ -2262,7 +2328,7 @@ function finishLinePlacement() {
     showLineReadyHint('Ressourcen fehlen – bitte später neu ziehen.');
     return;
   }
-  send({ t: 'cmd', c: { t: 'buildMany', ids, buildingType: def.key, points } });
+  send({ t: 'cmd', c: { t: 'buildMany', ids, buildingType: def.key, points, ...(mode.grid === true ? { grid: true } : {}) } });
   sound.place();
   mode.drag = null;
   showLineReadyHint('Strecke gesendet – direkt die nächste ziehen.');
@@ -2345,16 +2411,21 @@ function tryDeployAt(w) {
   cancelPlacement();
 }
 
-function placementValid(wx, wy, type, clearSmall = false) {
+function placementValid(wx, wy, type, clearSmall = false, grid = false) {
   if (!curSnap) return false;
   const def = BUILDING_DEFS[type];
   const size = curSnap.mapSize;
-  if (wx - def.w / 2 < 10 || wy - def.h / 2 < 10 || wx + def.w / 2 > size - 10 || wy + def.h / 2 > size - 10) return false;
-  const pad = type === 2 || type === 5 || type === 11 ? 0 : 8;
-  const rect = { x: wx - def.w / 2 - pad, y: wy - def.h / 2 - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
+  const gridSize = grid ? buildingGridSize(type) : 0;
+  if (gridSize > 0 && (!gridCoordinateValid(wx, gridSize) || !gridCoordinateValid(wy, gridSize))) return false;
+  const footprint = placementFootprint(type, grid);
+  const boundary = { x: wx - footprint.w / 2, y: wy - footprint.h / 2, w: footprint.w, h: footprint.h };
+  if (boundary.x < 10 || boundary.y < 10 || boundary.x + boundary.w > size - 10 || boundary.y + boundary.h > size - 10) return false;
+  const pad = !grid && type !== 2 && type !== 5 && type !== 11 ? 8 : 0;
+  const rect = { x: boundary.x - pad, y: boundary.y - pad, w: footprint.w + 2 * pad, h: footprint.h + 2 * pad };
   for (const b of curSnap.buildings.values()) {
     const bd = BUILDING_DEFS[b.type];
-    const other = { x: b.x - bd.w / 2, y: b.y - bd.h / 2, w: bd.w, h: bd.h };
+    const otherSize = b.gridSize > 0 ? b.gridSize * 40 : 0;
+    const other = { x: b.x - (otherSize || bd.w) / 2, y: b.y - (otherSize || bd.h) / 2, w: otherSize || bd.w, h: otherSize || bd.h };
     if (rect.x < other.x + other.w && rect.x + rect.w > other.x && rect.y < other.y + other.h && rect.y + rect.h > other.y) return false;
   }
   for (const r of curSnap.resources.values()) {
@@ -2383,9 +2454,15 @@ function tryPlaceAt(w) {
     finishLinePlacement();
     return;
   }
-  const x = Math.round(w.x / 10) * 10;
-  const y = Math.round(w.y / 10) * 10;
-  send({ t: 'cmd', c: { t: 'build', ids, buildingType: BUILDING_DEFS[type].key, x, y } });
+  const grid = placementMode.grid === true;
+  const point = snapPlacementPoint(w, type, grid);
+  const x = point.x;
+  const y = point.y;
+  if (!placementValid(x, y, type, false, grid)) {
+    showError(grid ? 'Der Platz passt nicht zum Bauraster oder ist belegt. Bitte ein grünes Kästchen wählen.' : 'Hier ist kein freier Platz für dieses Gebäude.');
+    return;
+  }
+  send({ t: 'cmd', c: { t: 'build', ids, buildingType: BUILDING_DEFS[type].key, x, y, ...(grid ? { grid: true } : {}) } });
   sound.place();
   if ((type === 2 || type === 5) && anyVillagerSelected() && canAfford(BUILDING_DEFS[type].cost)) {
     return;
@@ -3235,30 +3312,325 @@ function drawWell(b, def, color, now) {
   ctx.restore();
 }
 
-function drawVillageBuilding(b, def, color, now) {
+function roadStyleForStage(stage) {
+  if (stage >= 3) return 'paved';
+  if (stage === 2) return 'gravel';
+  return 'dirt';
+}
+
+function drawRoad(b, def, color, now, view) {
+  const owner = view && view.players ? view.players.get(b.owner) : null;
+  const style = roadStyleForStage(owner && owner.stage ? owner.stage : 1);
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.save();
+  if (style === 'dirt') {
+    ctx.fillStyle = '#8d6e63';
+    ctx.fillRect(x, y, def.w, def.h);
+    ctx.fillStyle = '#9e7b62';
+    for (let i = 0; i < 7; i++) {
+      const px = x + 3 + nodeRand(b.id, i) * (def.w - 8);
+      const py = y + 3 + nodeRand(b.id, i + 20) * (def.h - 8);
+      ctx.fillRect(px, py, 5 + nodeRand(b.id, i + 40) * 7, 2);
+    }
+    ctx.strokeStyle = '#6d4c41';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y + 12);
+    ctx.lineTo(x + def.w - 5, y + 12);
+    ctx.moveTo(x + 5, y + def.h - 12);
+    ctx.lineTo(x + def.w - 5, y + def.h - 12);
+    ctx.stroke();
+  } else if (style === 'gravel') {
+    ctx.fillStyle = '#a69a87';
+    ctx.fillRect(x, y, def.w, def.h);
+    ctx.strokeStyle = '#7d746a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, def.w, def.h);
+    for (let i = 0; i < 14; i++) {
+      const px = x + 3 + nodeRand(b.id, i + 60) * (def.w - 6);
+      const py = y + 3 + nodeRand(b.id, i + 80) * (def.h - 6);
+      ctx.fillStyle = i % 3 === 0 ? '#d7ccc8' : i % 3 === 1 ? '#817b73' : '#bcaa96';
+      ctx.beginPath();
+      ctx.arc(px, py, 1.5 + nodeRand(b.id, i + 100) * 1.5, 0, 7);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = '#757575';
+    ctx.fillRect(x, y, def.w, def.h);
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const px = x + col * 10 + 1;
+        const py = y + row * 10 + 1;
+        ctx.fillStyle = (row + col) % 2 ? '#b0bec5' : '#c5cdd1';
+        ctx.fillRect(px, py, 8, 8);
+        ctx.strokeStyle = '#8a9499';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(px, py, 8, 8);
+      }
+    }
+    ctx.strokeStyle = hexA(color, 0.65);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, def.w - 2, def.h - 2);
+  }
+  ctx.restore();
+}
+
+function drawPasture(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.save();
+  ctx.fillStyle = '#7cb342';
+  ctx.fillRect(x, y, def.w, def.h);
+  ctx.fillStyle = '#8bc34a';
+  for (let i = 0; i < 12; i++) {
+    const px = x + 5 + nodeRand(b.id, i) * (def.w - 10);
+    const py = y + 8 + nodeRand(b.id, i + 30) * (def.h - 14);
+    ctx.fillRect(px, py, 2, 4);
+  }
+  ctx.fillStyle = '#d7ccc8';
+  ctx.fillRect(x + 7, y + 13, 27, 22);
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 7, y + 13, 27, 22);
+  ctx.fillStyle = '#795548';
+  ctx.beginPath();
+  ctx.moveTo(x + 3, y + 14);
+  ctx.lineTo(x + 20, y + 2);
+  ctx.lineTo(x + 38, y + 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#4e342e';
+  ctx.fillRect(x + 17, y + 24, 8, 11);
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 9);
+  ctx.lineTo(x + def.w - 2, y + 9);
+  ctx.moveTo(x + 2, y + def.h - 9);
+  ctx.lineTo(x + def.w * 0.42, y + def.h - 9);
+  ctx.moveTo(x + def.w * 0.58, y + def.h - 9);
+  ctx.lineTo(x + def.w - 2, y + def.h - 9);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 6; i++) {
+    const px = x + 3 + i * (def.w - 6) / 6;
+    ctx.beginPath();
+    ctx.moveTo(px, y + 3);
+    ctx.lineTo(px, y + 15);
+    ctx.moveTo(px, y + def.h - 15);
+    ctx.lineTo(px, y + def.h - 3);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
+  for (let i = 0; i < 3; i++) {
+    const sx = x + 43 + i * 16;
+    const sy = y + 39 + Math.sin(now / 550 + i * 2 + b.id) * 2;
+    ctx.strokeStyle = '#4e342e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx - 5, sy + 5);
+    ctx.lineTo(sx - 5, sy + 11);
+    ctx.moveTo(sx + 5, sy + 5);
+    ctx.lineTo(sx + 5, sy + 11);
+    ctx.stroke();
+    ctx.fillStyle = '#f5f5f5';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 10, 7, 0, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#b0bec5';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#37474f';
+    ctx.beginPath();
+    ctx.arc(sx + 9, sy - 3, 4, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = '#f5f5f5';
+    ctx.beginPath();
+    ctx.arc(sx + 8, sy - 6, 2, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawApiary(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.save();
+  ctx.fillStyle = '#ffb300';
+  ctx.fillRect(x + 5, y + 12, def.w - 10, def.h - 16);
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 5, y + 12, def.w - 10, def.h - 16);
+  ctx.fillStyle = '#ffca28';
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 13);
+  ctx.lineTo(b.x, y + 2);
+  ctx.lineTo(x + def.w - 2, y + 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#6d4c41';
+  for (let i = 0; i < 3; i++) ctx.fillRect(x + 6, y + 16 + i * 5, def.w - 12, 2);
+  ctx.fillStyle = '#4e342e';
+  ctx.beginPath();
+  ctx.arc(b.x, y + def.h - 8, 3.5, Math.PI, 0);
+  ctx.lineTo(b.x + 3.5, y + def.h - 5);
+  ctx.lineTo(b.x - 3.5, y + def.h - 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(x + 7, y + def.h - 5, def.w - 14, 3);
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 5, y + 11, def.w - 10, 2);
+  for (let i = 0; i < 3; i++) {
+    const bx = b.x + Math.sin(now / 280 + i * 2) * (def.w * 0.75);
+    const by = y - 4 - i * 4 + Math.cos(now / 240 + i) * 2;
+    ctx.fillStyle = '#fff8e1';
+    ctx.beginPath();
+    ctx.arc(bx, by, 1.8, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#fdd835';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx - 3, by - 2);
+    ctx.lineTo(bx - 5, by - 4);
+    ctx.moveTo(bx + 3, by - 2);
+    ctx.lineTo(bx + 5, by - 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#e91e63';
+  for (const dx of [-5, def.w + 3]) {
+    ctx.beginPath();
+    ctx.arc(x + dx, y + def.h - 2, 2.5, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlaza(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.save();
+  ctx.fillStyle = '#b0bec5';
+  ctx.fillRect(x, y, def.w, def.h);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x + 1.5, y + 1.5, def.w - 3, def.h - 3);
+  ctx.strokeStyle = '#8a9499';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * def.w / 4, y + 3);
+    ctx.lineTo(x + i * def.w / 4, y + def.h - 3);
+    ctx.moveTo(x + 3, y + i * def.h / 4);
+    ctx.lineTo(x + def.w - 3, y + i * def.h / 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#8d6e63';
+  for (const ox of [10, def.w - 25]) {
+    ctx.fillRect(x + ox, y + 13, 15, 5);
+    ctx.fillRect(x + ox + 2, y + 18, 3, 5);
+    ctx.fillRect(x + ox + 10, y + 18, 3, 5);
+    ctx.fillRect(x + ox, y + def.h - 18, 15, 5);
+    ctx.fillRect(x + ox + 2, y + def.h - 13, 3, 5);
+    ctx.fillRect(x + ox + 10, y + def.h - 13, 3, 5);
+  }
+  const flowers = ['#e91e63', '#ffd54a', '#ab47bc', '#f5f5f5'];
+  for (let i = 0; i < 8; i++) {
+    const px = x + 8 + nodeRand(b.id, i + 10) * (def.w - 16);
+    const py = y + 8 + nodeRand(b.id, i + 30) * (def.h - 16);
+    ctx.fillStyle = flowers[i % flowers.length];
+    ctx.beginPath();
+    ctx.arc(px, py, 2.5, 0, 7);
+    ctx.fill();
+  }
+  drawFlag(b.x, b.y + 10, color, now, b.id);
+  ctx.restore();
+}
+
+function drawVegetableBed(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  ctx.save();
+  ctx.fillStyle = '#795548';
+  ctx.fillRect(x + 2, y + 2, def.w - 4, def.h - 4);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 3; row++) {
+    const py = y + 10 + row * 10;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, py + 3);
+    ctx.lineTo(x + def.w - 6, py + 3);
+    ctx.stroke();
+    for (let col = 0; col < 3; col++) {
+      const px = x + 10 + col * 10;
+      ctx.strokeStyle = '#2e7d32';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, py + 3);
+      ctx.lineTo(px - 3, py - 3);
+      ctx.moveTo(px, py + 3);
+      ctx.lineTo(px + 3, py - 4);
+      ctx.stroke();
+      ctx.fillStyle = b.upgraded ? '#69f0ae' : row === 1 ? '#ff7043' : '#7cb342';
+      ctx.beginPath();
+      ctx.arc(px, py + 1, b.upgraded ? 2.5 : 3, 0, 7);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawFlowerBed(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  const colors = ['#e91e63', '#ffd54a', '#ab47bc', '#42a5f5', '#f5f5f5'];
+  ctx.save();
+  ctx.fillStyle = '#558b2f';
+  ctx.fillRect(x + 2, y + 2, def.w - 4, def.h - 4);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
+  const count = b.upgraded ? 12 : 8;
+  for (let i = 0; i < count; i++) {
+    const px = x + 7 + nodeRand(b.id, i + 50) * (def.w - 14);
+    const py = y + 8 + nodeRand(b.id, i + 70) * (def.h - 14);
+    ctx.strokeStyle = '#2e7d32';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px, py + 4);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.fillStyle = colors[i % colors.length];
+    for (let petal = 0; petal < 4; petal++) {
+      const angle = petal * Math.PI / 2;
+      ctx.beginPath();
+      ctx.arc(px + Math.cos(angle) * 2.2, py + Math.sin(angle) * 2.2, 1.8, 0, 7);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffca28';
+    ctx.beginPath();
+    ctx.arc(px, py, 1.4, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawVillageBuilding(b, def, color, now, view) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
   if (b.type === 11) {
-    ctx.fillStyle = '#8d7b68';
-    ctx.fillRect(x, y, def.w, def.h);
-    ctx.strokeStyle = '#5d4037';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y, def.w, def.h);
-    ctx.fillStyle = '#b0a08c';
-    for (let i = 0; i < 4; i++) ctx.fillRect(x + 6 + nodeRand(b.id, i) * (def.w - 12), y + 6 + nodeRand(b.id, i + 10) * (def.h - 12), 5, 3);
+    drawRoad(b, def, color, now, view);
   } else if (b.type === 12) {
     drawWell(b, def, color, now);
   } else if (b.type === 13) {
-    ctx.fillStyle = '#ffb300';
-    ctx.fillRect(x + 4, y + 8, def.w - 8, def.h - 12);
-    ctx.fillStyle = '#6d4c41';
-    for (let i = 0; i < 3; i++) ctx.fillRect(x + 4, y + 13 + i * 7, def.w - 8, 3);
-    ctx.fillStyle = '#fff8e1';
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.arc(b.x + Math.sin(now / 300 + i * 2) * def.w * 0.7, y - 5 - i * 5 + Math.cos(now / 240 + i) * 3, 2, 0, 7);
-      ctx.fill();
-    }
+    drawApiary(b, def, color, now);
   } else if (b.type === 14) {
     drawTower(b, def, color, now);
     ctx.fillStyle = '#4fc3f7';
@@ -3266,17 +3638,7 @@ function drawVillageBuilding(b, def, color, now) {
     ctx.arc(b.x, y - 4, 5, 0, 7);
     ctx.fill();
   } else if (b.type === 15) {
-    ctx.fillStyle = '#b0bec5';
-    ctx.fillRect(x, y, def.w, def.h);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, def.w, def.h);
-    ctx.fillStyle = '#8d6e63';
-    for (const ox of [12, def.w - 24]) {
-      ctx.fillRect(x + ox, y + 12, 12, 5);
-      ctx.fillRect(x + ox, y + def.h - 17, 12, 5);
-    }
-    drawFlag(b.x, b.y + 12, color, now, b.id);
+    drawPlaza(b, def, color, now);
   } else if (b.type === 16) {
     drawHouse(b, def, color, '#4e342e');
     ctx.fillStyle = `rgba(255,112,67,${0.65 + Math.sin(now / 120) * 0.2})`;
@@ -3345,34 +3707,11 @@ function drawVillageBuilding(b, def, color, now) {
     ctx.fill();
     drawFlag(b.x + 20, y + 5, color, now, b.id);
   } else if (b.type === 20) {
-    ctx.fillStyle = '#7cb342';
-    ctx.fillRect(x, y, def.w, def.h);
-    ctx.strokeStyle = '#6d4c41';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, def.w, def.h);
-    for (let i = 0; i <= 6; i++) {
-      const px = x + i * def.w / 6;
-      ctx.beginPath();
-      ctx.moveTo(px, y - 4);
-      ctx.lineTo(px, y + 8);
-      ctx.moveTo(px, y + def.h - 8);
-      ctx.lineTo(px, y + def.h + 4);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 3; i++) {
-      const sx = x + 20 + i * 25;
-      const sy = b.y + Math.sin(now / 500 + i) * 3;
-      ctx.fillStyle = '#f5f5f5';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, 11, 8, 0, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = '#37474f';
-      ctx.beginPath();
-      ctx.arc(sx + 9, sy - 3, 4, 0, 7);
-      ctx.fill();
-      ctx.fillRect(sx - 6, sy + 6, 3, 6);
-      ctx.fillRect(sx + 5, sy + 6, 3, 6);
-    }
+    drawPasture(b, def, color, now);
+  } else if (b.type === 21) {
+    drawVegetableBed(b, def, color, now);
+  } else if (b.type === 22) {
+    drawFlowerBed(b, def, color, now);
   }
 }
 
@@ -3534,8 +3873,8 @@ function drawBuildings(view, now) {
     } else if (b.type === 10) {
       drawHouse(b, def, color, '#795548');
       drawFlag(x + 5, y + 5, color, now, b.id);
-    } else if (b.type >= 11 && b.type <= 20) {
-      drawVillageBuilding(b, def, color, now);
+    } else if (b.type >= 11 && b.type <= 22) {
+      drawVillageBuilding(b, def, color, now, view);
     } else {
       ctx.fillStyle = '#b0bec5';
       ctx.fillRect(x + 9, y + 13, def.w - 18, def.h - 17);
@@ -4157,16 +4496,33 @@ function drawFx(now) {
 function drawPlacementGhost() {
   if (!placementMode || !mousePos || !curSnap) return;
   const w = screenToWorld(mousePos.x, mousePos.y);
-  const def = BUILDING_DEFS[placementMode.type];
-  const points = placementMode.drag ? placementMode.drag.points : [{ x: Math.round(w.x / 10) * 10, y: Math.round(w.y / 10) * 10 }];
+  const type = placementMode.type;
+  const grid = placementMode.grid === true;
+  const def = BUILDING_DEFS[type];
+  const points = placementMode.drag ? placementMode.drag.points : [snapPlacementPoint(w, type, grid)];
+  const footprint = placementFootprint(type, grid);
+  const gridSize = grid ? buildingGridSize(type) : 0;
   ctx.lineWidth = 2;
   for (const point of points) {
-    const valid = placementValid(point.x, point.y, placementMode.type, isLineBuildType(placementMode.type));
+    const valid = placementValid(point.x, point.y, type, isLineBuildType(type), grid);
     const col = valid ? '105,240,174' : '255,82,82';
+    const x = point.x - footprint.w / 2;
+    const y = point.y - footprint.h / 2;
     ctx.fillStyle = `rgba(${col},0.25)`;
-    ctx.fillRect(point.x - def.w / 2, point.y - def.h / 2, def.w, def.h);
+    ctx.fillRect(x, y, footprint.w, footprint.h);
     ctx.strokeStyle = `rgba(${col},0.9)`;
-    ctx.strokeRect(point.x - def.w / 2, point.y - def.h / 2, def.w, def.h);
+    ctx.strokeRect(x, y, footprint.w, footprint.h);
+    if (gridSize > 0) {
+      ctx.lineWidth = 1;
+      for (let row = 0; row < gridSize; row++) {
+        for (let colIndex = 0; colIndex < gridSize; colIndex++) {
+          ctx.strokeRect(x + colIndex * 40, y + row * 40, 40, 40);
+        }
+      }
+      ctx.lineWidth = 2;
+    } else {
+      ctx.strokeRect(point.x - def.w / 2, point.y - def.h / 2, def.w, def.h);
+    }
   }
 }
 
@@ -4345,6 +4701,7 @@ document.getElementById('btnAddSelect').onclick = () => {
   setAddSelectMode(!addSelectMode);
   sound.click();
 };
+document.getElementById('btnGridPlacement').onclick = toggleGridPlacement;
 document.getElementById('btnCommandMode').onclick = () => {
   setCommandMode(!commandMode);
   sound.click();
