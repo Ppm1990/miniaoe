@@ -12,19 +12,20 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Dezentrale Rohstofflager**: Basis und Silo für alles, Sägewerk für Holz, Mine für Stein/Eisen und Windmühle für Nahrung; Dorfbewohner wählen automatisch das nächstgelegene passende Lager
 - Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
-- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser sowie zehn Funktions- und Dorfgebäude
-- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, Häuser mit Dächern, Fenstern und Details sowie ein Brunnen mit Steinring, Wasserglanz, Holzdach, Seil und Eimer
+- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser sowie zwölf Funktions- und Dorfgebäude
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, Häuser mit Dächern, Fenstern und Details sowie Brunnen, Schafweide, Bienenstock, Dorfplatz, Gemüsebeet und Blumenbeet mit eigenen Details und Animationen
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
 - **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene und verbündete Tore sind passierbar, gegnerische Tore bleiben Hindernisse
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
 - **Fünf Entwicklungsstufen** von der Kaserne bis zum Königreich mit globalen Benachrichtigungen und schrittweisen Freischaltungen
 - **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – als große Pop-ups mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
-- **Zivilisation zum Aufbauen**: Felder, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine und Denkmal
+- **Zivilisation zum Aufbauen**: Felder, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine, Denkmal, Gemüsebeet und Blumenbeet
 - **Gebäude reparieren** mit Dorfbewohnern, sichtbaren Kosten und Schmieden-Bonus
 - **Ein Ausbau für jedes Gebäude** mit genau einer verständlichen Zusatzfunktion, goldenem Stern und Kosten direkt am ausgewählten Gebäude
 - **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
-- **Wege mit 75 % Tempo-Plus** und automatischer Routenwahl; der Ausbau „Fester Fahrweg“ steigert einzelne Segmente auf +125 %
+- **Wege mit 75 % Tempo-Plus** und automatischer Routenwahl; der Ausbau „Fester Fahrweg“ steigert einzelne Segmente auf +125 %. Die Optik wächst rein kosmetisch mit: Erdweg in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3
+- **Optionales 40er-Bauraster** über ▦ oben: 1×1-, 2×2- und 3×3-Grundflächen, grüne/rote Kästchenvorschau und direkte Nachbarschaft; freies Platzieren bleibt per Toggle erhalten und die Einstellung wird lokal gespeichert
 - **Freundlicher Koop-Modus** auf Host-Wunsch: alle Spieler bauen mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde
 - **Ninjas ab Stufe 3**: freie Platzierung nach der Ausbildung, bei Bewegung sichtbar und im Stillstand für Gegner unsichtbar
 - **Verschiebbares Befehlsfeld**: einklappbar, per Griff verschiebbar und bei einer Auswahl automatisch wieder geöffnet
@@ -100,7 +101,8 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | ↔️ / ▦ | Linie oder Block wählen, dann freien Zielpunkt für Formation und Richtung antippen |
 | 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
 | Q / E / R / T / Y / U / I / O / P / K / N | Aktionsbuttons auslösen; N = Weg |
-| G | Großes Menü mit allen zwanzig Gebäudeoptionen und Kosten |
+| G | Großes Menü mit allen 22 Gebäudeoptionen und Kosten |
+| ▦ oben | Optionales 40er-Bauraster ein-/ausschalten; Einstellung bleibt lokal erhalten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -119,7 +121,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz, Mine für Stein und Eisen sowie Windmühle für Nahrung.
-3. **Stufe 1** bietet die Kaserne, Felder, Häuser, Wege, Brunnen und Bienenstöcke. Lanzenträger verursachen Bonusschaden gegen Berittene.
+3. **Stufe 1** bietet die Kaserne, Felder, Häuser, Wege, Brunnen, Bienenstöcke, Gemüsebeete und Blumenbeete. Lanzenträger verursachen Bonusschaden gegen Berittene.
 4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei.
 5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
 6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation, Waffen und die automatische Verbesserung des gewählten Spielstils frei.
@@ -155,7 +157,7 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 
 | Gebäude | Stufe und Kosten | Dauerhafte Funktion |
 |---|---|---|
-| 🛤️ **Weg** | Stufe 1 · 1 Stein pro Segment · 1 s · 100 HP | +75 % Tempo für eigene und verbündete Einheiten. Die Suche vergleicht Weg-Umweg und direkte Grasroute nach Zeit. |
+| 🛤️ **Weg** | Stufe 1 · 1 Stein pro Segment · 1 s · 100 HP | +75 % Tempo für eigene und verbündete Einheiten. Die Suche vergleicht Weg-Umweg und direkte Grasroute nach Zeit. Optik: Erde (Stufe 1), Schotter (Stufe 2), Pflaster (ab Stufe 3). |
 | 💧 **Brunnen** | Stufe 1 · 40 Holz + 40 Stein · 8 s · 300 HP | +2 LP/s im Umkreis, erst 5 Sekunden nach dem letzten Schaden. |
 | 🐝 **Bienenstock** | Stufe 1 · 40 Holz · 6 s · 150 HP | Automatisch +6 Nahrung pro Minute. |
 | 👀 **Aussichtsturm** | Stufe 2 · 80 Holz + 40 Stein · 10 s · 400 HP | 520 Sicht, kein Angriff. |
@@ -164,11 +166,15 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 | 🪵 **Sägewerk** | Stufe 2 · 100 Holz + 40 Stein · 10 s · 450 HP | Holz-Ablage und +50 % Holzernte im Umkreis. |
 | ⛏️ **Mine** | Stufe 2 · 100 Holz + 80 Stein · 12 s · 600 HP | Stein-/Eisen-Ablage und +50 % Abbau im Umkreis. |
 | 🐑 **Schafweide** | Stufe 2 · 80 Holz · 10 s · 350 HP | Automatisch +15 Nahrung pro Minute, ohne Tierjagd oder Mikro. |
+| 🥕 **Gemüsebeet** | Stufe 1 · 20 Holz + 10 Nahrung · 5 s · 120 HP | Automatisch +4 Nahrung pro Minute; Ausbau **Kräuterbeet** steigert auf +6. |
+| 🌸 **Blumenbeet** | Stufe 1 · 25 Holz + 10 Nahrung · 5 s · 120 HP | Eigene fertige Bienenstöcke im Umkreis von 420 liefern +10 % Nahrung; mehrere Beete stapeln nicht. Ausbau **Bunte Blumenpracht**: +20 %. |
 | 🗿 **Denkmal** | Stufe 3 · 200 Holz + 200 Stein + 100 Gold · 20 s · 1000 HP | **Dauerhaft +10 Einheitenlimit**, solange es steht. Nur ein Denkmal pro Spieler. |
 
 **Reparatur:** Eigene beschädigte Gebäude auswählen und „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Kosten werden entsprechend der tatsächlich reparierten HP aus den Baukosten berechnet. Der Button schickt den nächstgelegenen Dorfbewohner; mit ausgewählten Dorfbewohnern können auch mehrere reparieren.
 
 **Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
+
+**Optionales Bauraster:** Oben ▦ schaltet zwischen freiem Platzieren und dem 40er-Raster um; die Wahl wird im Browser gespeichert und ist standardmäßig aus. Im Raster besitzen Häuser und die meisten Gebäude 2×2-Kästchen, die Schafweide 3×3 und Wege, Mauern, Tore, Bienenstöcke sowie Beete 1×1. Die Vorschau zeigt jedes belegte Kästchen grün oder rot. Client und Server prüfen dieselbe Ausrichtung und dieselben Footprints; direkte Nachbarschaft ist erlaubt, Überlappungen nicht. Auch Streckenbau kann das Raster verwenden.
 
 ### Gebäude-Ausbauten
 
@@ -194,6 +200,8 @@ Jedes fertige eigene Gebäude kann genau einmal ausgebaut werden. Die Kosten und
 | Mine | **Tiefenschacht:** +60 % statt +50 % Stein-/Eisenernte |
 | Denkmal | **Goldenes Denkmal:** +15 statt +10 Einheitenlimit |
 | Schafweide | **Kleeweide:** +21 statt +15 Nahrung/min |
+| Gemüsebeet | **Kräuterbeet:** +6 statt +4 Nahrung/min |
+| Blumenbeet | **Bunte Blumenpracht:** +20 % statt +10 % Bienenstock-Ertrag im Umkreis |
 
 ### Spielstile: Qualität oder Quantität
 
@@ -280,6 +288,8 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Mine (ab Stufe 2) | 100 Holz + 80 Stein | 12 s | 600 | – | 420 Stein/Eisen-Umkreis | – |
 | Denkmal (ab Stufe 3) | 200 Holz + 200 Stein + 100 Gold | 20 s | 1000 | – | – | – |
 | Schafweide (ab Stufe 2) | 80 Holz | 10 s | 350 | – | – | – |
+| Gemüsebeet (Stufe 1) | 20 Holz + 10 Nahrung | 5 s | 120 | – | – | +4 Nahrung/min |
+| Blumenbeet (Stufe 1) | 25 Holz + 10 Nahrung | 5 s | 120 | – | 420 Bienenstock-Umkreis | +10 % Bienenstock-Ertrag |
 
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360 · Feld: erneuerbare 80 Nahrung pro Zyklus
@@ -317,7 +327,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen-Canvas-Grafik, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 21 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle zwanzig Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem 40er-Raster mit gemischten Footprints, direkter Nachbarschaft und Fehlausrichtung, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 

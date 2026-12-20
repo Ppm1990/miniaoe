@@ -32,7 +32,7 @@ const jsSource = m[1];
 try {
   const start = jsSource.indexOf('const UNIT_DEFS');
   const end = jsSource.indexOf('const INTERP_DELAY');
-  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, BUILDING_UPGRADE_DEFS, RES_DEFS, BUILD_HOTKEYS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, BUILDING_UPGRADE_DEFS, BUILDING_GRID_SIZES, RES_DEFS, BUILD_HOTKEYS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
   for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
     const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Einheit fehlt: ' + key);
@@ -63,6 +63,7 @@ try {
     assert.strictEqual(client.healPerSecond || 0, def.healPerSecond || 0, 'Heilung unterscheidet sich: ' + key);
     assert.strictEqual(client.passiveRate || 0, def.passiveRate || 0, 'Passiver Ertrag unterscheidet sich: ' + key);
     assert.strictEqual(client.passiveResource || null, def.passiveResource || null, 'Passive Ressource unterscheidet sich: ' + key);
+    assert.strictEqual(client.apiaryBonus || 0, def.apiaryBonus || 0, 'Blumenbeet-Bonus unterscheidet sich: ' + key);
     assert.strictEqual(client.speedMultiplier || 0, def.speedMultiplier || 0, 'Weg-Tempo unterscheidet sich: ' + key);
     assert.strictEqual(client.workMultiplier || 0, def.workMultiplier || 0, 'Arbeitstempo unterscheidet sich: ' + key);
     assert.strictEqual(client.repairSpeedMultiplier || 0, def.repairSpeedMultiplier || 0, 'Reparaturtempo unterscheidet sich: ' + key);
@@ -73,6 +74,7 @@ try {
     assert.strictEqual(!!client.unique, !!def.unique, 'Einzigartigkeit unterscheidet sich: ' + key);
     if (key === 'watchtower') assert.strictEqual(client.sightRange, def.sightRange, 'Sichtweite unterscheidet sich: ' + key);
   }
+  assert.deepStrictEqual(defs.BUILDING_GRID_SIZES, CONFIG.buildingGridSizes, 'Bauraster-Größen unterscheiden sich zwischen Client und Server');
   assert.deepStrictEqual(defs.BUILDING_UPGRADE_DEFS, CONFIG.buildingUpgrades, 'Gebäude-Ausbauten unterscheiden sich zwischen Client und Server');
   assert.deepStrictEqual(Object.keys(defs.BUILDING_UPGRADE_DEFS).sort(), Object.keys(CONFIG.buildingTypes).sort(), 'Nicht jedes Gebäude hat genau einen Ausbau');
   for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
@@ -117,7 +119,11 @@ try {
   assert(!windmill.includes('NaN') && !windmill.includes('undefined'), 'Windmühlen-Ablage erzeugt ungültige Anzeigewerte');
   const sawmill = api.buildingEffectText(api.BUILDING_DEFS[17]);
   assert(sawmill.includes('Holz') && sawmill.includes('+50 % Abbau'), 'Sägewerk-Anzeige wurde verändert');
-  console.log('  ok - Windmühle zeigt Nahrungs-Ablage und Feldbonus ohne ungültige Werte');
+  const vegetablebed = api.buildingEffectText(api.BUILDING_DEFS[21]);
+  const flowerbed = api.buildingEffectText(api.BUILDING_DEFS[22]);
+  assert(vegetablebed.includes('+4 Nahrung'), 'Gemüsebeet-Ertrag fehlt in der Auswahlinfo');
+  assert(flowerbed.includes('+10 %') && flowerbed.includes('420') && flowerbed.includes('stapelt nicht'), 'Blumenbeet-Wirkung fehlt in der Auswahlinfo');
+  console.log('  ok - Windmühle und neue Beete zeigen ihre Funktionen ohne ungültige Werte');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Effekttexte: ' + e.message);
@@ -150,6 +156,54 @@ try {
   console.error('  FAIL - Brunnen-Grafik: ' + e.message);
 }
 
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function roadStyleForStage');
+  const end = jsSource.indexOf('function drawBuildings');
+  const ctx = new Proxy({ calls: 0 }, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) {
+          if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Canvas-Koordinate in Dorfgrafik');
+        }
+        target.calls++;
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const factory = new Function(
+    'ctx',
+    'nodeRand',
+    'hexA',
+    'drawFlag',
+    'drawWell',
+    'drawTower',
+    'drawHouse',
+    'shade',
+    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { roadStyleForStage, drawRoad, drawPasture, drawApiary, drawPlaza, drawVegetableBed, drawFlowerBed, BUILDING_DEFS };'
+  );
+  const api = factory(ctx, (id, i) => ((id * 13 + i * 17) % 97) / 97, () => 'rgba(0,0,0,0.5)', () => {}, () => {}, () => {}, () => {}, () => '#795548');
+  assert.strictEqual(api.roadStyleForStage(1), 'dirt');
+  assert.strictEqual(api.roadStyleForStage(2), 'gravel');
+  assert.strictEqual(api.roadStyleForStage(3), 'paved');
+  assert.strictEqual(api.roadStyleForStage(5), 'paved');
+  const view = (stage) => ({ players: new Map([[1, { id: 1, stage, color: '#e74c3c' }]]) });
+  for (const stage of [1, 2, 3]) api.drawRoad({ id: 30, owner: 1, type: 11, x: 500, y: 500 }, api.BUILDING_DEFS[11], '#e74c3c', 1000, view(stage));
+  for (const [type, name] of [[20, 'drawPasture'], [13, 'drawApiary'], [15, 'drawPlaza'], [21, 'drawVegetableBed'], [22, 'drawFlowerBed']]) {
+    api[name]({ id: 40 + type, owner: 1, type, x: 500, y: 500, upgraded: 1 }, api.BUILDING_DEFS[type], '#e74c3c', 1000, view(3));
+  }
+  assert(ctx.calls > 250, 'Neue Dorf- und Weggrafiken werden nicht vollständig gezeichnet');
+  console.log('  ok - Wegstile und neue Dorfgrafiken laufen ohne ungültige Canvas-Koordinaten');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Dorf- und Weggrafiken: ' + e.message);
+}
+
 const fnStart = jsSource.indexOf('function decodeSnapshot');
 const fnEnd = jsSource.indexOf('function onState');
 if (fnStart < 0 || fnEnd < 0) {
@@ -174,7 +228,7 @@ if (fnStart < 0 || fnEnd < 0) {
       units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2], [6, 1, 8, 220, 220, 70, -1, 0, 0, 70, 0, 0, 1]],
       bombards: [[5, 500, 600, 55]],
       buildings: [
-        [10, 1, 0, 400, 400, 1500, 1500, -1, [], null, 1],
+        [10, 1, 0, 400, 400, 1500, 1500, -1, [], null, 1, 3],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
         [13, 1, 6, 700, 700, 500, 500, -1, [], null],
@@ -189,8 +243,8 @@ if (fnStart < 0 || fnEnd < 0) {
     if (done.complete !== true) {
       throw new Error('fertiges Gebaeude muss complete=true haben (Regression: Ausbilden-Buttons waren dauerhaft deaktiviert)');
     }
-    if (done.upgraded !== 1 || snap.friendly !== true) {
-      throw new Error('Gebäude-Ausbau oder freundlicher Modus wurde nicht dekodiert');
+    if (done.upgraded !== 1 || done.gridSize !== 3 || snap.friendly !== true) {
+      throw new Error('Gebäude-Ausbau, Rastergröße oder freundlicher Modus wurde nicht dekodiert');
     }
     if (site.complete !== false || site.progress !== 40) {
       throw new Error('Baustelle muss complete=false mit progress=40 haben');
@@ -619,15 +673,15 @@ try {
     () => {}
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 20);
-  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Denkmal']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 22);
+  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Gemüsebeet', 'Blumenbeet', 'Denkmal']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
   assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('dauerhafte Nahrung'), 'Feld-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+50 % Feld-Ernte'), 'Windmühlen-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+5 Einheitenlimit'), 'Haus-Funktion fehlt im Baumenü');
-  console.log('  ok - Gebäude-Menü enthält alle zwanzig Bauoptionen inklusive Funktionsgebäude und Denkmal');
+  console.log('  ok - Gebäude-Menü enthält alle 22 Bauoptionen inklusive Funktionsgebäude, Beeten und Denkmal');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -651,6 +705,68 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Bündige Tor-Platzierung: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function placementValid');
+  const end = jsSource.indexOf('function tryPlaceAt');
+  const factory = new Function('curSnap', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { placementValid, snapPlacementPoint, placementFootprint, buildingGridSize };');
+  const empty = { mapSize: 2800, buildings: new Map(), resources: new Map() };
+  const api = factory(empty);
+  assert.deepStrictEqual(api.snapPlacementPoint({ x: 1000, y: 1000 }, 10, true), { x: 1020, y: 1020 });
+  assert.deepStrictEqual(api.snapPlacementPoint({ x: 1000, y: 1000 }, 11, true), { x: 1000, y: 1000 });
+  assert.deepStrictEqual(api.placementFootprint(10, true), { w: 80, h: 80 });
+  assert.deepStrictEqual(api.placementFootprint(20, true), { w: 120, h: 120 });
+  assert.strictEqual(api.placementValid(1020, 1020, 10, false, true), true);
+  assert.strictEqual(api.placementValid(1000, 1020, 10, false, true), false, 'Fehlausrichtung wurde clientseitig akzeptiert');
+  assert.strictEqual(api.placementValid(1000, 1000, 10, false, false), true, 'Freie Platzierung wurde unnötig eingeschränkt');
+  const occupied = factory({ mapSize: 2800, buildings: new Map([[1, { type: 10, x: 1020, y: 1020, gridSize: 2 }]]), resources: new Map() });
+  assert.strictEqual(occupied.placementValid(1100, 1020, 10, false, true), true, 'Bündige Raster-Nachbarschaft wurde abgelehnt');
+  assert.strictEqual(occupied.placementValid(1060, 1020, 10, false, true), false, 'Raster-Überlappung wurde akzeptiert');
+  console.log('  ok - Client-Raster mit 40er-Snap, gemischten Footprints und bündiger Nachbarschaft');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Client-Bauraster: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function tryPlaceAt');
+  const end = jsSource.indexOf('function toggleMute');
+  const sent = [];
+  const scope = {
+    placementMode: { type: 10, drag: null, grid: true },
+    selectedUnits: new Set([1]),
+    curSnap: { units: new Map([[1, { id: 1, type: 0, owner: 1 }]]) },
+    myId: 1,
+    isLineBuildType: () => false,
+    placementValid: () => true,
+    showError: (message) => { throw new Error(message); },
+    cancelPlacement() {},
+    send: (message) => sent.push(message),
+    sound: { place() {} },
+  };
+  const factory = new Function('scope', `with (scope) { ${jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end)}; return tryPlaceAt; }`);
+  const tryPlaceAt = factory(scope);
+  tryPlaceAt({ x: 1000, y: 1000 });
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'build');
+  assert.strictEqual(sent[0].c.x, 1020);
+  assert.strictEqual(sent[0].c.y, 1020);
+  assert.strictEqual(sent[0].c.grid, true);
+  scope.placementMode = { type: 10, drag: null, grid: false };
+  tryPlaceAt({ x: 1003, y: 1003 });
+  assert.strictEqual(sent.length, 2);
+  assert.strictEqual(sent[1].c.x, 1000);
+  assert.strictEqual(sent[1].c.y, 1000);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(sent[1].c, 'grid'), false);
+  console.log('  ok - Client sendet eingerastete Raster-Bauaufträge und freie Aufträge ohne grid-Flag');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Client-Bauauftrag: ' + e.message);
 }
 
 try {
@@ -840,13 +956,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawWell', 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'btnGridPlacement', 'miniaoe-grid-placement', 'BUILDING_GRID_SIZES', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, zwanzig Gebäude, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, 22 Gebäude, Bauraster, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {

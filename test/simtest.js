@@ -2108,6 +2108,93 @@ test('Gebäude-Ausbauten: Sicht, Turmschaden, Reparatur und Weg-Tempo wirken', (
   assert(fastRoad < normalRoad - 5, 'Weg-Ausbau verkürzt die Reisezeit nicht: ' + fastRoad + ' gegen ' + normalRoad);
 });
 
+test('Bauraster: 40er-Ausrichtung, gemischte Footprints und direkte Nachbarschaft', () => {
+  const { game, p1 } = comfortGame();
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  const ids = [builder.id];
+  const first = Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1020, y: 1020, grid: true });
+  assert.strictEqual(first, null, first);
+  const second = Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1100, y: 1020, grid: true });
+  assert.strictEqual(second, null, second);
+  const houses = [...game.buildings.values()].filter((b) => b.type === 'house');
+  assert.strictEqual(houses.length, 2);
+  assert(houses.every((b) => b.gridSize === 2), 'Rastergröße wurde nicht am Gebäude gespeichert');
+  assert(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1060, y: 1020, grid: true }).includes('Gebäude'), 'Überlappung im Raster wurde akzeptiert');
+  assert(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1000, y: 1400, grid: true }).includes('Bauraster'), 'Fehlausrichtung wurde akzeptiert');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'pasture', x: 1000, y: 1400, grid: true }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1100, y: 1420, grid: true }), null, '3×3 und 2×2 konnten nicht bündig Nachbarschaft bilden');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1500, y: 1500 }), null, 'Freie Platzierung wurde durch das Raster ersetzt');
+  const free = [...game.buildings.values()].find((b) => b.type === 'house' && b.x === 1500);
+  assert.strictEqual(free.gridSize, 0);
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === houses[0].id)[11], 2);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === free.id)[11], 0);
+  const roadError = Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 2000, y: 2000 }, { x: 2010, y: 2000 }], grid: true });
+  assert(roadError && roadError.includes('Bauraster'), 'Nicht ausgerichtete Strecke wurde im Raster akzeptiert');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }], grid: true }), null);
+  assert([...game.buildings.values()].filter((b) => b.type === 'road').every((b) => b.gridSize === 1));
+});
+
+test('Beete: Baubefehle ab Stufe 1 mit exakten Kosten', () => {
+  const { game, p1 } = comfortGame();
+  p1.stage = 1;
+  fillResources(p1);
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  const woodBefore = p1.wood;
+  const foodBefore = p1.food;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'vegetablebed', x: 1000, y: 1000 }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'flowerbed', x: 1200, y: 1000 }), null);
+  assert.strictEqual(p1.wood, woodBefore - 45);
+  assert.strictEqual(p1.food, foodBefore - 20);
+  const beds = [...game.buildings.values()].filter((b) => b.type === 'vegetablebed' || b.type === 'flowerbed');
+  assert.strictEqual(beds.length, 2);
+  assert(beds.every((b) => !b.complete && b.gridSize === 0));
+});
+
+test('Gemüsebeet: passiver Ertrag, Ausbau und Snapshot-Typ', () => {
+  const { game, p1 } = comfortGame();
+  const bed = Game.createBuilding(game, p1.id, 'vegetablebed', 1000, 1000, true, 1);
+  p1.food = 0;
+  run(game, 60);
+  assert(Math.abs(p1.food - 4) < 0.0001, 'Gemüsebeet liefert nicht 4 Nahrung/min: ' + p1.food);
+  fillResources(p1);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: bed.id }), null);
+  p1.food = 0;
+  run(game, 60);
+  assert(Math.abs(p1.food - 6) < 0.0001, 'Kräuterbeet liefert nicht 6 Nahrung/min: ' + p1.food);
+  const snapshotBuilding = Game.buildSnapshot(game, p1.id).buildings.find((b) => b[0] === bed.id);
+  assert.strictEqual(snapshotBuilding[2], 21);
+  assert.strictEqual(snapshotBuilding[11], 1);
+});
+
+test('Blumenbeet: großer Radius, eigene Bienenstöcke, Nicht-Stapelung und Ausbau', () => {
+  const measure = (options = {}) => {
+    const { game, p1, p2 } = comfortGame();
+    const apiary = Game.createBuilding(game, p1.id, 'apiary', 1000, 1000, true);
+    if (options.apiaryUpgraded) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: apiary.id }), null);
+    const count = options.count || 0;
+    for (let i = 0; i < count; i++) {
+      const owner = options.otherOwner ? p2.id : p1.id;
+      const bed = Game.createBuilding(game, owner, 'flowerbed', 1000 + (options.distance || 0) + i * 40, 1000, options.complete !== false, 1);
+      if (options.upgraded && i === 0) assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'upgradeBuilding', buildingId: bed.id }), null);
+    }
+    p1.food = 0;
+    run(game, 60);
+    return p1.food;
+  };
+  assert(Math.abs(measure() - 6) < 0.0001, 'Bienenstock-Basisertrag falsch');
+  assert(Math.abs(measure({ count: 1, distance: 400 }) - 6.6) < 0.0001, 'Blumenbeet wirkt nicht im großen Radius');
+  assert(Math.abs(measure({ count: 2, distance: 300 }) - 6.6) < 0.0001, 'Blumenbeete stapeln unerwartet');
+  assert(Math.abs(measure({ count: 1, distance: 500 }) - 6) < 0.0001, 'Blumenbeet wirkt außerhalb seines Radius');
+  assert(Math.abs(measure({ count: 1, distance: 400, otherOwner: true }) - 6) < 0.0001, 'Fremdes Blumenbeet verstärkt den Bienenstock');
+  assert(Math.abs(measure({ count: 1, distance: 400, complete: false }) - 6) < 0.0001, 'Unfertiges Blumenbeet verstärkt den Bienenstock');
+  assert(Math.abs(measure({ count: 1, distance: 400, upgraded: true }) - 7.2) < 0.0001, 'Blumenbeet-Ausbau wirkt nicht');
+  assert(Math.abs(measure({ count: 1, distance: 400, apiaryUpgraded: true }) - 9.9) < 0.0001, 'Blumenbeet und Bienenstock-Ausbau kombinieren falsch');
+  const { game, p1 } = comfortGame();
+  const bed = Game.createBuilding(game, p1.id, 'flowerbed', 1000, 1000, true, 1);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).buildings.find((b) => b[0] === bed.id)[2], 22);
+});
+
 if (failures > 0) {
   console.error(failures + ' Simulationstest(s) fehlgeschlagen');
   process.exit(1);

@@ -42,7 +42,7 @@
 - **Zoomen während des Streckenbaus:** Mausrad, Mittelklick und Zwei-Finger-Zoom bleiben aktiv; eine begonnene Strecke bleibt beim Touch-Zoom erhalten.
 - **Kleine Hindernisse:** Bäume und Beerenbüsche werden nach erfolgreicher Gesamtprüfung abgeräumt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin atomar.
 - **Direkt weiterbauen:** Nach jeder Strecke kann sofort die nächste gezogen werden, ohne das Gebäude erneut auszuwählen. Esc beendet den Modus.
-- **Ausbau für jedes Gebäude:** 21 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
+- **Ausbau für jedes Gebäude:** 23 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
 - **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gemeinsame Sicht, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
 
 ### Grafik- und Lager-Update
@@ -50,44 +50,33 @@
 - **Neuer Brunnen-Vektorstil:** Steinring mit einzelnen Steinen, animiertem Wasserglanz, Holzpfosten, Ziegeldach, Seil, Eimer und Besitzerfarbe. Heilfunktion und Radius bleiben unverändert.
 - **Windmühle als Nahrungslager:** Dorfbewohner geben Nahrung an der nächstgelegenen passenden Windmühle ab. Sägewerk und Mine behalten ihre vorhandenen Holz- beziehungsweise Stein-/Eisen-Ablagen; Basis und Silo nehmen weiterhin alles an.
 
+### Wege-Optik, Bauraster und Dorfdekor
+
+- **Wege nach Entwicklungsstufe:** Stufe 1 Erdweg, Stufe 2 Schotter, ab Stufe 3 Pflaster. Bestehende Wege verwenden die aktuelle Besitzerstufe; Tempo, Routing und Kosten bleiben unverändert.
+- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht.
+- **Neue Grafik:** Schafweide mit Zaun, Tor, Unterstand und animierten Schafen; Bienenstock mit Holzbeute, Dach, Flugloch, Landebrett und Bienen; Dorfplatz mit Pflaster, Flagge, Bänken und Blumen. Alle bisherigen Funktionen bleiben erhalten.
+- **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
+- **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
+
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
 - Den neuen Brunnenstil in der späteren Spielprobe beurteilen und beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
+- Prüfen, ob die Wegstile, das optionale Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
 
 ## Optionale nächste Ideen
 
-### Wege-Optik nach Entwicklungsstufe
+### Weitere Dekoelemente mit Funktion
 
-- **Stufe 1:** brauner Erdweg mit unregelmäßigen Rändern und kleinen Erdspuren.
-- **Stufe 2:** heller Schotterweg mit sichtbaren Steinchen.
-- **Ab Stufe 3:** gepflasterter Weg mit regelmäßigen Steinen und klaren Rändern.
-- Zunächst **rein kosmetisch**: Tempo, Routing und Kosten bleiben unverändert. Bestehende Wege dürfen mit der aktuellen Stufe mitwachsen, damit der Fortschritt im ganzen Dorf sichtbar wird.
-
-### Strukturierte Platzierung im Bauraster
-
-- Die aktuelle freie Platzierung mit 10er-Schritten und zusätzlichem Abstandspuffer durch ein **optionales 40er-Raster** ergänzen; freies Platzieren soll als Alternative erhalten bleiben.
-- Einfache **1×1-, 2×2- und 3×3-Grundflächen** mit grüner/roter Kästchenvorschau einführen. Als erster Schritt Häuser auf eine einheitliche 2×2-Grundfläche standardisieren.
-- Client und Server müssen dieselben Rasterregeln verwenden: direkte Nachbarschaft ist erlaubt, Überlappungen werden verständlich abgelehnt.
-
-### Grafik-Überarbeitung für vorhandene Gebäude
-
-- **Schafweide:** stabilerer Holzzaun mit Tor und kleinem Unterstand, grasende Schafe mit Kopf, Beinen und kleinen Bewegungen; passive Nahrung bleibt unverändert.
-- **Bienenstock:** Holzbeute mit Dach, Flugloch und Landebrett, dazu kleine Bienen und Blumen; passive Nahrung bleibt unverändert.
-- **Dorfplatz** (als „Marktplatz“ bezeichnet): gepflasterte Platzoptik mit Flagge, Bänken und Blumen. Weiterhin ohne eigene Markt- oder Handelsfunktion.
-
-### Dekoelemente mit Funktion – konkrete Vorschläge
-
-- **Gemüsebeet:** passiv +4 Nahrung pro Minute.
 - **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
 - **Laternenpfahl:** +160 Sicht ohne Angriff.
 - **Spielplatz mit Schaukel:** wartende Dorfbewohner regenerieren außerhalb von Kämpfen +1 LP/s im kleinen, sichtbaren Umkreis.
 - **Vogelscheuche:** +10 % Feld-Ernte im Umkreis, ohne Stapelung.
-- **Blumenbeet:** +10 % Ertrag eines Bienenstocks im Umkreis, ohne Stapelung.
-- Erst nach einer kurzen Auswahl und Spielprobe zwei oder drei davon umsetzen. Jede Deko erhält genau eine verständliche Funktion und verwendet bestehende Rohstoffe ohne neue Verwaltung.
+- **Bereits ausgewählt und umgesetzt:** Gemüsebeet und Blumenbeet. Diese beiden Ideen nicht doppelt als offenes Backlog führen.
+- Neue Deko erst nach einer kurzen Spielprobe ergänzen; jede erhält genau eine verständliche Funktion und verwendet bestehende Rohstoffe ohne neue Verwaltung.
 
 ### Sichtbare Feld-Verbesserung
 
