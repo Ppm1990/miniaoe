@@ -341,6 +341,8 @@ const CONFIG = {
       cost: { wood: 120, stone: 40 },
       buildTime: 12,
       trains: [],
+      dropOff: true,
+      dropOffResources: ['food'],
       fieldRange: 420,
       fieldBonus: 0.5,
     },

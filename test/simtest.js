@@ -1704,7 +1704,7 @@ test('Sägewerk und Mine: großer Sammelradius ohne Stapelung', () => {
   assert(Math.abs(harvest('sawmill', 'tree', 400, 1, true) - 56.25) < 0.001, 'Dorfplatz verstärkt die Arbeit nicht');
 });
 
-test('Sägewerk und Mine: Ablage akzeptiert nur passende Rohstoffe', () => {
+test('Sägewerk, Mine und Windmühle: Ablage akzeptiert nur passende Rohstoffe', () => {
   const game = makeGame(2, { startingStage: 3, fogEnabled: false });
   Game.startGame(game);
   const [p1, p2] = players(game);
@@ -1717,6 +1717,7 @@ test('Sägewerk und Mine: Ablage akzeptiert nur passende Rohstoffe', () => {
   p2.baseId = base2.id;
   const sawmill = Game.createBuilding(game, p1.id, 'sawmill', 1000, 1200, true);
   const mine = Game.createBuilding(game, p1.id, 'mine', 1200, 1200, true);
+  const windmill = Game.createBuilding(game, p1.id, 'windmill', 1200, 1000, true);
   const villager = Game.createUnit(game, p1.id, 'villager', 1100, 1000);
   villager.carry = { type: 'wood', amount: 20 };
   villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'wood' };
@@ -1730,6 +1731,19 @@ test('Sägewerk und Mine: Ablage akzeptiert nur passende Rohstoffe', () => {
   villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'iron' };
   Game.tick(game, 0.1);
   assert.strictEqual(villager.order.dropOffId, mine.id, 'Mine nahm Eisen nicht an');
+  villager.x = 1200;
+  villager.y = 1044;
+  p1.food = 0;
+  villager.carry = { type: 'food', amount: 20 };
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'food' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, windmill.id, 'Windmühle nahm Nahrung nicht an');
+  assert.strictEqual(p1.food, 20, 'Nahrung wurde nicht tatsächlich in der Windmühle abgeliefert');
+  game.buildings.delete(windmill.id);
+  villager.carry = { type: 'food', amount: 20 };
+  villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'food' };
+  Game.tick(game, 0.1);
+  assert.strictEqual(villager.order.dropOffId, base1.id, 'Sägewerk oder Mine nahm fälschlich Nahrung an');
   villager.carry = { type: 'wood', amount: 20 };
   game.buildings.delete(sawmill.id);
   villager.order = { type: 'gather', phase: 'back', resourceId: 9999, yieldsType: 'wood' };

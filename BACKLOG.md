@@ -45,25 +45,20 @@
 - **Ausbau für jedes Gebäude:** 21 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
 - **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gemeinsame Sicht, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
 
+### Grafik- und Lager-Update
+
+- **Neuer Brunnen-Vektorstil:** Steinring mit einzelnen Steinen, animiertem Wasserglanz, Holzpfosten, Ziegeldach, Seil, Eimer und Besitzerfarbe. Heilfunktion und Radius bleiben unverändert.
+- **Windmühle als Nahrungslager:** Dorfbewohner geben Nahrung an der nächstgelegenen passenden Windmühle ab. Sägewerk und Mine behalten ihre vorhandenen Holz- beziehungsweise Stein-/Eisen-Ablagen; Basis und Silo nehmen weiterhin alles an.
+
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
+- Den neuen Brunnenstil in der späteren Spielprobe beurteilen und beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
 
 ## Optionale nächste Ideen
-
-### Brunnen-Grafik
-
-- Den Brunnen gestalterisch überarbeiten und besser an die übrigen Gebäude-Vektorgrafiken angleichen.
-- Die Grafik soll auf einen Blick als Brunnen erkennbar bleiben; Heilfunktion und Radius bleiben unverändert.
-
-### Weitere Rohstoffablagen
-
-- Die dezentrale Rohstoffabgabe an Sägewerken, Minen, Mühlen und weiteren passenden Gebäuden erweitern.
-- Sägewerk und Mine nehmen bereits Holz beziehungsweise Stein/Eisen an. Als nächste sinnvolle Ergänzung ist insbesondere die Windmühle für Nahrung aus Feldern vorzusehen; weitere Zuordnungen vor der Umsetzung festlegen.
-- Bestehende Rohstoffe und die automatische Auswahl des nächstgelegenen passenden Lagers weiterverwenden, ohne neue Verwaltungsfenster.
 
 ### Sichtbare Feld-Verbesserung
 

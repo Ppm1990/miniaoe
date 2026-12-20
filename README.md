@@ -10,10 +10,10 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Node.js ohne externe Pakete**, WebSocket nach RFC 6455 selbst implementiert
 - **Single-File-Client** mit Canvas, ohne Build-Step und ohne externe Ressourcen
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
-- **Basis und Silo als Rohstofflager**: Dorfbewohner liefern automatisch beim nächstgelegenen fertigen Lager ab
+- **Dezentrale Rohstofflager**: Basis und Silo für alles, Sägewerk für Holz, Mine für Stein/Eisen und Windmühle für Nahrung; Dorfbewohner wählen automatisch das nächstgelegene passende Lager
 - Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
 - Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser sowie zehn Funktions- und Dorfgebäude
-- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme sowie Häuser mit Dächern, Fenstern und Details
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, Häuser mit Dächern, Fenstern und Details sowie ein Brunnen mit Steinring, Wasserglanz, Holzdach, Seil und Eimer
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
 - **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene und verbündete Tore sind passierbar, gegnerische Tore bleiben Hindernisse
@@ -118,7 +118,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 ## Spielregeln und Entwicklung
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
-2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz sowie Mine für Stein und Eisen.
+2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz, Mine für Stein und Eisen sowie Windmühle für Nahrung.
 3. **Stufe 1** bietet die Kaserne, Felder, Häuser, Wege, Brunnen und Bienenstöcke. Lanzenträger verursachen Bonusschaden gegen Berittene.
 4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei.
 5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
@@ -146,7 +146,7 @@ Diese drei Gebäude erweitern das Bauen bewusst ohne zusätzliche Untermenüs od
 | Gebäude | Stufe und Kosten | Wirkung |
 |---|---|---|
 | 🌾 **Feld** | Stufe 1 · 30 Holz · 6 s · 200 HP | Mit Dorfbewohnern rechtsklicken: Sie ernten wiederholt 80 Nahrung pro Wachstumszyklus und liefern automatisch ab. Nur der Besitzer kann ernten; das Feld ist begehbar und kann abgerissen werden. |
-| 🌬️ **Windmühle** | Stufe 2 · 120 Holz + 40 Stein · 12 s · 500 HP | Felder im Umkreis von 420 ernten **50 % schneller**. Der grüne Kreis erscheint bei Auswahl; mehrere Windmühlen stapeln den Bonus nicht. |
+| 🌬️ **Windmühle** | Stufe 2 · 120 Holz + 40 Stein · 12 s · 500 HP | Felder im Umkreis von 420 ernten **50 % schneller** und Nahrung kann hier abgegeben werden. Der grüne Kreis erscheint bei Auswahl; mehrere Windmühlen stapeln den Bonus nicht. |
 | 🏠 **Haus** | Stufe 1 · 40 Holz · 7 s · 400 HP | **+5 Einheitenlimit** pro fertigem Haus, zusammen maximal **+50**. Oben zeigt 👥 aktuelle Einheiten und Limit. |
 
 ### Funktionsgebäude, Reparatur und Wege
@@ -317,7 +317,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 21 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle zwanzig Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen-Canvas-Grafik, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 21 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle zwanzig Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
