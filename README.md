@@ -253,6 +253,6 @@ Getestet werden unter anderem alle drei Spielstile mit Pop-up und Stufenverbesse
 - Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
 - Grafik besteht aus leichtgewichtigen Canvas-Vektoren, nicht aus externen Sprites.
 
-## Ideen für spätere Erweiterungen
+## Weitere Planung
 
-Reparatur an Gebäuden, ein Markt mit Handel, Bots, mehrere gleichzeitige Partien, Speicherstände/Replays und ein Karteneditor.
+Die priorisierten, kinderfreundlichen Erweiterungen und bewusst ausgenommenen Themen stehen im [Backlog](BACKLOG.md). **Gebäude reparieren** ist der nächste geplante Schritt. Markt/Handel und Änderungen am Solo-/Mehrspieler-Komfort sind nicht geplant.
