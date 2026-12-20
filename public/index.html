@@ -69,6 +69,13 @@
   .modifierSelect { min-height: 40px; max-width: 130px; padding: 6px 8px; border: 1px solid var(--edge); border-radius: 8px; background: #161d23; color: var(--text); font: inherit; font-size: 14px; touch-action: manipulation; }
   .modifierBadge { font-size: 12px; color: var(--accent); white-space: nowrap; }
   .modifierHint { font-size: 13px !important; opacity: .75; }
+  .allianceBox { background: #2a343d; border: 1px solid var(--edge); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  .allianceBox h2 { margin: 0 0 8px; font-size: 20px; }
+  .allianceBox p { margin: 6px 0; }
+  .allianceChoices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .allianceChoices .bigbtn { flex: 1; min-width: 140px; width: auto; margin-top: 4px; }
+  .allianceActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .allianceActions .bigbtn { margin-top: 4px; }
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 14px; margin: 8px 0; align-items: center; }
   .keys b { background: #37474f; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; text-align: center; font-weight: 600; white-space: nowrap; }
   #buildMenuGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
@@ -175,9 +182,9 @@ const RES_DEFS = {
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
 const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342'];
 const AGE_DEFS = {
-  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Werkzeug, Schnelle Füße und Größere Körbe' },
+  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Spielstil, Werkzeug, Schnelle Füße und Größere Körbe' },
   3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
-  4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation und Waffen' },
+  4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation, Waffen und verbesserter Spielstil' },
   5: { name: 'Königreich', cost: { food: 700, wood: 600, gold: 450, stone: 350, iron: 220 }, unlocks: 'Einzelaufrüstung III und goldene Rüstungen' },
 };
 const UPGRADE_DEFS = {
@@ -187,6 +194,32 @@ const UPGRADE_DEFS = {
   training: { name: '⚔️ Kampfausbildung', desc: '+4 Schaden für Dorfbewohner', stage: 3, cost: { food: 200, gold: 120, iron: 40 } },
   armor: { name: '💪 Motivation', desc: '+25% max. HP für alle Einheiten', stage: 4, cost: { gold: 250, stone: 200, iron: 150 } },
   weapons: { name: '⚔️ Waffen', desc: '+25% Schaden für alle Einheiten', stage: 4, cost: { wood: 150, gold: 120, iron: 80 } },
+};
+const SPECIALIZATION_DEFS = {
+  defense: {
+    name: 'Defensive', icon: '🛡️', tag: 'Qualität: zäh', stage: 2, masterStage: 4,
+    description: 'Deine Einheiten einstecken mehr und treffen dafür etwas schwächer.',
+    levels: [
+      { hpMultiplier: 1.2, damageMultiplier: 0.9, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+20 % Lebensenergie · −10 % Schaden' },
+      { hpMultiplier: 1.35, damageMultiplier: 0.9, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+35 % Lebensenergie · −10 % Schaden' },
+    ],
+  },
+  attack: {
+    name: 'Angriff', icon: '⚔️', tag: 'Qualität: stark', stage: 2, masterStage: 4,
+    description: 'Deine Einheiten treffen härter und einstecken dafür weniger.',
+    levels: [
+      { hpMultiplier: 0.9, damageMultiplier: 1.2, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+20 % Schaden · −10 % Lebensenergie' },
+      { hpMultiplier: 0.9, damageMultiplier: 1.35, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+35 % Schaden · −10 % Lebensenergie' },
+    ],
+  },
+  quantity: {
+    name: 'Masse', icon: '👥', tag: 'Quantität: viele', stage: 2, masterStage: 4,
+    description: 'Einheiten sind schneller fertig und du darfst mehr haben. Sie sind dafür weniger zäh.',
+    levels: [
+      { hpMultiplier: 0.9, damageMultiplier: 1, trainTimeMultiplier: 0.75, unitCapBonus: 15, text: '25 % kürzere Ausbildungszeit · +15 Einheitenlimit · −10 % Lebensenergie' },
+      { hpMultiplier: 0.9, damageMultiplier: 1, trainTimeMultiplier: 0.55, unitCapBonus: 30, text: '45 % kürzere Ausbildungszeit · +30 Einheitenlimit · −10 % Lebensenergie' },
+    ],
+  },
 };
 const UNIT_UPGRADE_DEFS = {
   maxLevel: 3,
@@ -735,11 +768,11 @@ function showJoinScreen() {
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
       <b>Rechtsklick</b><span>Bewegen · Ressourcen sammeln · Gegner angreifen · Sammelpunkt setzen</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mausrad = Zoom · Leertaste = zur eigenen Basis</span>
-      <b>Q–Y / U</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q–Y / U / I</b><span>Buttons unten auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Auswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
-    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐, Gold 🪙, Stein 🪨 und Eisen ⚙️ sammeln und zur Basis oder zu einem Silo bringen. Am Anfang liegt die Karte im <b>Nebel</b> – erkundet sie mit euren Einheiten. Wer zuletzt noch eine Basis hat, gewinnt!</p>
+    <p><b>Ziel:</b> Holz 🌲, Nahrung 🫐, Gold 🪙, Stein 🪨 und Eisen ⚙️ sammeln und zur Basis oder zu einem Silo bringen. Am Anfang liegt die Karte im <b>Nebel</b> – erkundet sie mit euren Einheiten. Wer als letzter Spieler oder letztes Bündnis noch eine Basis hat, gewinnt!</p>
   </div>`;
   const input = document.getElementById('nameInput');
   const btn = document.getElementById('btnJoin');
@@ -770,16 +803,37 @@ function onLobby(msg) {
   const isHost = msg.hostId === myId;
   const modifiers = msg.resourceModifiers || { normal: { name: 'Normal', factor: 1 } };
   const modifierHint = Object.entries(modifiers).map(([, def]) => `<b>${escapeHtml(def.name)}</b> = ${Math.round(def.factor * 100)} %`).join(' · ');
+  const meLobby = msg.players.find((p) => p.id === myId);
+  if (!meLobby) return;
+  const lobbyPartner = msg.players.find((p) => p.id === meLobby.allianceId);
+  const incomingInvite = msg.players.find((p) => p.id === meLobby.allianceInviteFrom);
+  const outgoingInvite = msg.players.find((p) => p.id === meLobby.allianceRequestTo);
+  const availablePartners = msg.players.filter((p) => p.id !== myId && !p.allianceId && !p.allianceInviteFrom && !p.allianceRequestTo);
+  let allianceContent = '';
+  if (lobbyPartner) {
+    allianceContent = `<p>Du bist mit <b>${escapeHtml(lobbyPartner.name)}</b> verbündet.</p><p>🤝 Gemeinsame Sicht · kein Friendly Fire · gemeinsamer Sieg.<br>Das Bündnis bleibt nach einem Neustart erhalten oder kann hier gelöst werden.</p><button class="bigbtn" id="btnAllianceLeave" style="background:#b0bec5">🤝 Bündnis lösen</button>`;
+  } else if (incomingInvite) {
+    allianceContent = `<p><b>${escapeHtml(incomingInvite.name)}</b> möchte mit dir verbündet sein.</p><div class="allianceActions"><button class="bigbtn" id="btnAllianceAccept">🤝 Annehmen</button><button class="bigbtn" id="btnAllianceDecline" style="background:#b0bec5">Ablehnen</button></div>`;
+  } else if (outgoingInvite) {
+    allianceContent = `<p>Anfrage an <b>${escapeHtml(outgoingInvite.name)}</b> gesendet. Warte auf Zustimmung …</p><button class="bigbtn" id="btnAllianceCancel" style="background:#b0bec5">✕ Anfrage zurückziehen</button>`;
+  } else if (availablePartners.length > 0) {
+    allianceContent = `<p>Wähle einen freien Spieler. Er muss zustimmen – freiwillig und zu zweit.</p><div class="allianceChoices">${availablePartners.map((p) => `<button class="bigbtn" data-alliance-invite="${p.id}">🤝 ${escapeHtml(p.name)}</button>`).join('')}</div>`;
+  } else {
+    allianceContent = '<p>Im Moment ist kein anderer Spieler für ein Bündnis frei.</p>';
+  }
+  const allianceHtml = `<div class="allianceBox"><h2>🤝 Bündnis</h2>${allianceContent}</div>`;
   const rows = msg.players
     .map((p) => {
       const modifier = p.modifier || 'normal';
       const modifierName = (modifiers[modifier] || modifiers.normal).name;
+      const ally = msg.players.find((other) => other.id === p.allianceId);
+      const allianceBadge = ally ? `<span class="modifierBadge">🤝 ${escapeHtml(ally.name)}</span>` : '';
       const control = isHost
         ? `<select class="modifierSelect" data-modifier="${p.id}" aria-label="Startressourcen für ${escapeHtml(p.name)}">${Object.entries(modifiers)
             .map(([key, def]) => `<option value="${key}" ${key === modifier ? 'selected' : ''}>${escapeHtml(def.name)}</option>`)
             .join('')}</select>`
         : `<span class="modifierBadge">${escapeHtml(modifierName)}</span>`;
-      return `<div class="pRow"><span class="pColor" style="background:${p.color}"></span><b>${escapeHtml(p.name)}</b>${p.id === myId ? ' (du)' : ''}${p.id === msg.hostId ? '<span class="pHost">👑 Host</span>' : ''}<span class="modifierControl">${control}</span></div>`;
+      return `<div class="pRow"><span class="pColor" style="background:${p.color}"></span><b>${escapeHtml(p.name)}</b>${p.id === myId ? ' (du)' : ''}${p.id === msg.hostId ? '<span class="pHost">👑 Host</span>' : ''}${allianceBadge}<span class="modifierControl">${control}</span></div>`;
     })
     .join('');
   overlayEl.innerHTML = `<div class="card">
@@ -787,6 +841,7 @@ function onLobby(msg) {
     <p>Spieler: <b>${msg.players.length}/${msg.maxPlayers}</b> · Zum Starten mindestens <b>${msg.minPlayers}</b></p>
     <p class="modifierHint">Startressourcen: ${modifierHint}. Nur der Host kann die Auswahl pro Spieler ändern.</p>
     <div id="lobbyplayers">${rows}</div>
+    ${allianceHtml}
     ${
       isHost
         ? `<button class="bigbtn" id="btnStart" ${msg.canStart ? '' : 'disabled'}>▶ Spiel starten</button>
@@ -799,11 +854,11 @@ function onLobby(msg) {
       <b>Linksklick</b><span>Auswählen · Drag = mehrere Einheiten</span>
       <b>Rechtsklick</b><span>Bewegen · Sammeln · Angreifen · Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q–Y / U</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
+      <b>Q–Y / U / I</b><span>Buttons auslösen · B = Kaserne · Esc = abbrechen</span>
       <b>Strg+1…9</b><span>Gruppen speichern (Strg+Zahl) und abrufen (Zahl)</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = Mehrfachauswahl · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom</span>
     </div>
-    <p><b>Ziel:</b> Ressourcen zur Basis oder zum Silo bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
+    <p><b>Ziel:</b> Ressourcen sammeln, Armee aufbauen und gegnerische Basen zerstören. Der letzte Spieler <b>oder das letzte Bündnis</b> mit einer Basis gewinnt!</p>
   </div>`;
   overlayEl.querySelectorAll('[data-modifier]').forEach((select) => {
     select.onchange = () => {
@@ -811,6 +866,22 @@ function onLobby(msg) {
       sound.click();
     };
   });
+  overlayEl.querySelectorAll('[data-alliance-invite]').forEach((btn) => {
+    btn.onclick = () => {
+      send({ t: 'alliance', action: 'invite', targetId: Number(btn.dataset.allianceInvite) });
+      sound.click();
+    };
+  });
+  for (const [id, action] of [['btnAllianceAccept', 'accept'], ['btnAllianceDecline', 'decline'], ['btnAllianceCancel', 'cancel'], ['btnAllianceLeave', 'leave']]) {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.onclick = () => {
+        if (action === 'leave' && !window.confirm('Bündnis wirklich lösen? Ihr könnt danach wieder getrennt spielen.')) return;
+        send({ t: 'alliance', action });
+        sound.click();
+      };
+    }
+  }
   const btnStart = document.getElementById('btnStart');
   if (btnStart) {
     btnStart.onclick = () => {
@@ -859,8 +930,8 @@ function showGameOver(snap) {
   const w = snap.winner;
   const ended = snap.endReason;
   overlayEl.innerHTML = `<div class="card" style="text-align:center">
-    <h1>${ended ? '🏁 Spiel beendet' : w ? '🏆 ' + escapeHtml(w.name) + ' hat gewonnen!' : '🤝 Unentschieden!'}</h1>
-    <p>${ended ? escapeHtml(ended) : w ? 'Letzte Basis auf dem Feld – stark gespielt!' : 'Alle Basen wurden zerstört.'}</p>
+    <h1>${ended ? '🏁 Spiel beendet' : w ? '🏆 ' + escapeHtml(w.name) + (w.alliance ? ' haben gewonnen!' : ' hat gewonnen!') : '🤝 Unentschieden!'}</h1>
+    <p>${ended ? escapeHtml(ended) : w ? (w.alliance ? 'Gemeinsam stark! Euer Bündnis hat die letzte Basis.' : 'Letzte Basis auf dem Feld – stark gespielt!') : 'Alle Basen wurden zerstört.'}</p>
     ${
       isHost
         ? '<button class="bigbtn" id="btnRestart">🔁 Neues Spiel (zurück zur Lobby)</button>'
@@ -874,7 +945,7 @@ function showGameOver(snap) {
       sound.click();
     };
   }
-  if (first && w && w.id === myId) sound.victory();
+  if (first && w && (w.id === myId || (w.ids || []).includes(myId))) sound.victory();
 }
 
 function toggleHelp() {
@@ -890,7 +961,7 @@ function toggleHelp() {
       <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl · Shift = hinzufügen</span>
       <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom · Leertaste = zur Basis</span>
-      <b>Q–Y / U</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
+      <b>Q–Y / U / I</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
       <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
@@ -899,14 +970,16 @@ function toggleHelp() {
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
       <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
-      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich.</span>
+      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht mit dir.</span>
       <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Ist die API nicht verfügbar, startet ein lokaler Video/Audio-Fallback: 📹 = Video aktiv, 🔈 = Audio aktiv, 📵 = kein Schutz aktiv. Der Fallback funktioniert auch über HTTP, aber iOS-Energiesparmodus kann weiterhin abdunkeln.</span>
       <b>↻ / 🏁</b><span>Nur Host: ↻ startet für alle neu zurück in der Lobby, 🏁 beendet die aktuelle Partie für alle mit einer Meldung.</span>
     </div>
     <h2>Tipps</h2>
     <ul>
       <li>📦 <b>Silo ab Stufe 2:</b> Nahe an entfernten Ressourcen platzieren. Gesammelte Rohstoffe gehen automatisch zur nächstgelegenen fertigen Basis oder zum nächstgelegenen Silo.</li>
-      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit Stall/Silo und Dorf-Upgrades · 3 Werkstadt mit Werkstatt/Katapulten/Mauern · 4 Burg mit Rammböcken/Motivation/Waffen · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
+      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit Stall/Silo/Turm und Spielstil · 3 Werkstadt mit Werkstatt/Katapulten/Mauern · 4 Burg mit Rammböcken und verbessertem Spielstil · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
+      <li>🎯 <b>Spielstil ab Stufe 2:</b> Wähle in der Basis einmal <b>🛡️ Defensive</b> (zäher, weniger Schaden), <b>⚔️ Angriff</b> (mehr Schaden, weniger zäh) oder <b>👥 Masse</b> (schnellere Ausbildung und höheres Limit, weniger zäh). Die Wahl ist kostenlos und wird in Stufe 4 automatisch stärker.</li>
+      <li>🤝 <b>Bündnis in der Lobby:</b> Frage einen freien Spieler an; er muss annehmen. Ihr seid zu zweit, habt gemeinsame Sicht, könnt euch nicht angreifen und gewinnt gemeinsam. Das Bündnis bleibt nach einem Neustart erhalten und kann in der Lobby von jedem Partner wieder gelöst werden.</li>
       <li>🛡️ <b>Einzelaufrüstungen:</b> Kampfeinheiten einzeln oder als Gruppe auswählen und unten Rüstung oder Angriff kaufen. Kosten nur Gold und steigen pro Stufe. Stufe II ab Werkstadt, Stufe III ab Königreich; die dritte Rüstungsstufe leuchtet golden. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.</li>
       <li>🐴 <b>Armee:</b> Die Kaserne bildet Schwertkämpfer, Bogenschützen und Lanzenträger aus. Der Stall ab Stufe 2 bildet Reiter und berittene Bogenschützen aus. Die Werkstatt ab Stufe 3 bildet Katapulte und ab Stufe 4 Rammböcke aus.</li>
       <li>🔔 <b>Glocke:</b> Der Button oben holt alle eigenen Dorfbewohner zur Basis und bricht deren aktuelle Sammel- oder Bauaufträge ab.</li>
@@ -955,7 +1028,10 @@ function updateTopbar() {
   document.getElementById('resIron').textContent = p.iron || 0;
   const nameEl = document.getElementById('myname');
   const modifierSuffix = p.modifier && p.modifier !== 'normal' ? ` · ${p.modifierName || ''} Start` : '';
-  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + (p.alive ? '' : ' (zuschauend)');
+  const specialization = specializationForPlayer(p);
+  const specializationSuffix = specialization ? ` · ${specialization.def.icon} ${specialization.def.name}${specialization.level > 1 ? ' II' : ''}` : '';
+  const allianceSuffix = p.allianceId ? ` · 🤝 ${p.allianceName || ''}` : '';
+  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + specializationSuffix + allianceSuffix + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
   const isHost = arr.length > 0 && arr[0].id === myId;
@@ -986,7 +1062,7 @@ function buttonSignature() {
   const p = me();
   const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(','), formationMode || '', barrageMode ? 1 : 0];
   if (p) {
-    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0);
+    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.specialization || '', p.specializationLevel || 0, p.allianceId || 0);
     for (const key of Object.keys(UPGRADE_DEFS)) parts.push(p.upgrades && p.upgrades[key] ? 1 : 0);
   }
   if (selectedBuilding && curSnap) {
@@ -1130,8 +1206,49 @@ function addAdvanceButton(bar, stage, hotkey) {
   bar.appendChild(btn);
 }
 
+function specializationForPlayer(p) {
+  const def = p && p.specialization && SPECIALIZATION_DEFS[p.specialization];
+  if (!def) return null;
+  const level = p.specializationLevel || 1;
+  return { def, level, effects: def.levels[level - 1] };
+}
+
+function addSpecializationButtons(bar, p) {
+  const stage = p.stage || 1;
+  const current = specializationForPlayer(p);
+  if (current) {
+    const info = document.createElement('div');
+    info.className = 'hint';
+    info.textContent = `${current.def.icon} ${current.def.name} Stufe ${current.level}: ${current.effects.text}. ${current.level < 2 ? `Verbessert sich automatisch in Stufe ${current.def.masterStage}.` : 'Voll verbessert!'}`;
+    bar.appendChild(info);
+    return;
+  }
+  const directMaster = Object.values(SPECIALIZATION_DEFS).every((def) => stage >= def.masterStage);
+  const info = document.createElement('div');
+  info.className = 'hint';
+  info.textContent = directMaster
+    ? '🎯 Wähle einmal kostenlos deinen Spielstil. Du bist schon in Stufe 4 und startest deshalb direkt mit der verbesserten Stufe II.'
+    : '🎯 Wähle einmal kostenlos deinen Spielstil. Jede Richtung hat einen Vorteil und einen Nachteil. Stufe 4 verbessert ihn automatisch.';
+  bar.appendChild(info);
+  for (const [key, def] of Object.entries(SPECIALIZATION_DEFS)) {
+    const previewLevel = stage >= def.masterStage ? 2 : 1;
+    const btn = document.createElement('button');
+    btn.className = 'cmdbtn';
+    btn.dataset.specialization = key;
+    btn.innerHTML = `<b>${def.icon} ${def.name}</b><span style="font-size:12px;opacity:.85">${def.tag}</span><span style="font-size:11px;opacity:.9">${def.levels[previewLevel - 1].text}</span>`;
+    btn.title = def.description;
+    btn.disabled = stage < def.stage || !p.alive;
+    btn.onclick = () => {
+      send({ t: 'cmd', c: { t: 'specialize', key } });
+      sound.ready();
+    };
+    bar.appendChild(btn);
+  }
+}
+
 function addBaseDevelopmentButtons(bar, p) {
   const stage = p.stage || 1;
+  if (stage >= 2) addSpecializationButtons(bar, p);
   if (stage < 5) {
     addAdvanceButton(bar, stage + 1, 'E');
   } else {
@@ -1512,6 +1629,13 @@ function boxSelect(a, b, additive) {
   updateSelInfo();
 }
 
+function isFriendlyOwner(ownerId) {
+  if (ownerId === myId) return true;
+  const own = me();
+  const other = curSnap ? curSnap.players.get(ownerId) : null;
+  return !!(own && other && own.allianceId === other.id && other.allianceId === own.id);
+}
+
 function issueRightClick(w) {
   if (!curSnap || gameScreen !== 'playing') return;
   const meP = me();
@@ -1533,6 +1657,11 @@ function issueRightClick(w) {
   }
   const ids = [...selectedUnits];
   const myUnits = ids.map((id) => curSnap.units.get(id)).filter(Boolean);
+  if (hit && (hit.kind === 'unit' || hit.kind === 'building') && hit.entity.owner !== myId && isFriendlyOwner(hit.entity.owner)) {
+    showError('🤝 Verbündete können nicht angegriffen werden. Ihr habt gemeinsame Sicht und gewinnt gemeinsam!');
+    pingAt(w.x, w.y, '#69f0ae');
+    return;
+  }
   if (formationMode) {
     if (hit) {
       showError('Formationen brauchen einen freien Zielpunkt auf dem Boden.');

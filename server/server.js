@@ -76,6 +76,9 @@ function createApp(options = {}) {
         connected: p.connected,
         alive: p.alive,
         modifier: p.modifier || 'normal',
+        allianceId: p.allianceId || null,
+        allianceInviteFrom: p.allianceInviteFrom || null,
+        allianceRequestTo: p.allianceRequestTo || null,
       })),
     };
   }
@@ -125,6 +128,14 @@ function createApp(options = {}) {
       } else if (msg.t === 'modifier') {
         if (playerId == null || playerId !== hostId() || game.phase !== 'lobby') return;
         const err = Game.setResourceModifier(game, Number(msg.playerId), msg.modifier);
+        if (err) {
+          send(conn, { t: 'error', msg: err });
+          return;
+        }
+        broadcastLobby();
+      } else if (msg.t === 'alliance') {
+        if (playerId == null || game.phase !== 'lobby') return;
+        const err = Game.handleAllianceCommand(game, playerId, msg);
         if (err) {
           send(conn, { t: 'error', msg: err });
           return;

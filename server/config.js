@@ -20,13 +20,51 @@ const CONFIG = {
     normal: { name: 'Normal', factor: 1 },
     plus: { name: '+25 %', factor: 1.25 },
   },
+  specializations: {
+    defense: {
+      name: 'Defensive',
+      icon: '🛡️',
+      tag: 'Qualität: zäh',
+      stage: 2,
+      masterStage: 4,
+      description: 'Deine Einheiten einstecken mehr und treffen dafür etwas schwächer.',
+      levels: [
+        { hpMultiplier: 1.2, damageMultiplier: 0.9, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+20 % Lebensenergie · −10 % Schaden' },
+        { hpMultiplier: 1.35, damageMultiplier: 0.9, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+35 % Lebensenergie · −10 % Schaden' },
+      ],
+    },
+    attack: {
+      name: 'Angriff',
+      icon: '⚔️',
+      tag: 'Qualität: stark',
+      stage: 2,
+      masterStage: 4,
+      description: 'Deine Einheiten treffen härter und einstecken dafür weniger.',
+      levels: [
+        { hpMultiplier: 0.9, damageMultiplier: 1.2, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+20 % Schaden · −10 % Lebensenergie' },
+        { hpMultiplier: 0.9, damageMultiplier: 1.35, trainTimeMultiplier: 1, unitCapBonus: 0, text: '+35 % Schaden · −10 % Lebensenergie' },
+      ],
+    },
+    quantity: {
+      name: 'Masse',
+      icon: '👥',
+      tag: 'Quantität: viele',
+      stage: 2,
+      masterStage: 4,
+      description: 'Einheiten sind schneller fertig und du darfst mehr haben. Sie sind dafür weniger zäh.',
+      levels: [
+        { hpMultiplier: 0.9, damageMultiplier: 1, trainTimeMultiplier: 0.75, unitCapBonus: 15, text: '25 % kürzere Ausbildungszeit · +15 Einheitenlimit · −10 % Lebensenergie' },
+        { hpMultiplier: 0.9, damageMultiplier: 1, trainTimeMultiplier: 0.55, unitCapBonus: 30, text: '45 % kürzere Ausbildungszeit · +30 Einheitenlimit · −10 % Lebensenergie' },
+      ],
+    },
+  },
   startingVillagers: 3,
   colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'],
   ages: {
     2: {
       name: 'Gehöft',
       cost: { food: 250, wood: 200, gold: 120, stone: 80 },
-      unlocks: 'Stall, Silo, Turm, Werkzeug, Schnelle Füße und Größere Körbe',
+      unlocks: 'Stall, Silo, Turm, Spielstil, Werkzeug, Schnelle Füße und Größere Körbe',
     },
     3: {
       name: 'Werkstadt',
@@ -36,7 +74,7 @@ const CONFIG = {
     4: {
       name: 'Burg',
       cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 },
-      unlocks: 'Rammböcke, Motivation und Waffen',
+      unlocks: 'Rammböcke, Motivation, Waffen und verbesserter Spielstil',
     },
     5: {
       name: 'Königreich',
