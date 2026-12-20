@@ -54,6 +54,7 @@ try {
     assert.strictEqual(client.attackRange || 0, def.attackRange || 0, 'Gebäudereichweite unterscheidet sich: ' + key);
     assert.strictEqual(client.attackDamage || 0, def.attackDamage || 0, 'Gebäudeschaden unterscheidet sich: ' + key);
     assert.strictEqual(!!client.walkable, !!def.walkable, 'Begehbarkeit unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.dropOff, !!def.dropOff, 'Ablage-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(!!client.foodField, !!def.foodField, 'Feld-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldRange || 0, def.fieldRange || 0, 'Windmühlen-Umkreis unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldBonus || 0, def.fieldBonus || 0, 'Windmühlen-Bonus unterscheidet sich: ' + key);
@@ -103,6 +104,50 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Definitionsabgleich: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function buildingEffectText');
+  const end = jsSource.indexOf('function updateSelInfo');
+  const api = new Function(jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { buildingEffectText, BUILDING_DEFS };')();
+  const windmill = api.buildingEffectText(api.BUILDING_DEFS[9]);
+  assert(windmill.includes('Nahrungs-Abgabe') && windmill.includes('+50 % Feld-Ernte'), 'Windmühlen-Ablage oder Feldbonus fehlt in der Auswahlinfo');
+  assert(!windmill.includes('NaN') && !windmill.includes('undefined'), 'Windmühlen-Ablage erzeugt ungültige Anzeigewerte');
+  const sawmill = api.buildingEffectText(api.BUILDING_DEFS[17]);
+  assert(sawmill.includes('Holz') && sawmill.includes('+50 % Abbau'), 'Sägewerk-Anzeige wurde verändert');
+  console.log('  ok - Windmühle zeigt Nahrungs-Ablage und Feldbonus ohne ungültige Werte');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Gebäude-Effekttexte: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawWell');
+  const end = jsSource.indexOf('function drawVillageBuilding');
+  const ctx = new Proxy({ calls: 0 }, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) {
+          if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Canvas-Koordinate in drawWell');
+        }
+        target.calls++;
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const draw = new Function('ctx', jsSource.slice(start, end) + '\nreturn drawWell;')(ctx);
+  draw({ id: 1, x: 100, y: 100 }, { w: 50, h: 50 }, '#e74c3c', 1000);
+  assert(ctx.calls > 40, 'Neue Brunnen-Grafik wird nicht vollständig gezeichnet');
+  console.log('  ok - Neue Brunnen-Grafik läuft ohne ungültige Canvas-Koordinaten');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Brunnen-Grafik: ' + e.message);
 }
 
 const fnStart = jsSource.indexOf('function decodeSnapshot');
@@ -795,7 +840,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawWell', 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

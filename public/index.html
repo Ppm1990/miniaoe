@@ -178,7 +178,7 @@ const BUILDING_DEFS = {
   6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, stage: 2, dropOff: true, cost: { wood: 120, stone: 40 } },
   7: { key: 'tower', name: 'Turm', w: 50, h: 50, maxHp: 650, stage: 2, cost: { wood: 100, stone: 80 }, attackRange: 190, attackDamage: 8 },
   8: { key: 'field', name: 'Feld', w: 70, h: 50, maxHp: 200, cost: { wood: 30 }, walkable: true, foodField: true },
-  9: { key: 'windmill', name: 'Windmühle', w: 60, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 40 }, fieldRange: 420, fieldBonus: 0.5 },
+  9: { key: 'windmill', name: 'Windmühle', w: 60, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 40 }, dropOff: true, dropOffResources: ['food'], fieldRange: 420, fieldBonus: 0.5, menuStatus: '🌾 +50 % Feld-Ernte · 📦 Nahrungs-Abgabe', hint: 'Verstärkt Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an.' },
   10: { key: 'house', name: 'Haus', w: 60, h: 50, maxHp: 400, cost: { wood: 40 }, unitCapBonus: 5 },
   11: { key: 'road', name: 'Weg', w: 40, h: 40, maxHp: 100, cost: { stone: 1 }, walkable: true, speedMultiplier: 1.75, menuStatus: '+75 % Tempo · ziehen baut Strecke', hint: 'Wege beschleunigen eigene und verbündete Einheiten um 75 %. Die Routenberechnung wählt automatisch den schnelleren Weg oder Grasweg. Ziehen baut eine ganze Strecke.' },
   12: { key: 'well', name: 'Brunnen', w: 50, h: 50, maxHp: 300, cost: { wood: 40, stone: 40 }, auraRange: 420, healPerSecond: 2, menuStatus: 'LP-Regeneration im Umkreis 420', hint: 'Eigene Einheiten im Umkreis von 420 regenerieren 2 LP pro Sekunde, aber erst 5 Sekunden nach dem letzten Schaden.' },
@@ -1039,13 +1039,13 @@ function toggleHelp() {
     </div>
     <h2>Tipps</h2>
     <ul>
-      <li>📦 <b>Lager ab Stufe 2:</b> Basis und Silo nehmen alles an. Das Sägewerk nimmt Holz, die Mine Stein und Eisen. Dorfbewohner wählen automatisch das nächstgelegene passende Lager.</li>
+      <li>📦 <b>Lager ab Stufe 2:</b> Basis und Silo nehmen alles an. Das Sägewerk nimmt Holz, die Mine Stein und Eisen, die Windmühle Nahrung. Dorfbewohner wählen automatisch das nächstgelegene passende Lager.</li>
       <li>🔨 <b>Reparieren:</b> Beschädigtes eigenes Gebäude auswählen und unten „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Schmiede macht Reparaturen im großen Umkreis schneller und günstiger.</li>
       <li>🛤️ <b>Mauern und Wege ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus.</li>
       <li>⭐ <b>Gebäude ausbauen:</b> Ein fertiges eigenes Gebäude auswählen und unten den goldenen Ausbau kaufen. Jedes Gebäude hat genau eine verständliche Verbesserung, zum Beispiel „Härterer Stahl“ in der Schmiede oder „Blütenpracht“ im Bienenstock.</li>
       <li>🤝 <b>Freundlicher Modus:</b> Der Host kann ihn in der Lobby einschalten. Dann bauen alle mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde.</li>
       <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock und Schafweide liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Denkmal gibt dauerhaft +10 Einheitenlimit.</li>
-      <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder im Umkreis von 420 um 50 %; ihr grüner Kreis zeigt den Umkreis.</li>
+      <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an; ihr grüner Kreis zeigt den Umkreis.</li>
       <li>🏠 <b>Haus:</b> Jedes fertige Haus erhöht das Einheitenlimit um 5, zusammen maximal um 50. Oben zeigt 👥 aktuelle Einheiten und Limit.</li>
       <li>🥷 <b>Ninja ab Stufe 3:</b> Nach der Ausbildung frei auf einem sichtbaren freien Punkt platzieren. Bewegung enthüllt ihn; im Stillstand ist er für Gegner unsichtbar und kann nicht angegriffen werden.</li>
       <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit vielen Dorf- und Funktionsgebäuden · 3 Werkstadt mit Werkstatt/Katapulten/Denkmal/Mauern · 4 Burg mit Rammböcken und verbessertem Spielstil · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
@@ -1677,7 +1677,7 @@ function updateButtons() {
       } else if (b.type === 9) {
         const info = document.createElement('div');
         info.className = 'hint';
-        info.textContent = '🌾 Felder im grünen Umkreis ernten 50 % schneller. Mehrere Windmühlen stapeln den Bonus nicht.';
+        info.textContent = '🌾 Felder im grünen Umkreis ernten 50 % schneller. 📦 Die Windmühle nimmt auch Nahrung als Ablage an. Mehrere Windmühlen stapeln den Bonus nicht.';
         bar.appendChild(info);
       } else if (b.type === 10) {
         const info = document.createElement('div');
@@ -1740,11 +1740,15 @@ function updateButtons() {
 
 function buildingEffectText(def) {
   if (def.key === 'monument') return `🗿 Dauerhaft +${def.unitCapBonus} Einheitenlimit, solange es steht · nur eines pro Spieler`;
-  if (def.dropOffResources) return `📦 Abgabe: ${def.dropOffResources.map((r) => ({ wood: 'Holz', stone: 'Stein', iron: 'Eisen' })[r] || r).join(' + ')} · +${Math.round(def.gatherBonus * 100)} % Abbau im Umkreis ${def.auraRange}`;
+  if (def.fieldRange) return `🌾 +50 % Feld-Ernte im Umkreis von ${def.fieldRange}${def.dropOffResources && def.dropOffResources.includes('food') ? ' · 📦 Nahrungs-Abgabe' : ''}`;
+  if (def.dropOffResources) {
+    const resources = def.dropOffResources.map((r) => ({ wood: 'Holz', food: 'Nahrung', stone: 'Stein', iron: 'Eisen' })[r] || r).join(' + ');
+    const bonus = def.gatherBonus ? ` · +${Math.round(def.gatherBonus * 100)} % Abbau im Umkreis ${def.auraRange}` : '';
+    return `📦 Abgabe: ${resources}${bonus}`;
+  }
   if (def.dropOff) return '📦 Rohstoff-Abgabe';
   if (def.attackRange) return `🏹 ${def.attackDamage} Schaden · ${def.attackRange} Reichweite · automatisch`;
   if (def.foodField) return '🌾 Dauerhafte Nahrung · rechtsklicken zum Ernten';
-  if (def.fieldRange) return `🌾 +50 % Feld-Ernte im Umkreis von ${def.fieldRange}`;
   if (def.healPerSecond) return `💧 +${def.healPerSecond} LP/s im Umkreis ${def.auraRange} · erst 5 s nach dem letzten Schaden`;
   if (def.passiveRate) return `${def.passiveResource === 'food' ? '🍎' : '📦'} +${Math.round(def.passiveRate * 60)} Nahrung pro Minute`;
   if (def.key === 'watchtower') return `👀 ${def.sightRange} Sicht · kein Angriff`;
@@ -3120,6 +3124,117 @@ function drawWindmill(b, def, color, now) {
   ctx.stroke();
 }
 
+function drawWell(b, def, color, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  const cx = b.x;
+  const cy = b.y + 5;
+  const rx = def.w * 0.43;
+  const ry = def.h * 0.22;
+  ctx.save();
+  ctx.fillStyle = 'rgba(38,50,56,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 15, rx * 1.15, ry * 0.75, 0, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#757575';
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 2;
+  ctx.fillRect(cx - rx, cy - 3, rx * 2, 15);
+  ctx.strokeRect(cx - rx, cy - 3, rx * 2, 15);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 12, rx, ry, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#9e9e9e';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 3, rx, ry, 0, 0, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#616161';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - rx, cy + 5);
+  ctx.lineTo(cx + rx, cy + 5);
+  for (const dx of [-0.55, 0, 0.55]) {
+    ctx.moveTo(cx + rx * dx, cy - 1);
+    ctx.lineTo(cx + rx * dx, cy + 15);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#26c6da';
+  ctx.strokeStyle = '#37474f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 3, rx * 0.68, ry * 0.62, 0, 0, 7);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#4fc3f7';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 2, rx * 0.52, ry * 0.42, 0, 0, 7);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx - 4, cy - 3, 4 + Math.sin(now / 350) * 0.8, 0.2, 2.4);
+  ctx.stroke();
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x + 7, y + 17);
+  ctx.lineTo(x + 7, y - 11);
+  ctx.moveTo(x + def.w - 7, y + 17);
+  ctx.lineTo(x + def.w - 7, y - 11);
+  ctx.moveTo(x + 5, y - 9);
+  ctx.lineTo(x + def.w - 5, y - 9);
+  ctx.stroke();
+  ctx.strokeStyle = '#d7ccc8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, y - 9);
+  ctx.lineTo(cx, cy + 1);
+  ctx.stroke();
+  ctx.fillStyle = '#8d6e63';
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy);
+  ctx.lineTo(cx + 5, cy);
+  ctx.lineTo(cx + 3, cy + 8);
+  ctx.lineTo(cx - 3, cy + 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#b0bec5';
+  ctx.fillRect(cx - 5, cy + 2, 10, 2);
+  ctx.fillStyle = '#8d6e63';
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 7);
+  ctx.lineTo(cx, y - 30);
+  ctx.lineTo(x + def.w + 5, y - 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx, y - 30);
+  ctx.lineTo(cx, y - 7);
+  for (let i = 1; i <= 3; i++) {
+    const t = i / 4;
+    ctx.moveTo(x - 5 + (cx - x + 5) * t, y - 7 - 23 * t);
+    ctx.lineTo(x + def.w + 5 - (x + def.w + 5 - cx) * t, y - 7 - 23 * t);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x - 3, y - 6);
+  ctx.lineTo(x + def.w + 3, y - 6);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawVillageBuilding(b, def, color, now) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
@@ -3132,29 +3247,7 @@ function drawVillageBuilding(b, def, color, now) {
     ctx.fillStyle = '#b0a08c';
     for (let i = 0; i < 4; i++) ctx.fillRect(x + 6 + nodeRand(b.id, i) * (def.w - 12), y + 6 + nodeRand(b.id, i + 10) * (def.h - 12), 5, 3);
   } else if (b.type === 12) {
-    ctx.fillStyle = '#757575';
-    ctx.beginPath();
-    ctx.arc(b.x, b.y + 5, def.w * 0.42, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = '#4fc3f7';
-    ctx.beginPath();
-    ctx.arc(b.x, b.y + 5, def.w * 0.28, 0, 7);
-    ctx.fill();
-    ctx.strokeStyle = '#6d4c41';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x + 7, y + 12);
-    ctx.lineTo(x + 7, y - 12);
-    ctx.moveTo(x + def.w - 7, y + 12);
-    ctx.lineTo(x + def.w - 7, y - 12);
-    ctx.stroke();
-    ctx.fillStyle = '#8d6e63';
-    ctx.beginPath();
-    ctx.moveTo(x - 4, y - 10);
-    ctx.lineTo(b.x, y - 28);
-    ctx.lineTo(x + def.w + 4, y - 10);
-    ctx.closePath();
-    ctx.fill();
+    drawWell(b, def, color, now);
   } else if (b.type === 13) {
     ctx.fillStyle = '#ffb300';
     ctx.fillRect(x + 4, y + 8, def.w - 8, def.h - 12);
