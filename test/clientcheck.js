@@ -32,7 +32,7 @@ const jsSource = m[1];
 try {
   const start = jsSource.indexOf('const UNIT_DEFS');
   const end = jsSource.indexOf('const INTERP_DELAY');
-  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, RES_DEFS, BUILD_HOTKEYS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, BUILDING_UPGRADE_DEFS, RES_DEFS, BUILD_HOTKEYS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
   for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
     const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Einheit fehlt: ' + key);
@@ -72,11 +72,14 @@ try {
     assert.strictEqual(!!client.unique, !!def.unique, 'Einzigartigkeit unterscheidet sich: ' + key);
     if (key === 'watchtower') assert.strictEqual(client.sightRange, def.sightRange, 'Sichtweite unterscheidet sich: ' + key);
   }
+  assert.deepStrictEqual(defs.BUILDING_UPGRADE_DEFS, CONFIG.buildingUpgrades, 'Gebäude-Ausbauten unterscheiden sich zwischen Client und Server');
+  assert.deepStrictEqual(Object.keys(defs.BUILDING_UPGRADE_DEFS).sort(), Object.keys(CONFIG.buildingTypes).sort(), 'Nicht jedes Gebäude hat genau einen Ausbau');
   for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
     const client = Object.values(defs.RES_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Ressource fehlt: ' + key);
     assert.strictEqual(client.radius, def.radius, 'Ressourcenradius unterscheidet sich: ' + key);
     assert.strictEqual(!!client.renewable, !!def.renewable, 'Erneuerbarkeit unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.lineClear, !!def.clearOnLineBuild, 'Strecken-Räumung unterscheidet sich: ' + key);
   }
   assert.strictEqual(Object.keys(defs.BUILD_HOTKEYS).length, 11);
   assert.strictEqual(defs.BUILD_HOTKEYS[11], 'N');
@@ -115,6 +118,7 @@ if (fnStart < 0 || fnEnd < 0) {
     const sample = {
       tick: 1,
       phase: 'playing',
+      friendly: true,
       mapSize: 2800,
       winner: null,
       endReason: '🏁 Testende',
@@ -125,7 +129,7 @@ if (fnStart < 0 || fnEnd < 0) {
       units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2], [6, 1, 8, 220, 220, 70, -1, 0, 0, 70, 0, 0, 1]],
       bombards: [[5, 500, 600, 55]],
       buildings: [
-        [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
+        [10, 1, 0, 400, 400, 1500, 1500, -1, [], null, 1],
         [11, 1, 1, 500, 500, 175, 700, 40, [[1, 50]], null],
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
         [13, 1, 6, 700, 700, 500, 500, -1, [], null],
@@ -139,6 +143,9 @@ if (fnStart < 0 || fnEnd < 0) {
     const site = snap.buildings.get(11);
     if (done.complete !== true) {
       throw new Error('fertiges Gebaeude muss complete=true haben (Regression: Ausbilden-Buttons waren dauerhaft deaktiviert)');
+    }
+    if (done.upgraded !== 1 || snap.friendly !== true) {
+      throw new Error('Gebäude-Ausbau oder freundlicher Modus wurde nicht dekodiert');
     }
     if (site.complete !== false || site.progress !== 40) {
       throw new Error('Baustelle muss complete=false mit progress=40 haben');
@@ -483,9 +490,16 @@ try {
   assert.strictEqual(sent[0].c.buildingType, 'road');
   assert.strictEqual(sent[0].c.points.length, 3);
   assert.deepStrictEqual(sent[0].c.ids, [1]);
-  assert.strictEqual(cancelled, 1);
+  assert.strictEqual(cancelled, 0, 'Baumodus wurde nach der Strecke beendet');
+  assert.strictEqual(mode.drag, null, 'Abgeschlossene Ziehbewegung wurde nicht zurückgesetzt');
+  api.beginLinePlacement({ x: 1200, y: 1000 });
+  api.updateLinePlacement({ x: 1240, y: 1000 });
+  api.finishLinePlacement();
+  assert.strictEqual(sent.length, 2, 'Nächste Strecke konnte nicht direkt gebaut werden');
+  assert.strictEqual(sent[1].c.points.length, 2);
+  assert.strictEqual(cancelled, 0);
   assert.strictEqual(errors.length, 0);
-  console.log('  ok - Drag-Strecke sendet einen geprüften buildMany-Gesamtauftrag');
+  console.log('  ok - Drag-Strecken bleiben aktiv und senden geprüfte buildMany-Gesamtaufträge');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Drag-Strecke: ' + e.message);
@@ -508,6 +522,26 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Reparatur-Button: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function addBuildingUpgradeButton');
+  const end = jsSource.indexOf('function addRepairButton');
+  const factory = new Function('me', 'canAfford', 'costHtml', 'document', 'send', 'sound', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn addBuildingUpgradeButton;');
+  const sent = [];
+  let button = null;
+  const addBuildingUpgradeButton = factory(() => ({ stage: 3, alive: true }), () => true, () => '', { createElement: () => ({ dataset: {} }) }, (msg) => sent.push(msg), { ready() {} });
+  addBuildingUpgradeButton({ appendChild: (btn) => { button = btn; } }, { id: 7, complete: true, upgraded: 0 }, { key: 'smithy' });
+  assert(button && button.innerHTML.includes('Härterer Stahl'), 'Schmiede-Ausbau fehlt');
+  button.onclick();
+  assert.strictEqual(sent[0].c.t, 'upgradeBuilding');
+  assert.strictEqual(sent[0].c.buildingId, 7);
+  console.log('  ok - Gebäude-Ausbau sendet upgradeBuilding für das ausgewählte Gebäude');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Gebäude-Ausbau: ' + e.message);
 }
 
 try {
@@ -572,6 +606,124 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Bündige Tor-Platzierung: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function placementValid');
+  const end = jsSource.indexOf('function tryPlaceAt');
+  const factory = new Function('curSnap', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn placementValid;');
+  const placementValid = factory({
+    mapSize: 2800,
+    buildings: new Map(),
+    resources: new Map([
+      [1, { type: 1, x: 1000, y: 1000 }],
+      [2, { type: 5, x: 1200, y: 1000 }],
+    ]),
+  });
+  assert.strictEqual(placementValid(1000, 1000, 11), false, 'Beerenbusch blockiert normalerweise');
+  assert.strictEqual(placementValid(1000, 1000, 11, true), true, 'Beerenbusch wurde nicht für die Streckenräumung freigegeben');
+  assert.strictEqual(placementValid(1200, 1000, 11, true), false, 'Dichter Wald wurde fälschlich abgeräumt');
+  console.log('  ok - Streckenbau räumt nur kleine Bäume/Büsche und lässt dichten Wald blockieren');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Strecken-Räumung: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function screenToWorld');
+  const end = jsSource.indexOf('function centerOnBase');
+  const factory = new Function('camera', 'viewW', 'viewH', 'curSnap', jsSource.slice(start, end) + '\nreturn { screenToWorld, zoomAt };');
+  const camera = { x: 1000, y: 1000, zoom: 1 };
+  const api = factory(camera, 800, 600, { mapSize: 4200 });
+  const before = api.screenToWorld(400, 300);
+  api.zoomAt(400, 300, 1.5);
+  const after = api.screenToWorld(400, 300);
+  assert.strictEqual(camera.zoom, 1.5);
+  assert(Math.abs(before.x - after.x) < 0.0001 && Math.abs(before.y - after.y) < 0.0001, 'Zoom verschiebt den Weltpunkt unter dem Cursor');
+  console.log('  ok - Zoom hält den Weltpunkt unter dem Cursor und kann während der Streckenvorschau neu rechnen');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Zoom: ' + e.message);
+}
+
+try {
+  const helperStart = jsSource.indexOf('function touchPointers');
+  const eventsStart = jsSource.indexOf("canvas.addEventListener('pointerdown'");
+  const eventsEnd = jsSource.indexOf("canvas.addEventListener('contextmenu'");
+  const handlers = { canvas: {}, window: {} };
+  const scope = {
+    canvas: { addEventListener: (type, fn) => { handlers.canvas[type] = fn; } },
+    window: { addEventListener: (type, fn) => { handlers.window[type] = fn; } },
+    gameScreen: 'playing',
+    requestWakeLock() {},
+    pointers: new Map(),
+    mousePos: null,
+    placementMode: { type: 11, drag: null },
+    deployMode: null,
+    isLineBuildType: (type) => type === 11,
+    screenToWorld: (sx, sy) => ({ x: (sx - scope.viewW / 2) / scope.camera.zoom + scope.camera.x, y: (sy - scope.viewH / 2) / scope.camera.zoom + scope.camera.y }),
+    camera: { x: 1000, y: 1000, zoom: 1 },
+    viewW: 800,
+    viewH: 600,
+    pinchGesture: null,
+    selectionDrag: null,
+    mouseDownInfo: null,
+    middleDrag: null,
+    commandMode: false,
+    barrageMode: false,
+    formationMode: null,
+    finishCount: 0,
+    beginCount: 0,
+    updateCount: 0,
+    clampCamera() {},
+    zoomAt(sx, sy, factor) { scope.camera.zoom *= factor; },
+    setCommandMode() {},
+    setBarrageMode() {},
+    issueRightClick() {},
+    tryDeployAt() {},
+    tryPlaceAt() {},
+    boxSelect() {},
+    clickSelect() {},
+    fireLongPress() {},
+  };
+  scope.beginLinePlacement = (w) => {
+    scope.beginCount++;
+    scope.placementMode.drag = { start: w, points: [w], pointerId: null };
+  };
+  scope.updateLinePlacement = (w) => {
+    scope.updateCount++;
+    scope.placementMode.drag.points = [scope.placementMode.drag.start, w];
+  };
+  scope.finishLinePlacement = () => {
+    scope.finishCount++;
+    scope.placementMode.drag = null;
+  };
+  const factory = new Function('scope', `with (scope) { ${jsSource.slice(helperStart, eventsStart) + jsSource.slice(eventsStart, eventsEnd)} }`);
+  factory(scope);
+  const event = (id, x, type = 'pointerdown') => ({ pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: 300, preventDefault() {} });
+  handlers.canvas.pointerdown(event(1, 400));
+  const drag = scope.placementMode.drag;
+  assert(drag && drag.pointerId === 1, 'Erster Finger startet die Strecke nicht');
+  handlers.canvas.pointerdown(event(2, 500));
+  assert(scope.pinchGesture, 'Zweiter Finger startet keinen Zoom');
+  handlers.window.pointermove(event(2, 600, 'pointermove'));
+  assert(scope.camera.zoom > 1.9, 'Zwei-Finger-Zoom verändert den Maßstab nicht');
+  assert(scope.placementMode.drag === drag && drag.points.length === 1, 'Zoom verwirft die begonnene Strecke');
+  handlers.window.pointerup(event(1, 400, 'pointerup'));
+  handlers.window.pointerup(event(2, 600, 'pointerup'));
+  assert(scope.finishCount === 0 && scope.placementMode.drag === drag, 'Zoom sendet oder verwirft die Strecke vorzeitig');
+  handlers.canvas.pointerdown(event(3, 400));
+  assert(scope.placementMode.drag === drag && drag.pointerId === 3 && scope.beginCount === 1, 'Strecke konnte nach dem Zoom nicht fortgesetzt werden');
+  handlers.window.pointermove(event(3, 440, 'pointermove'));
+  assert(scope.updateCount === 1, 'Fortsetzen aktualisiert die Streckenvorschau nicht');
+  handlers.window.pointerup(event(3, 440, 'pointerup'));
+  assert(scope.finishCount === 1 && scope.placementMode.drag === null, 'Fortgesetzte Strecke wurde nicht gesendet');
+  console.log('  ok - Touch-Zoom erhält die Strecke und lässt sie danach fortsetzen und senden');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Touch-Streckenzoom: ' + e.message);
 }
 
 try {
@@ -643,7 +795,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", 'function drawVillageBuilding', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

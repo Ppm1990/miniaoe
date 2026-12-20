@@ -7,9 +7,9 @@
 - **Funktionsgebäude haben genau eine klare Regel und einen großen, sichtbaren Umkreis.** Gleiche Boni stapeln nicht.
 - Kleine Schritte mit Tests und einer kurzen Probe mit den Kindern, bevor weitere Systeme dazukommen.
 - **Kein Markt, kein Handel und kein Tribute.**
-- **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays.
+- **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays. Ausgenommen ist der umgesetzte freundliche Koop-Modus.
 
-## Umgesetzt im Dorfbau-Update
+## Umgesetzt in den Dorf-Updates
 
 ### Reparieren und Schmiede
 
@@ -37,10 +37,19 @@
 - Bis zu 200 Segmente und ausreichend lange Bauwarteschlangen.
 - Neue Wege lösen eine neue Routenberechnung für bereits laufenden Aufträge aus.
 
+### Komfort- und Koop-Update
+
+- **Zoomen während des Streckenbaus:** Mausrad, Mittelklick und Zwei-Finger-Zoom bleiben aktiv; eine begonnene Strecke bleibt beim Touch-Zoom erhalten.
+- **Kleine Hindernisse:** Bäume und Beerenbüsche werden nach erfolgreicher Gesamtprüfung abgeräumt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin atomar.
+- **Direkt weiterbauen:** Nach jeder Strecke kann sofort die nächste gezogen werden, ohne das Gebäude erneut auszuwählen. Esc beendet den Modus.
+- **Ausbau für jedes Gebäude:** 21 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
+- **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gemeinsame Sicht, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
+
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
-- Passive Nahrung, Weg-Tempo, Reparaturkosten und Denkmal-Bonus in echten Partien beobachten.
+- Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
+- Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
 
 ## Optionale nächste Ideen
@@ -66,6 +75,6 @@
 ## Derzeit nicht geplant
 
 - Marktplatz, Ressourcenhandel und Tribute
-- Änderungen am Solo- und Mehrspieler-Komfort
+- Weitere Änderungen am Solo- und Mehrspieler-Komfort außer dem umgesetzten freundlichen Koop-Modus
 - Große Zivilisations- und Technologiebäume
 - Kampagnen und Szenario-Editor
