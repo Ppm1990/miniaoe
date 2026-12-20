@@ -68,12 +68,14 @@ function createApp(options = {}) {
       maxPlayers: config.maxPlayers,
       canStart: game.phase === 'lobby' && players.length >= config.minPlayers,
       canSolo: game.phase === 'lobby' && players.length === 1,
+      resourceModifiers: config.resourceModifiers,
       players: players.map((p) => ({
         id: p.id,
         name: p.name,
         color: p.color,
         connected: p.connected,
         alive: p.alive,
+        modifier: p.modifier || 'normal',
       })),
     };
   }
@@ -120,6 +122,14 @@ function createApp(options = {}) {
         if (game.phase !== 'lobby') {
           conn.send(JSON.stringify(Game.buildSnapshot(game, result.player.id)));
         }
+      } else if (msg.t === 'modifier') {
+        if (playerId == null || playerId !== hostId() || game.phase !== 'lobby') return;
+        const err = Game.setResourceModifier(game, Number(msg.playerId), msg.modifier);
+        if (err) {
+          send(conn, { t: 'error', msg: err });
+          return;
+        }
+        broadcastLobby();
       } else if (msg.t === 'start') {
         if (playerId == null || playerId !== hostId()) return;
         const err = Game.startGame(game, { solo: msg.solo === true });

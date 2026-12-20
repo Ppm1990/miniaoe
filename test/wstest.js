@@ -94,6 +94,24 @@ async function main() {
     assert.strictEqual(lobby.minPlayers, 2);
     console.log('  ok - WebSocket-Handshake, Join, Lobby-Broadcast mit Host');
 
+    const benId = lobby.players.find((p) => p.name === 'Ben').id;
+    const claraId = lobby.players.find((p) => p.name === 'Clara').id;
+    c2.send({ t: 'modifier', playerId: welcome.id, modifier: 'plus' });
+    await new Promise((r) => setTimeout(r, 250));
+    const afterForeignModifier = c1.messages.filter((m) => m.t === 'lobby').pop();
+    assert.strictEqual(afterForeignModifier.players.find((p) => p.id === welcome.id).modifier, 'normal', 'Nicht-Host konnte Startvorräte ändern');
+    c1.send({ t: 'modifier', playerId: benId, modifier: 'minus' });
+    c1.send({ t: 'modifier', playerId: claraId, modifier: 'plus' });
+    const modifiedLobby = await c1.waitFor(
+      (m) => m.t === 'lobby' && m.players.length === 3 && m.players.find((p) => p.id === benId).modifier === 'minus' && m.players.find((p) => p.id === claraId).modifier === 'plus'
+    );
+    assert.strictEqual(modifiedLobby.resourceModifiers.minus.factor, 0.75);
+    assert.strictEqual(modifiedLobby.resourceModifiers.plus.factor, 1.25);
+    c1.send({ t: 'modifier', playerId: benId, modifier: 'cheat' });
+    const modifierError = await c1.waitFor((m) => m.t === 'error' && m.msg.includes('Unbekannter'));
+    assert(modifierError, 'ungültiger Modifikator wurde nicht abgelehnt');
+    console.log('  ok - nur der Host vergibt Minus, Normal und Plus pro Spieler');
+
     c2.send({ t: 'start' });
     await new Promise((r) => setTimeout(r, 250));
     assert(!c2.messages.some((m) => m.t === 'state'), 'Nicht-Host konnte das Spiel starten');
@@ -103,6 +121,14 @@ async function main() {
     const benWelcome = await c2.waitFor((m) => m.t === 'welcome');
     const state = await c2.waitFor((m) => m.t === 'state' && m.phase === 'playing');
     assert.strictEqual(state.players.length, 3);
+    const benState = state.players.find((p) => p.id === benId);
+    const claraState = state.players.find((p) => p.id === claraId);
+    assert.strictEqual(benState.wood, 150);
+    assert.strictEqual(benState.gold, 75);
+    assert.strictEqual(benState.modifier, 'minus');
+    assert.strictEqual(claraState.wood, 250);
+    assert.strictEqual(claraState.gold, 125);
+    assert.strictEqual(claraState.modifier, 'plus');
     assert.strictEqual(state.units.length, 3);
     assert(state.units.every((u) => u[1] === benWelcome.id), 'fremde Einheiten im Nebel-Snapshot');
     assert(state.resources.length > 0, 'keine sichtbaren Ressourcen');
