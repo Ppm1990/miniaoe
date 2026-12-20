@@ -32,7 +32,7 @@ const jsSource = m[1];
 try {
   const start = jsSource.indexOf('const UNIT_DEFS');
   const end = jsSource.indexOf('const INTERP_DELAY');
-  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, RES_DEFS, BUILD_HOTKEYS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
   for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
     const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Einheit fehlt: ' + key);
@@ -40,6 +40,8 @@ try {
     assert.strictEqual(client.maxHp, def.hp, 'HP unterscheiden sich: ' + key);
     assert.strictEqual(client.stage || 1, def.stage || 1, 'Stufe unterscheidet sich: ' + key);
     assert.strictEqual(client.upgradeCost || 0, def.upgradeCost || 0, 'Einzelupgrade-Kosten unterscheiden sich: ' + key);
+    assert.strictEqual(!!client.deploy, !!def.deploy, 'Platzierungsart unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.stealth, !!def.stealth, 'Tarnung unterscheidet sich: ' + key);
   }
   for (const [key, def] of Object.entries(CONFIG.buildingTypes)) {
     const client = Object.values(defs.BUILDING_DEFS).find((d) => d.key === key);
@@ -51,7 +53,19 @@ try {
     assert.strictEqual(client.h, def.h, 'Gebäudehöhe unterscheidet sich: ' + key);
     assert.strictEqual(client.attackRange || 0, def.attackRange || 0, 'Gebäudereichweite unterscheidet sich: ' + key);
     assert.strictEqual(client.attackDamage || 0, def.attackDamage || 0, 'Gebäudeschaden unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.walkable, !!def.walkable, 'Begehbarkeit unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.foodField, !!def.foodField, 'Feld-Funktion unterscheidet sich: ' + key);
+    assert.strictEqual(client.fieldRange || 0, def.fieldRange || 0, 'Windmühlen-Umkreis unterscheidet sich: ' + key);
+    assert.strictEqual(client.fieldBonus || 0, def.fieldBonus || 0, 'Windmühlen-Bonus unterscheidet sich: ' + key);
+    assert.strictEqual(client.unitCapBonus || 0, def.unitCapBonus || 0, 'Haus-Limit unterscheidet sich: ' + key);
   }
+  for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
+    const client = Object.values(defs.RES_DEFS).find((d) => d.key === key);
+    assert(client, 'Client-Ressource fehlt: ' + key);
+    assert.strictEqual(client.radius, def.radius, 'Ressourcenradius unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.renewable, !!def.renewable, 'Erneuerbarkeit unterscheidet sich: ' + key);
+  }
+  assert.strictEqual(Object.keys(defs.BUILD_HOTKEYS).length, Object.keys(CONFIG.buildingTypes).length - 1);
   for (const stage of Object.keys(CONFIG.ages)) {
     assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
     assert.strictEqual(defs.AGE_DEFS[stage].name, CONFIG.ages[stage].name, 'Stufenname unterscheidet sich: ' + stage);
@@ -94,7 +108,7 @@ if (fnStart < 0 || fnEnd < 0) {
         { id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, specialization: 'defense', specializationLevel: 2, allianceId: 2, allianceName: 'B', alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } },
         { id: 2, name: 'B', color: '#000000', allianceId: 1, allianceName: 'A', alive: true, connected: true },
       ],
-      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2]],
+      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2], [6, 1, 8, 220, 220, 70, -1, 0, 0, 70, 0, 0, 1]],
       bombards: [[5, 500, 600, 55]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null],
@@ -139,6 +153,9 @@ if (fnStart < 0 || fnEnd < 0) {
     if (snap.units.get(3).type !== 6 || snap.units.get(4).type !== 7) {
       throw new Error('Berittener-Bogenschütze-/Lanzenträger-Dekodierung fehlerhaft');
     }
+    if (snap.units.get(6).type !== 8 || snap.units.get(6).hidden !== 1 || snap.units.get(1).hidden !== 0) {
+      throw new Error('Ninja-/Tarnungs-Dekodierung fehlerhaft');
+    }
     if (snap.buildings.get(14).type !== 7 || snap.buildings.get(14).maxHp !== 650) {
       throw new Error('Turm-Dekodierung fehlerhaft');
     }
@@ -164,25 +181,85 @@ try {
     'selectedUnits',
     'selectedBuilding',
     'myId',
+    'expandBottombarForSelection',
     'updateButtons',
     'updateSelInfo',
     jsSource.slice(start, end) + '\nreturn { clickSelect, selected: () => selectedUnits };'
   );
+  let expanded = false;
   const selection = factory(
     true,
     () => ({ kind: 'unit', entity: { id: 2, owner: 1 } }),
     new Set([1]),
     null,
     1,
+    () => { expanded = true; },
     () => {},
     () => {}
   );
   selection.clickSelect({ x: 10, y: 10 }, false);
   assert(selection.selected().has(1) && selection.selected().has(2), '➕ hat die bisherige Auswahl verworfen');
-  console.log('  ok - ➕-Auswahl erweitert die bestehende Auswahl');
+  assert(expanded, 'Befehlsfeld wurde bei Auswahl nicht wieder geöffnet');
+  console.log('  ok - ➕-Auswahl erweitert die Auswahl und öffnet das Befehlsfeld');
 } catch (e) {
   failed = true;
   console.error('  FAIL - ➕-Auswahl: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function keepBottombarInViewport');
+  const end = jsSource.indexOf('function updateTopbar');
+  const factory = new Function('document', 'window', 'bottombarDrag', 'selectedUnits', 'selectedBuilding', jsSource.slice(start, end) + '\nreturn { initBottombarToggle };');
+  const makeClassList = () => {
+    const classes = new Set();
+    return {
+      contains: (name) => classes.has(name),
+      toggle: (name, force) => {
+        if (force) classes.add(name);
+        else classes.delete(name);
+      },
+    };
+  };
+  const bar = {
+    style: {},
+    dataset: {},
+    offsetWidth: 600,
+    offsetHeight: 100,
+    classList: makeClassList(),
+    getBoundingClientRect: () => ({ left: 100, top: 300, width: 600, height: 100 }),
+  };
+  const toggle = {
+    handlers: {},
+    textContent: '',
+    addEventListener(name, fn) { this.handlers[name] = fn; },
+    setPointerCapture() {},
+    setAttribute() {},
+  };
+  const document = {
+    body: { classList: makeClassList() },
+    getElementById: (id) => id === 'bottombar' ? bar : toggle,
+  };
+  const window = { innerWidth: 1000, innerHeight: 800 };
+  const api = factory(document, window, null, new Set(), null);
+  api.initBottombarToggle();
+  const event = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, preventDefault() {} });
+  toggle.handlers.pointerdown(event(200, 300));
+  toggle.handlers.pointermove(event(300, 350));
+  toggle.handlers.pointerup(event(300, 350));
+  assert.strictEqual(bar.style.left, '200px', 'Befehlsfeld wurde horizontal nicht verschoben');
+  assert.strictEqual(bar.style.top, '350px', 'Befehlsfeld wurde vertikal nicht verschoben');
+  assert.strictEqual(bar.dataset.moved, 'true');
+  assert.strictEqual(bar.classList.contains('collapsed'), false, 'Ziehen hat das Feld unerwartet eingeklappt');
+  toggle.handlers.pointerdown(event(300, 350));
+  toggle.handlers.pointerup(event(300, 350));
+  assert.strictEqual(bar.classList.contains('collapsed'), true, 'Antippen klappt das Feld nicht mehr ein');
+  toggle.handlers.pointerdown(event(300, 350));
+  toggle.handlers.pointerup(event(300, 350));
+  assert.strictEqual(bar.classList.contains('collapsed'), false, 'Erneutes Antippen öffnet das Feld nicht');
+  console.log('  ok - Befehlsfeld lässt sich verschieben und per Griff ein-/ausklappen');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Befehlsfeld verschieben: ' + e.message);
 }
 
 try {
@@ -203,6 +280,7 @@ try {
     'pingAt',
     'sound',
     'myId',
+    'deployMode',
     jsSource.slice(start, end) + '\nreturn issueRightClick;'
   );
   const sent = [];
@@ -220,7 +298,8 @@ try {
     (msg) => sent.push(msg),
     () => {},
     { click() {}, place() {} },
-    1
+    1,
+    null
   );
   issue({ x: 500, y: 600 });
   assert.strictEqual(sent.length, 1);
@@ -237,7 +316,7 @@ try {
 try {
   const start = jsSource.indexOf('function issueRightClick');
   const end = jsSource.indexOf('function anyVillagerSelected');
-  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', jsSource.slice(start, end) + '\nreturn issueRightClick;');
+  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(start, end) + '\nreturn issueRightClick;');
   const sent = [];
   let cleared = 'nicht aufgerufen';
   const issue = factory(
@@ -254,7 +333,8 @@ try {
     (msg) => sent.push(msg),
     () => {},
     { click() {} },
-    1
+    1,
+    null
   );
   issue({ x: 500, y: 600 });
   assert.strictEqual(sent.length, 1);
@@ -270,38 +350,88 @@ try {
 }
 
 try {
+  const start = jsSource.indexOf('function issueRightClick');
+  const end = jsSource.indexOf('function anyVillagerSelected');
+  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(start, end) + '\nreturn issueRightClick;');
+  const sent = [];
+  const field = { id: 99, owner: 1, type: 8, complete: true, progress: -1 };
+  const issue = factory(
+    { units: new Map([[1, { id: 1, owner: 1, type: 0 }], [2, { id: 2, owner: 1, type: 1 }]]), buildings: new Map() },
+    'playing',
+    () => ({ alive: true }),
+    new Set([1, 2]),
+    null,
+    () => ({ kind: 'building', entity: field }),
+    null,
+    () => {},
+    false,
+    () => {},
+    (msg) => sent.push(msg),
+    () => {},
+    { click() {} },
+    1,
+    null
+  );
+  issue({ x: 500, y: 600 });
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].c.t, 'gather');
+  assert.strictEqual(sent[0].c.resourceId, 99);
+  assert.deepStrictEqual(sent[0].c.ids, [1], 'Feld-Befehl muss nur Dorfbewohner schicken');
+  console.log('  ok - Rechtsklick auf ein Feld schickt nur Dorfbewohner zur Ernte');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Feld-Befehl: ' + e.message);
+}
+
+try {
   const defsStart = jsSource.indexOf('const UNIT_DEFS');
   const defsEnd = jsSource.indexOf('const INTERP_DELAY');
   const start = jsSource.indexOf('function specializationForPlayer');
   const end = jsSource.indexOf('function addBaseDevelopmentButtons');
-  const factory = new Function('document', 'send', 'sound', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn addSpecializationButtons;');
+  const factory = new Function('document', 'send', 'sound', 'overlayEl', 'me', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { addSpecializationButtons, showSpecializationChoicePopup };');
   const sent = [];
-  const addSpecializationButtons = factory(
-    { createElement: () => ({ dataset: {} }) },
-    (msg) => sent.push(msg),
-    { ready() {} }
-  );
+  const choiceButtons = [];
+  const overlay = {
+    classList: { add() {}, remove() {} },
+    innerHTML: '',
+    querySelectorAll: (selector) => {
+      if (selector !== '[data-specialization-choice]') return [];
+      const keys = [...overlay.innerHTML.matchAll(/data-specialization-choice="([^"]+)"/g)].map((match) => match[1]);
+      return keys.map((key) => {
+        const btn = { dataset: { specializationChoice: key } };
+        choiceButtons.push(btn);
+        return btn;
+      });
+    },
+  };
+  const document = { createElement: () => ({ dataset: {} }), getElementById: () => ({}) };
+  const api = factory(document, (msg) => sent.push(msg), { ready() {} }, overlay, () => null);
   const buttons = [];
-  addSpecializationButtons({ appendChild: (btn) => buttons.push(btn) }, { stage: 2, alive: true, specialization: null });
-  const choices = buttons.filter((btn) => btn.dataset.specialization);
-  assert.strictEqual(choices.length, 3, 'Es werden nicht genau drei verständliche Spielstile angeboten');
-  assert(buttons[0].textContent.includes('einmal kostenlos'), 'Kindgerechter Hinweis zum Spielstil fehlt');
-  const attack = choices.find((btn) => btn.dataset.specialization === 'attack');
+  api.addSpecializationButtons({ appendChild: (btn) => buttons.push(btn) }, { stage: 2, alive: true, specialization: null });
+  const open = buttons.find((btn) => btn.dataset.specializationOpen);
+  assert(open, 'Button zum Öffnen des Spielstil-Pop-ups fehlt');
+  assert(buttons[0].textContent.includes('Stufe 4'), 'Hinweis auf die spätere Verbesserung fehlt');
+  api.showSpecializationChoicePopup({ stage: 2, alive: true, specialization: null });
+  assert.strictEqual(choiceButtons.length, 3, 'Pop-up bietet nicht genau drei Spielstile');
+  assert(overlay.innerHTML.includes('einmal kostenlos'), 'Kindgerechter Hinweis zum Spielstil fehlt');
+  const attack = choiceButtons.find((btn) => btn.dataset.specializationChoice === 'attack');
   attack.onclick();
   assert.strictEqual(sent[0].c.t, 'specialize');
   assert.strictEqual(sent[0].c.key, 'attack');
   const status = [];
-  addSpecializationButtons({ appendChild: (btn) => status.push(btn) }, { stage: 4, alive: true, specialization: 'attack', specializationLevel: 2 });
+  api.addSpecializationButtons({ appendChild: (btn) => status.push(btn) }, { stage: 4, alive: true, specialization: 'attack', specializationLevel: 2 });
   assert.strictEqual(status.length, 1, 'Nach der Wahl sollten nur noch Statusinformationen erscheinen');
   assert(status[0].textContent.includes('Stufe 2'), 'Verbesserter Spielstil wird nicht angezeigt');
   const late = [];
-  addSpecializationButtons({ appendChild: (btn) => late.push(btn) }, { stage: 4, alive: true, specialization: null });
+  api.addSpecializationButtons({ appendChild: (btn) => late.push(btn) }, { stage: 4, alive: true, specialization: null });
   assert(late[0].textContent.includes('direkt'), 'Späte Wahl erklärt die sofortige Stufe II nicht');
-  assert(late.find((btn) => btn.dataset.specialization === 'attack').innerHTML.includes('+35 % Schaden'), 'Späte Wahl zeigt noch die alten Stufe-I-Werte');
-  console.log('  ok - Drei Spielstile mit klarer Wahl, korrekter Spätwahl und späterer Statusanzeige');
+  choiceButtons.length = 0;
+  api.showSpecializationChoicePopup({ stage: 4, alive: true, specialization: null });
+  assert(overlay.innerHTML.includes('+35 % Schaden'), 'Späte Wahl zeigt noch die alten Stufe-I-Werte');
+  console.log('  ok - Spielstil-Pop-up mit drei Auswahlmöglichkeiten, korrekter Spätwahl und Statusanzeige');
 } catch (e) {
   failed = true;
-  console.error('  FAIL - Spielstil-Buttons: ' + e.message);
+  console.error('  FAIL - Spielstil-Pop-up: ' + e.message);
 }
 
 try {
@@ -334,12 +464,15 @@ try {
     () => {}
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 7);
-  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 10);
+  for (const name of ['Kaserne', 'Mauer', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
   assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
-  console.log('  ok - Gebäude-Menü enthält alle sieben Bauoptionen inklusive Turm');
+  assert(overlay.innerHTML.includes('dauerhafte Nahrung'), 'Feld-Funktion fehlt im Baumenü');
+  assert(overlay.innerHTML.includes('+50 % Feld-Ernte'), 'Windmühlen-Funktion fehlt im Baumenü');
+  assert(overlay.innerHTML.includes('+5 Einheitenlimit'), 'Haus-Funktion fehlt im Baumenü');
+  console.log('  ok - Gebäude-Menü enthält alle zehn Bauoptionen inklusive Feld, Windmühle und Haus');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -419,7 +552,7 @@ try {
   console.error('  FAIL - Stop-Button: ' + e.message);
 }
 
-for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnVillagerRally"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
+for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="resUnits"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnVillagerRally"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
   if (!html.includes(id)) {
     failed = true;
     console.error('  FAIL - HTML-Element fehlt: ' + id);
@@ -434,13 +567,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Turm, Spielstile, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, zehn Gebäude, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {
