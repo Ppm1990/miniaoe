@@ -12,8 +12,9 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Basis und Silo als Rohstofflager**: Dorfbewohner liefern automatisch beim nächstgelegenen fertigen Lager ab
 - Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte und Rammböcke
-- Basis, Kaserne, Stall, Werkstatt, Silo, Mauern und bündig baubare Tore
-- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze sowie Häuser mit Dächern, Fenstern und Details
+- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeiltürme, Mauern und bündig baubare Tore
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme sowie Häuser mit Dächern, Fenstern und Details
+- **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
 - **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene Tore sind passierbar, gegnerische Tore bleiben Hindernisse
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
@@ -86,8 +87,8 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | 🔔 | Alle eigenen Dorfbewohner zur Basis holen |
 | ↔️ / ▦ | Linie oder Block wählen, dann freien Zielpunkt für Formation und Richtung antippen |
 | 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
-| Q / E / R / T / Y / U | Aktionsbuttons auslösen |
-| G | Großes Menü mit allen sechs Gebäudeoptionen und Kosten |
+| Q / E / R / T / Y / U / I | Aktionsbuttons auslösen |
+| G | Großes Menü mit allen sieben Gebäudeoptionen und Kosten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -107,12 +108,12 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
 3. **Stufe 1** bietet die Kaserne mit Schwertkämpfern, Bogenschützen und Lanzenträgern. Lanzenträger verursachen Bonusschaden gegen Berittene.
-4. **Stufe 2 – Gehöft** schaltet Stall, Silo, berittene Bogenschützen, Werkzeug, Schnelle Füße und Größere Körbe frei.
+4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeilturm, berittene Bogenschützen, Werkzeug, Schnelle Füße und Größere Körbe frei.
 5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
 6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation und Waffen frei.
 7. **Stufe 5 – Königreich** schaltet Einzelaufrüstungen der Stufe III und goldene Rüstungen frei.
 8. Stufenaufstiege und globale Upgrades werden in der Basis gekauft. Alle Spieler erhalten eine Meldung wie „🎉 Hans ist jetzt in Stufe 2 (Gehöft) weiterentwickelt!“.
-9. Stehende Einheiten greifen sichtbare Feinde in Reichweite automatisch an. Katapulte feuern nach 🎯 **dauerhaft auf den Zielpunkt**, zeigen einen Zielkreis und feuern bis ⏹ oder ein neuer Befehl kommt.
+9. Stehende Einheiten und fertige Türme greifen Feinde in Reichweite automatisch an. Türme verschießen Pfeile; beim Auswählen erscheint ihr Reichweitenkreis. Katapulte feuern nach 🎯 **dauerhaft auf den Zielpunkt**, zeigen einen Zielkreis und feuern bis ⏹ oder ein neuer Befehl kommt.
 10. Wer seine Basis verliert, scheidet aus. Wer zuletzt eine Basis hat, gewinnt. Der Host kann die Partie außerdem jederzeit beenden.
 11. **Allein testen** startet mit genau einem Spieler in der Kartenmitte. Die Solo-Partie endet nicht sofort als Sieg; der Host kann sie wie jede andere Partie beenden oder neu starten.
 
@@ -130,7 +131,7 @@ Der Host wählt für jeden Spieler einzeln **Minus**, **Normal** oder **Plus**. 
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
 |---|---|---|
-| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Werkzeug, Schnelle Füße, Größere Körbe |
+| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Turm, Werkzeug, Schnelle Füße, Größere Körbe |
 | Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung, Einzel-II |
 | Stufe 4 – Burg | 500 Nahrung + 450 Holz + 300 Gold + 250 Stein + 140 Eisen | Rammböcke, Motivation, Waffen |
 | Stufe 5 – Königreich | 700 Nahrung + 600 Holz + 450 Gold + 350 Stein + 220 Eisen | Einzel-III und goldene Rüstungen |
@@ -173,11 +174,13 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Stall (ab Stufe 2) | 150 Holz + 50 Stein | 14 s | 800 | – | – | – |
 | Werkstatt (ab Stufe 3) | 200 Holz + 80 Stein + 50 Eisen | 16 s | 800 | – | – | – |
 | Silo (ab Stufe 2) | 120 Holz + 40 Stein | 10 s | 500 | – | – | – |
+| Turm (ab Stufe 2) | 100 Holz + 80 Stein | 12 s | 650 | 8 pro Pfeil | 190 | – |
 
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360
 - Rund 1100–1300 Ressourcenvorkommen auf der 4200×4200-Karte, darunter etwa 630–690 dichte Waldfelder; abhängig von Spielerzahl und Zufall
 - Max. 60 Einheiten pro Spieler, max. 5 Ausbildungsaufträge pro Gebäude
+- Turm: 8 Schaden alle 1,3 s bei 190 Reichweite; nur fertig gebaute Türme feuern
 - Alle Werte stehen zentral in `server/config.js`
 
 ## Abriss und Rückerstattung
@@ -202,7 +205,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Turmbau und automatische Turm-Pfeilangriffe, Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
