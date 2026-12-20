@@ -117,6 +117,16 @@ async function main() {
     assert(!c2.messages.some((m) => m.t === 'state'), 'Nicht-Host konnte das Spiel starten');
     console.log('  ok - nur der Host darf starten');
 
+    c1.send({ t: 'alliance', action: 'invite', targetId: benId });
+    const inviteLobby = await c2.waitFor((m) => m.t === 'lobby' && m.players.find((p) => p.id === benId).allianceInviteFrom === welcome.id);
+    assert(inviteLobby, 'Bündnisanfrage wurde nicht verbreitet');
+    c2.send({ t: 'alliance', action: 'accept' });
+    const alliedLobby = await c1.waitFor(
+      (m) => m.t === 'lobby' && m.players.find((p) => p.id === welcome.id).allianceId === benId && m.players.find((p) => p.id === benId).allianceId === welcome.id
+    );
+    assert(alliedLobby, 'gegenseitige Bündnisannahme fehlt im Lobby-Broadcast');
+    console.log('  ok - Bündnisanfrage und gegenseitige Annahme über WebSocket');
+
     c1.send({ t: 'start' });
     const benWelcome = await c2.waitFor((m) => m.t === 'welcome');
     const state = await c2.waitFor((m) => m.t === 'state' && m.phase === 'playing');
@@ -129,14 +139,18 @@ async function main() {
     assert.strictEqual(claraState.wood, 250);
     assert.strictEqual(claraState.gold, 125);
     assert.strictEqual(claraState.modifier, 'plus');
-    assert.strictEqual(state.units.length, 3);
-    assert(state.units.every((u) => u[1] === benWelcome.id), 'fremde Einheiten im Nebel-Snapshot');
+    assert.strictEqual(state.units.length, 6);
+    assert(state.units.every((u) => u[1] === benWelcome.id || u[1] === welcome.id), 'fremde Einheiten im Nebel-Snapshot');
+    assert(state.units.some((u) => u[1] === welcome.id), 'geteilte Sicht des Bündnisses fehlt');
+    assert(!state.units.some((u) => u[1] === claraId), 'Gegner ist trotz Nebel sichtbar');
+    assert.strictEqual(state.players.find((p) => p.id === welcome.id).allianceId, benId);
+    assert.strictEqual(state.players.find((p) => p.id === benId).allianceName, 'Anna');
     assert(state.resources.length > 0, 'keine sichtbaren Ressourcen');
     assert(state.fog && state.fog.data.length > 0, 'Nebel fehlt im WebSocket-Snapshot');
     assert(state.players[0].upgrades && state.players[0].upgrades.tools === false, 'Upgrades fehlen im Snapshot');
     assert.strictEqual(state.players[0].stage, 1, 'Startstufe fehlt im Snapshot');
     assert.strictEqual(state.players[0].upgrades.weapons, false);
-    console.log('  ok - Spielstart mit individuellen Nebel-Snapshots für alle Clients');
+    console.log('  ok - Spielstart mit individuellen Nebel-Snapshots und geteilter Bündnis-Sicht');
 
     const ownState = await c1.waitFor((m) => m.t === 'state' && m.phase === 'playing');
     const myUnits = ownState.units.filter((u) => u[1] === welcome.id);
@@ -208,10 +222,20 @@ async function main() {
     assert(ended.endReason && ended.endReason.includes('Anna'), 'Host-Beenden ohne Begründung');
     console.log('  ok - nur der Host darf beenden; Ende geht mit Begründung an alle');
 
+    const restartMessageCount = c2.messages.length;
     c1.send({ t: 'restart' });
-    const lobbyAgain = await c2.waitFor((m) => m.t === 'lobby' && m.phase === 'lobby');
+    const lobbyAgain = await c2.waitFor((m) => m.t === 'lobby' && m.phase === 'lobby' && c2.messages.indexOf(m) >= restartMessageCount);
     assert(lobbyAgain, 'kein Lobby-Broadcast nach Neustart mitten im Spiel');
-    console.log('  ok - Host kann mitten im Spiel neu starten (Zurück zur Lobby)');
+    assert.strictEqual(lobbyAgain.players.find((p) => p.name === 'Anna').allianceId, benId, 'Bündnis blieb nach Neustart nicht erhalten');
+    assert.strictEqual(lobbyAgain.players.find((p) => p.name === 'Ben').allianceId, welcome.id);
+    console.log('  ok - Host kann mitten im Spiel neu starten; Bündnis bleibt in der Lobby erhalten');
+    const leaveMessageCount = c1.messages.length;
+    c2.send({ t: 'alliance', action: 'leave' });
+    const leftLobby = await c1.waitFor(
+      (m) => m.t === 'lobby' && c1.messages.indexOf(m) >= leaveMessageCount && m.players.every((p) => !p.allianceId)
+    );
+    assert(leftLobby, 'Bündnis wurde nicht beidseitig gelöst');
+    console.log('  ok - Bündnis kann in der Lobby beidseitig gelöst werden');
   } finally {
     for (const c of clients) c.close();
     app.close();

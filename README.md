@@ -16,9 +16,11 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme sowie Häuser mit Dächern, Fenstern und Details
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
-- **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene Tore sind passierbar, gegnerische Tore bleiben Hindernisse
+- **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene und verbündete Tore sind passierbar, gegnerische Tore bleiben Hindernisse
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
 - **Fünf Entwicklungsstufen** von der Kaserne bis zum Königreich mit globalen Benachrichtigungen und schrittweisen Freischaltungen
+- **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – jeweils mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
+- **Bündnisse zu zweit**: gegenseitige Anfrage in der Lobby, gemeinsame Sicht, kein Friendly Fire, passierbare Tore und gemeinsamer Sieg; bleiben nach einem Neustart erhalten
 - **Einzelaufrüstungen in drei Stufen** für ausgewählte Kampfeinheiten oder Gruppen: Rüstung und Angriff gegen Gold, mit goldener Rüstung in Stufe III sowie Feuerbällen und besseren Pfeilspitzen
 - **Dorf-Entwicklungen** für Tempo, Traglast, Kampfausbildung, Motivation, Waffen und Werkzeug
 - **Glockenruf** holt alle Dorfbewohner zur Basis; **Linien- und Blockformationen** richten sich nach der Zielrichtung
@@ -108,13 +110,13 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald und bauen. Sie liefern bei der **nächstgelegenen fertigen Basis oder dem nächstgelegenen Silo** ab.
 3. **Stufe 1** bietet die Kaserne mit Schwertkämpfern, Bogenschützen und Lanzenträgern. Lanzenträger verursachen Bonusschaden gegen Berittene.
-4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeilturm, berittene Bogenschützen, Werkzeug, Schnelle Füße und Größere Körbe frei.
+4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeilturm, berittene Bogenschützen, den kostenlosen Spielstil, Werkzeug, Schnelle Füße und Größere Körbe frei.
 5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
-6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation und Waffen frei.
+6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation, Waffen und die automatische Verbesserung des gewählten Spielstils frei.
 7. **Stufe 5 – Königreich** schaltet Einzelaufrüstungen der Stufe III und goldene Rüstungen frei.
 8. Stufenaufstiege und globale Upgrades werden in der Basis gekauft. Alle Spieler erhalten eine Meldung wie „🎉 Hans ist jetzt in Stufe 2 (Gehöft) weiterentwickelt!“.
 9. Stehende Einheiten und fertige Türme greifen Feinde in Reichweite automatisch an. Türme verschießen Pfeile; beim Auswählen erscheint ihr Reichweitenkreis. Katapulte feuern nach 🎯 **dauerhaft auf den Zielpunkt**, zeigen einen Zielkreis und feuern bis ⏹ oder ein neuer Befehl kommt.
-10. Wer seine Basis verliert, scheidet aus. Wer zuletzt eine Basis hat, gewinnt. Der Host kann die Partie außerdem jederzeit beenden.
+10. Wer seine Basis verliert, scheidet aus. Der letzte Spieler **oder das letzte Bündnis** mit einer Basis gewinnt; bei einem Bündnis gewinnt auch ein bereits ausgeschiedener Partner gemeinsam. Der Host kann die Partie jederzeit beenden.
 11. **Allein testen** startet mit genau einem Spieler in der Kartenmitte. Die Solo-Partie endet nicht sofort als Sieg; der Host kann sie wie jede andere Partie beenden oder neu starten.
 
 ### Startvorräte in der Lobby
@@ -127,13 +129,30 @@ Der Host wählt für jeden Spieler einzeln **Minus**, **Normal** oder **Plus**. 
 | Normal (100 %) | 200 | 200 | 100 | 100 | 0 |
 | Plus (125 %) | 250 | 250 | 125 | 125 | 0 |
 
+### Spielstile: Qualität oder Quantität
+
+Ab Entwicklungsstufe 2 wählst du in deiner fertigen Basis **einmal kostenlos** einen Spielstil. Drei große Buttons erklären jeweils Vorteil und Nachteil; danach erscheint nur noch eine kurze Statuszeile. In Entwicklungsstufe 4 verbessert sich die Wahl automatisch auf Spielstil-Stufe II; wer erst dann wählt, startet direkt mit Stufe II. Alle Wirkungen gelten für **Einheiten**, nicht für Gebäude.
+
+| Spielstil | Stufe I | Stufe II ab Entwicklungsstufe 4 | Nachteil |
+|---|---|---|---|
+| 🛡️ **Defensive – Qualität** | +20 % maximale Lebensenergie | +35 % maximale Lebensenergie | −10 % Schaden |
+| ⚔️ **Angriff – Qualität** | +20 % Schaden | +35 % Schaden | −10 % maximale Lebensenergie |
+| 👥 **Masse – Quantität** | 25 % kürzere Ausbildungszeit, +15 Einheitenlimit | 45 % kürzere Ausbildungszeit, +30 Einheitenlimit | −10 % maximale Lebensenergie |
+
+### Bündnisse
+
+- In der Lobby fragst du einen freien Spieler an; **beide müssen zustimmen**. Ein Spieler kann nur ein Bündnis mit genau einem anderen Spieler haben. Zum Start wird mindestens ein Gegner oder ein anderes Bündnis benötigt.
+- Verbündete teilen ihre Sicht, können sich weder direkt noch automatisch oder durch Flächenschaden angreifen und können die Tore des Partners passieren.
+- **Rohstoffe, Einheiten und Gebäude bleiben jeweils eigen.** Es gibt keine gemeinsame Steuerung oder Ressourcenkasse.
+- Das letzte überlebende Bündnis gewinnt gemeinsam. Bündnisse bleiben nach einem Neustart in der Lobby erhalten und können dort von jedem Partner über **„Bündnis lösen“** beendet werden; der Spielstil wird für die neue Partie zurückgesetzt.
+
 ### Stufen- und Upgrade-Kosten
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
 |---|---|---|
-| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Turm, Werkzeug, Schnelle Füße, Größere Körbe |
+| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Turm, Spielstil, Werkzeug, Schnelle Füße, Größere Körbe |
 | Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Mauern, Tore, Kampfausbildung, Einzel-II |
-| Stufe 4 – Burg | 500 Nahrung + 450 Holz + 300 Gold + 250 Stein + 140 Eisen | Rammböcke, Motivation, Waffen |
+| Stufe 4 – Burg | 500 Nahrung + 450 Holz + 300 Gold + 250 Stein + 140 Eisen | Rammböcke, Motivation, Waffen, verbesserter Spielstil |
 | Stufe 5 – Königreich | 700 Nahrung + 600 Holz + 450 Gold + 350 Stein + 220 Eisen | Einzel-III und goldene Rüstungen |
 | 🔧 Werkzeug | 250 Holz + 150 Stein + 100 Gold | +50 % Sammelrate, ab Stufe 2 |
 | 👟 Schnelle Füße | 150 Nahrung + 80 Gold | +10 % Tempo, ab Stufe 2 |
@@ -179,7 +198,7 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360
 - Rund 1100–1300 Ressourcenvorkommen auf der 4200×4200-Karte, darunter etwa 630–690 dichte Waldfelder; abhängig von Spielerzahl und Zufall
-- Max. 60 Einheiten pro Spieler, max. 5 Ausbildungsaufträge pro Gebäude
+- Grundlimit: 60 Einheiten pro Spieler (Masse: +15 bzw. +30), max. 5 Ausbildungsaufträge pro Gebäude
 - Turm: 8 Schaden alle 1,3 s bei 190 Reichweite; nur fertig gebaute Türme feuern
 - Alle Werte stehen zentral in `server/config.js`
 
@@ -205,12 +224,12 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Turmbau und automatische Turm-Pfeilangriffe, Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem alle drei Spielstile mit Stufenverbesserung, Bündnisanfragen, Friendly-Fire-Schutz, gemeinsame Sicht und Team-Siege, Turmbau und automatische Turm-Pfeilangriffe, Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
 - Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte.
-- Gebäude werden über ein 40er-Raster umlaufen; das ist bewusst kein feines Pfadfinding für jede Einheit in Echtzeit. Eigene Tore sind passierbar. Dichter Wald ist kein Teil dieser Umgehung und muss gerodet oder manuell umfahren werden.
+- Gebäude werden über ein 40er-Raster umlaufen; das ist bewusst kein feines Pfadfinding für jede Einheit in Echtzeit. Eigene und verbündete Tore sind passierbar. Dichter Wald ist kein Teil dieser Umgehung und muss gerodet oder manuell umfahren werden.
 - Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; eine separate zwei-Klick-Richtungsauswahl gibt es nicht.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
 - Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
@@ -218,4 +237,4 @@ Getestet werden unter anderem Turmbau und automatische Turm-Pfeilangriffe, Start
 
 ## Ideen für spätere Erweiterungen
 
-Reparatur an Gebäuden, Bauernhöfe und Populationslimit, Teams, Bots, mehrere gleichzeitige Partien, Speicherstände/Replays und ein Karteneditor.
+Reparatur an Gebäuden, Bauernhöfe und Populationslimit, Bots, mehrere gleichzeitige Partien, Speicherstände/Replays und ein Karteneditor.

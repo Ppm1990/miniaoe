@@ -49,12 +49,12 @@ function computeFog(game, p) {
   }
   const sources = [];
   for (const u of game.units.values()) {
-    if (u.owner !== p.id || u.hp <= 0) continue;
+    if (!isFriendly(game, p.id, u.owner) || u.hp <= 0) continue;
     const def = game.config.unitTypes[u.type];
     sources.push({ x: u.x, y: u.y, range: def.sightRange || 190 });
   }
   for (const b of game.buildings.values()) {
-    if (b.owner !== p.id || b.hp <= 0) continue;
+    if (!isFriendly(game, p.id, b.owner) || b.hp <= 0) continue;
     const def = game.config.buildingTypes[b.type];
     sources.push({ x: b.x, y: b.y, range: def.sightRange || 200 });
   }
@@ -96,6 +96,31 @@ function modifierFor(game, player) {
   return modifiers[player.modifier] || modifiers.normal || { name: 'Normal', factor: 1 };
 }
 
+function specializationFor(game, player) {
+  const def = player && player.specialization && game.config.specializations && game.config.specializations[player.specialization];
+  if (!def) return null;
+  const level = player.stage >= def.masterStage ? def.levels.length : 1;
+  return { def, level, effects: def.levels[level - 1] };
+}
+
+function alliancePartner(game, player) {
+  if (!player || !player.allianceId) return null;
+  const partner = game.players.get(player.allianceId);
+  return partner && partner.allianceId === player.id ? partner : null;
+}
+
+function isFriendly(game, ownerA, ownerB) {
+  if (ownerA === ownerB) return true;
+  const player = game.players.get(ownerA);
+  const partner = alliancePartner(game, player);
+  return !!partner && partner.id === ownerB;
+}
+
+function allianceKey(game, player) {
+  const partner = alliancePartner(game, player);
+  return partner ? `alliance:${Math.min(player.id, partner.id)}:${Math.max(player.id, partner.id)}` : `player:${player.id}`;
+}
+
 function freshUpgrades() {
   return { tools: false, speed: false, carry: false, training: false, armor: false, weapons: false };
 }
@@ -105,13 +130,25 @@ function maxUnitHp(game, ownerId, type, armorLevel) {
   const owner = game.players.get(ownerId);
   const motivation = owner && owner.upgrades && owner.upgrades.armor ? 1.25 : 1;
   const individualPercent = 100 + game.config.unitUpgrades.armor.hpPerLevel * 100 * (armorLevel || 0);
-  return Math.round((def.hp * motivation * individualPercent) / 100);
+  const specialization = specializationFor(game, owner);
+  const styleHp = specialization ? specialization.effects.hpMultiplier : 1;
+  return Math.round((def.hp * motivation * individualPercent * styleHp) / 100);
 }
 
 function unitSpeed(game, ownerId, type) {
   const def = game.config.unitTypes[type];
   const owner = game.players.get(ownerId);
   return def.speed * (owner && owner.upgrades && owner.upgrades.speed ? 1.1 : 1);
+}
+
+function unitTrainTime(game, player, def) {
+  const specialization = specializationFor(game, player);
+  return def.trainTime * (specialization ? specialization.effects.trainTimeMultiplier : 1);
+}
+
+function maxUnitsForPlayer(game, player) {
+  const specialization = specializationFor(game, player);
+  return game.config.maxUnitsPerPlayer + (specialization ? specialization.effects.unitCapBonus : 0);
 }
 
 function refreshUnitHp(game, u, healDifference) {
@@ -165,6 +202,10 @@ function joinGame(game, rawName) {
     iron: 0,
     stage: 1,
     modifier: 'normal',
+    specialization: null,
+    allianceId: null,
+    allianceInviteFrom: null,
+    allianceRequestTo: null,
     alive: game.phase === 'lobby',
     connected: true,
     baseId: null,
@@ -187,6 +228,7 @@ function playerDisconnected(game, playerId) {
     const grace = Math.round((game.config.rejoinGraceMs || 120000) / 1000);
     addEvent(game, 0, `📴 ${p.name} ist offline – ${grace} s Zeit zum Wiederbeitritt (Seite neu laden, gleicher Name).`, p.id);
   } else if (game.phase === 'lobby') {
+    clearAllianceReferences(game, playerId);
     game.players.delete(playerId);
   }
 }
@@ -214,10 +256,28 @@ function checkWin(game) {
   if (game.phase !== 'playing') return;
   const alive = [...game.players.values()].filter((p) => p.alive);
   if (game.solo && alive.length > 0) return;
-  if (alive.length <= 1) {
+  const groups = new Map();
+  for (const p of alive) {
+    const key = allianceKey(game, p);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  if (groups.size <= 1) {
+    const survivors = groups.size === 1 ? [...groups.values()][0] : [];
+    const key = survivors.length > 0 ? allianceKey(game, survivors[0]) : null;
+    const members = survivors.length > 0 ? [...game.players.values()].filter((p) => allianceKey(game, p) === key) : [];
+    const winningAlive = members.filter((p) => p.alive);
     game.phase = 'gameover';
-    game.winner = alive.length === 1 ? { id: alive[0].id, name: alive[0].name, color: alive[0].color } : null;
-    if (game.winner) addEvent(game, 3, `🏆 ${game.winner.name} hat gewonnen!`, game.winner.id);
+    game.winner = members.length > 0
+      ? {
+          id: winningAlive[0].id,
+          ids: members.map((p) => p.id),
+          name: members.map((p) => p.name).join(' & '),
+          color: winningAlive[0].color,
+          alliance: members.length > 1,
+        }
+      : null;
+    if (game.winner) addEvent(game, 3, `🏆 ${game.winner.name} ${game.winner.alliance ? 'haben als Bündnis gewonnen' : 'hat gewonnen'}!`, game.winner.id);
     else addEvent(game, 3, '🤝 Unentschieden – alle Basen zerstört!');
   }
 }
@@ -242,6 +302,63 @@ function setResourceModifier(game, playerId, modifier) {
   return null;
 }
 
+function clearAllianceReferences(game, playerId) {
+  for (const p of game.players.values()) {
+    if (p.allianceId === playerId) p.allianceId = null;
+    if (p.allianceInviteFrom === playerId) p.allianceInviteFrom = null;
+    if (p.allianceRequestTo === playerId) p.allianceRequestTo = null;
+  }
+}
+
+function inviteAlliance(game, player, targetId) {
+  const target = game.players.get(Number(targetId));
+  if (!target || target.id === player.id) return 'Wähle einen anderen Spieler für das Bündnis.';
+  if (player.allianceId || target.allianceId) return 'Bündnisse sind nur zu zweit und ein Spieler kann nur ein Bündnis haben.';
+  if (player.allianceInviteFrom || player.allianceRequestTo) return 'Beantworte oder ziehe zuerst deine offene Bündnisanfrage zurück.';
+  if (target.allianceInviteFrom || target.allianceRequestTo) return `${target.name} hat bereits eine offene Bündnisanfrage.`;
+  player.allianceRequestTo = target.id;
+  target.allianceInviteFrom = player.id;
+  return null;
+}
+
+function respondAlliance(game, player, accept) {
+  const sender = game.players.get(player.allianceInviteFrom);
+  player.allianceInviteFrom = null;
+  if (!sender || sender.allianceRequestTo !== player.id) return 'Diese Bündnisanfrage ist nicht mehr gültig.';
+  sender.allianceRequestTo = null;
+  if (!accept) return null;
+  if (player.allianceId || sender.allianceId) return 'Einer der beiden Spieler ist bereits verbündet.';
+  player.allianceId = sender.id;
+  sender.allianceId = player.id;
+  return null;
+}
+
+function cancelAllianceInvite(game, player) {
+  const target = game.players.get(player.allianceRequestTo);
+  if (target && target.allianceInviteFrom === player.id) target.allianceInviteFrom = null;
+  player.allianceRequestTo = null;
+  return null;
+}
+
+function leaveAlliance(game, player) {
+  const partner = game.players.get(player.allianceId);
+  player.allianceId = null;
+  if (partner && partner.allianceId === player.id) partner.allianceId = null;
+  return null;
+}
+
+function handleAllianceCommand(game, playerId, msg) {
+  if (game.phase !== 'lobby') return 'Bündnisse können nur in der Lobby geändert werden.';
+  const player = game.players.get(playerId);
+  if (!player) return 'Spieler nicht gefunden.';
+  if (msg.action === 'invite') return inviteAlliance(game, player, msg.targetId);
+  if (msg.action === 'accept') return respondAlliance(game, player, true);
+  if (msg.action === 'decline') return respondAlliance(game, player, false);
+  if (msg.action === 'cancel') return cancelAllianceInvite(game, player);
+  if (msg.action === 'leave') return leaveAlliance(game, player);
+  return 'Unbekannte Bündnisaktion.';
+}
+
 function startGame(game, options = {}) {
   if (game.phase !== 'lobby') return 'Das Spiel läuft bereits.';
   const n = game.players.size;
@@ -251,6 +368,10 @@ function startGame(game, options = {}) {
   }
   if (n > game.config.maxPlayers) return `Maximal ${game.config.maxPlayers} Spieler.`;
   game.solo = options.solo === true || n === 1;
+  if (!game.solo) {
+    const groups = new Set([...game.players.values()].map((p) => allianceKey(game, p)));
+    if (groups.size < 2) return 'Ein Bündnis braucht mindestens einen gegnerischen Spieler oder ein anderes Bündnis.';
+  }
   game.units.clear();
   game.buildings.clear();
   game.resources.clear();
@@ -269,6 +390,9 @@ function startGame(game, options = {}) {
     p.stone = Math.floor((game.config.startingResources.stone || 0) * modifier.factor);
     p.iron = Math.floor((game.config.startingResources.iron || 0) * modifier.factor);
     p.stage = game.config.startingStage || 1;
+    p.specialization = null;
+    p.allianceInviteFrom = null;
+    p.allianceRequestTo = null;
     p.alive = true;
     p.baseId = null;
     p.lastBaseAlert = -10000;
@@ -289,13 +413,20 @@ function startGame(game, options = {}) {
   });
   generateResources(game, spawns);
   game.phase = 'playing';
+  for (const p of players) {
+    const partner = alliancePartner(game, p);
+    if (partner && p.id < partner.id) addEvent(game, 0, `🤝 ${p.name} und ${partner.name} sind verbündet – gemeinsame Sicht, kein Friendly Fire, gemeinsamer Sieg!`, 0);
+  }
   addEvent(game, 0, game.solo ? '▶ Solo-Test gestartet. Der Host kann die Partie jederzeit beenden oder neu starten.' : `▶ Das Spiel hat begonnen – ${n} Spieler. Viel Spaß!`);
   return null;
 }
 
 function resetToLobby(game) {
   for (const [id, p] of [...game.players.entries()]) {
-    if (!p.connected) game.players.delete(id);
+    if (!p.connected) {
+      clearAllianceReferences(game, id);
+      game.players.delete(id);
+    }
   }
   game.units.clear();
   game.buildings.clear();
@@ -316,6 +447,7 @@ function resetToLobby(game) {
     p.stone = 0;
     p.iron = 0;
     p.stage = 1;
+    p.specialization = null;
     p.upgrades = freshUpgrades();
     p.explored = null;
     p.fogCache = null;
@@ -498,7 +630,7 @@ function cmdAttack(game, p, c) {
   if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
   const target = game.units.get(c.targetId) || game.buildings.get(c.targetId);
   if (!target || target.hp <= 0) return 'Ziel nicht gefunden.';
-  if (target.owner === p.id) return 'Das ist ein eigenes Ziel.';
+  if (isFriendly(game, p.id, target.owner)) return 'Das ist ein eigenes oder verbündetes Ziel.';
   if (!canSeePoint(game, p, target.x, target.y)) return 'Das Ziel liegt außerhalb deines Sichtbereichs.';
   for (const u of units) {
     u.order = { type: 'attack', targetId: target.id, auto: false };
@@ -622,7 +754,8 @@ function cmdTrain(game, p, c) {
   const costErr = checkCost(p, udef.cost);
   if (costErr) return costErr;
   payCost(p, udef.cost);
-  b.queue.push({ type: c.unitType, timeLeft: udef.trainTime, total: udef.trainTime });
+  const trainTime = unitTrainTime(game, p, udef);
+  b.queue.push({ type: c.unitType, timeLeft: trainTime, total: trainTime });
   return null;
 }
 
@@ -725,6 +858,22 @@ function cmdUnitUpgrade(game, p, c) {
   return null;
 }
 
+function cmdSpecialize(game, p, c) {
+  const def = game.config.specializations && game.config.specializations[c.key];
+  if (!def || !def.levels) return 'Unbekannter Spielstil.';
+  if (p.stage < def.stage) return `${def.name} kannst du ab Stufe ${def.stage} wählen.`;
+  if (p.specialization) return 'Du hast deinen Spielstil bereits gewählt. Er verbessert sich automatisch in Stufe 4.';
+  const base = p.baseId ? game.buildings.get(p.baseId) : null;
+  if (!base || !base.complete) return 'Wähle den Spielstil in deiner fertigen Basis.';
+  p.specialization = c.key;
+  for (const u of game.units.values()) {
+    if (u.owner === p.id) refreshUnitHp(game, u, false);
+  }
+  const specialization = specializationFor(game, p);
+  addEvent(game, 3, `${def.icon} ${p.name} wählt ${def.name}: ${specialization.effects.text}!`, 0);
+  return null;
+}
+
 function cmdAdvance(game, p, c) {
   const stage = Number(c.stage);
   const def = game.config.ages[stage];
@@ -736,6 +885,13 @@ function cmdAdvance(game, p, c) {
   payCost(p, def.cost);
   p.stage = stage;
   addEvent(game, 3, `🎉 ${p.name} ist jetzt in Stufe ${stage} (${def.name}) weiterentwickelt! Freigeschaltet: ${def.unlocks}.`, 0);
+  const specialization = specializationFor(game, p);
+  if (specialization && stage === specialization.def.masterStage) {
+    for (const u of game.units.values()) {
+      if (u.owner === p.id) refreshUnitHp(game, u, false);
+    }
+    addEvent(game, 3, `${specialization.def.icon} ${p.name}s ${specialization.def.name} ist jetzt Stufe 2: ${specialization.effects.text}!`, 0);
+  }
   return null;
 }
 
@@ -770,6 +926,8 @@ function handleCommand(game, playerId, c) {
       return cmdUpgrade(game, p, c);
     case 'unitUpgrade':
       return cmdUnitUpgrade(game, p, c);
+    case 'specialize':
+      return cmdSpecialize(game, p, c);
     case 'advance':
       return cmdAdvance(game, p, c);
     default:
@@ -802,7 +960,7 @@ function findNearestEnemy(game, u, range) {
   let best = null;
   let bestD = range * range;
   for (const o of game.units.values()) {
-    if (o.owner === u.owner || o.hp <= 0) continue;
+    if (isFriendly(game, u.owner, o.owner) || o.hp <= 0) continue;
     const d = dist2(o.x, o.y, u.x, u.y);
     if (d < bestD) {
       bestD = d;
@@ -810,7 +968,7 @@ function findNearestEnemy(game, u, range) {
     }
   }
   for (const b of game.buildings.values()) {
-    if (b.owner === u.owner || b.hp <= 0) continue;
+    if (isFriendly(game, u.owner, b.owner) || b.hp <= 0) continue;
     const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
     const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
     const d = dist2(cx, cy, u.x, u.y);
@@ -871,7 +1029,9 @@ function modifiedDamage(game, u, dmg) {
   const training = u.type === 'villager' && owner && owner.upgrades && owner.upgrades.training ? 4 : 0;
   const weapons = owner && owner.upgrades && owner.upgrades.weapons ? 1.25 : 1;
   const individual = 1 + game.config.unitUpgrades.damage.damagePerLevel * (u.damageLevel || 0);
-  return (dmg + training) * weapons * individual;
+  const specialization = specializationFor(game, owner);
+  const styleDamage = specialization ? specialization.effects.damageMultiplier : 1;
+  return (dmg + training) * weapons * individual * styleDamage;
 }
 
 function dealAreaDamage(game, u, x, y, def) {
@@ -879,13 +1039,13 @@ function dealAreaDamage(game, u, x, y, def) {
   addFx(game, u.type === 'catapult' && u.damageLevel > 0 ? 5 : 0, u.x, u.y, x, y);
   addFx(game, 4, x, y, x, y);
   for (const target of game.units.values()) {
-    if (target.owner === u.owner || target.hp <= 0) continue;
+    if (isFriendly(game, u.owner, target.owner) || target.hp <= 0) continue;
     if (dist2(target.x, target.y, x, y) <= (radius + target.radius) * (radius + target.radius)) {
       damageTarget(game, target, modifiedDamage(game, u, def.splashDamage || def.attackDamage));
     }
   }
   for (const target of game.buildings.values()) {
-    if (target.owner === u.owner || target.hp <= 0) continue;
+    if (isFriendly(game, u.owner, target.owner) || target.hp <= 0) continue;
     const rect = { x: target.x - target.w / 2, y: target.y - target.h / 2, w: target.w, h: target.h };
     if (circleRectDist(x, y, rect) <= radius) {
       damageTarget(game, target, modifiedDamage(game, u, def.attackDamage + (def.siegeBonus || 0)));
@@ -894,6 +1054,7 @@ function dealAreaDamage(game, u, x, y, def) {
 }
 
 function dealDamage(game, u, target, def) {
+  if (isFriendly(game, u.owner, target.owner)) return;
   if (def.splashRadius) {
     dealAreaDamage(game, u, target.x, target.y, def);
     return;
@@ -920,7 +1081,7 @@ function updateTower(game, b, dt, def) {
 function updateAttackOrder(game, u, dt, def) {
   const order = u.order;
   const target = game.units.get(order.targetId) || game.buildings.get(order.targetId);
-  if (!target || target.hp <= 0) {
+  if (!target || target.hp <= 0 || isFriendly(game, u.owner, target.owner)) {
     u.order = { type: 'idle' };
     u.state = 0;
     return;
@@ -1306,7 +1467,7 @@ function planRoute(game, u) {
   const obstacles = [];
   let blocked = false;
   for (const b of game.buildings.values()) {
-    if (!b.complete || (b.owner === u.owner && b.type === 'gate')) continue;
+    if (!b.complete || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
     const rect = { x: b.x - b.w / 2 - margin, y: b.y - b.h / 2 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
     obstacles.push(rect);
     if (b.id !== targetBuildingId && !blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
@@ -1470,7 +1631,7 @@ function resolveCollisions(game) {
   }
   for (const u of units) {
     for (const b of buildings) {
-      if (b.type === 'gate' && b.owner === u.owner) continue;
+      if (b.type === 'gate' && isFriendly(game, u.owner, b.owner)) continue;
       pushOutOfRect(u, b);
     }
     for (const r of game.resources.values()) {
@@ -1552,7 +1713,7 @@ function tick(game, dt) {
     if (b.queue.length === 0) continue;
     const owner = game.players.get(b.owner);
     if (!owner || !owner.alive) continue;
-    if (countUnits(game, b.owner) >= game.config.maxUnitsPerPlayer) continue;
+    if (countUnits(game, b.owner) >= maxUnitsForPlayer(game, owner)) continue;
     const item = b.queue[0];
     item.timeLeft -= dt;
     if (item.timeLeft <= 0) {
@@ -1573,7 +1734,7 @@ function tick(game, dt) {
 function buildSnapshot(game, viewerId) {
   const viewer = viewerId == null ? null : game.players.get(viewerId);
   const fog = viewer && viewer.alive && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
-  const visibleToViewer = (entity) => !fog || entity.owner === viewer.id || fogAt(fog, entity.x, entity.y) === 2;
+  const visibleToViewer = (entity) => !fog || isFriendly(game, viewer.id, entity.owner) || fogAt(fog, entity.x, entity.y) === 2;
   return {
     t: 'state',
     tick: game.tick,
@@ -1582,22 +1743,33 @@ function buildSnapshot(game, viewerId) {
     mapSize: game.mapSize,
     winner: game.winner,
     endReason: game.endReason || null,
-    players: [...game.players.values()].map((p) => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      wood: Math.floor(p.wood),
-      food: Math.floor(p.food),
-      gold: Math.floor(p.gold),
-      stone: Math.floor(p.stone || 0),
-      iron: Math.floor(p.iron || 0),
-      stage: p.stage || 1,
-      modifier: p.modifier || 'normal',
-      modifierName: modifierFor(game, p).name,
-      alive: p.alive,
-      connected: p.connected,
-      upgrades: p.upgrades || {},
-    })),
+    players: [...game.players.values()].map((p) => {
+      const specialization = specializationFor(game, p);
+      const partner = alliancePartner(game, p);
+      return {
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        wood: Math.floor(p.wood),
+        food: Math.floor(p.food),
+        gold: Math.floor(p.gold),
+        stone: Math.floor(p.stone || 0),
+        iron: Math.floor(p.iron || 0),
+        stage: p.stage || 1,
+        modifier: p.modifier || 'normal',
+        modifierName: modifierFor(game, p).name,
+        specialization: p.specialization || null,
+        specializationName: specialization ? specialization.def.name : null,
+        specializationIcon: specialization ? specialization.def.icon : null,
+        specializationLevel: specialization ? specialization.level : 0,
+        specializationText: specialization ? specialization.effects.text : null,
+        allianceId: partner ? partner.id : null,
+        allianceName: partner ? partner.name : null,
+        alive: p.alive,
+        connected: p.connected,
+        upgrades: p.upgrades || {},
+      };
+    }),
     units: [...game.units.values()].filter(visibleToViewer).map((u) => [
       u.id,
       u.owner,
@@ -1615,7 +1787,7 @@ function buildSnapshot(game, viewerId) {
     bombards: [...game.units.values()]
       .filter(visibleToViewer)
       .map((u) => ({ u, order: finalOrder(u) }))
-      .filter(({ u, order }) => order.type === 'bombard' && (!fog || u.owner === viewer.id || fogAt(fog, order.x, order.y) === 2))
+      .filter(({ u, order }) => order.type === 'bombard' && (!fog || isFriendly(game, viewer.id, u.owner) || fogAt(fog, order.x, order.y) === 2))
       .map(({ u, order }) => [u.id, Math.round(order.x), Math.round(order.y), game.config.unitTypes[u.type].splashRadius]),
     buildings: [...game.buildings.values()].filter(visibleToViewer).map((b) => [
       b.id,
@@ -1649,6 +1821,7 @@ module.exports = {
   playerDisconnected,
   startGame,
   setResourceModifier,
+  handleAllianceCommand,
   resetToLobby,
   endGame,
   createUnit,

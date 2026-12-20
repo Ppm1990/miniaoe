@@ -32,7 +32,7 @@ const jsSource = m[1];
 try {
   const start = jsSource.indexOf('const UNIT_DEFS');
   const end = jsSource.indexOf('const INTERP_DELAY');
-  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS, UNIT_UPGRADE_DEFS };')();
+  const defs = new Function(jsSource.slice(start, end) + '\nreturn { UNIT_DEFS, BUILDING_DEFS, AGE_DEFS, UPGRADE_DEFS, SPECIALIZATION_DEFS, UNIT_UPGRADE_DEFS };')();
   for (const [key, def] of Object.entries(CONFIG.unitTypes)) {
     const client = Object.values(defs.UNIT_DEFS).find((d) => d.key === key);
     assert(client, 'Client-Einheit fehlt: ' + key);
@@ -55,18 +55,20 @@ try {
   for (const stage of Object.keys(CONFIG.ages)) {
     assert.deepStrictEqual(defs.AGE_DEFS[stage].cost, CONFIG.ages[stage].cost, 'Stufenkosten unterscheiden sich: ' + stage);
     assert.strictEqual(defs.AGE_DEFS[stage].name, CONFIG.ages[stage].name, 'Stufenname unterscheidet sich: ' + stage);
+    assert.strictEqual(defs.AGE_DEFS[stage].unlocks, CONFIG.ages[stage].unlocks, 'Stufenfreischaltungen unterscheiden sich: ' + stage);
   }
   for (const [key, def] of Object.entries(CONFIG.upgrades)) {
     assert.deepStrictEqual(defs.UPGRADE_DEFS[key].cost, def.cost, 'Upgrade-Kosten unterscheiden sich: ' + key);
     assert.strictEqual(defs.UPGRADE_DEFS[key].stage, def.stage, 'Upgrade-Stufe unterscheidet sich: ' + key);
   }
+  assert.deepStrictEqual(defs.SPECIALIZATION_DEFS, CONFIG.specializations, 'Spielstile unterscheiden sich zwischen Client und Server');
   assert.strictEqual(defs.UNIT_UPGRADE_DEFS.maxLevel, CONFIG.unitUpgrades.maxLevel);
   assert.deepStrictEqual(defs.UNIT_UPGRADE_DEFS.levelStages, CONFIG.unitUpgrades.levelStages);
   assert.deepStrictEqual(defs.UNIT_UPGRADE_DEFS.costSteps, CONFIG.unitUpgrades.costSteps);
   for (const track of ['armor', 'damage']) {
     assert.strictEqual(defs.UNIT_UPGRADE_DEFS[track].costMultiplier, CONFIG.unitUpgrades[track].costMultiplier);
   }
-  console.log('  ok - Client- und Server-Definitionen für Kosten, HP und Stufen sind synchron');
+  console.log('  ok - Client- und Server-Definitionen für Kosten, HP, Stufen und Spielstile sind synchron');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Definitionsabgleich: ' + e.message);
@@ -88,7 +90,10 @@ if (fnStart < 0 || fnEnd < 0) {
       mapSize: 2800,
       winner: null,
       endReason: '🏁 Testende',
-      players: [{ id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } }],
+      players: [
+        { id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, specialization: 'defense', specializationLevel: 2, allianceId: 2, allianceName: 'B', alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } },
+        { id: 2, name: 'B', color: '#000000', allianceId: 1, allianceName: 'A', alive: true, connected: true },
+      ],
       units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2]],
       bombards: [[5, 500, 600, 55]],
       buildings: [
@@ -112,6 +117,9 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.units.get(1).type !== 0 || snap.players.get(1).wood !== 5) {
       throw new Error('Einheiten-/Spieler-Dekodierung fehlerhaft');
+    }
+    if (snap.players.get(1).specialization !== 'defense' || snap.players.get(1).specializationLevel !== 2 || snap.players.get(1).allianceName !== 'B' || snap.players.get(2).allianceId !== 1) {
+      throw new Error('Spielstil-/Bündnis-Dekodierung fehlerhaft');
     }
     if (snap.buildings.get(12).complete !== true) {
       throw new Error('Mauer-Dekodierung fehlerhaft');
@@ -264,6 +272,41 @@ try {
 try {
   const defsStart = jsSource.indexOf('const UNIT_DEFS');
   const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function specializationForPlayer');
+  const end = jsSource.indexOf('function addBaseDevelopmentButtons');
+  const factory = new Function('document', 'send', 'sound', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn addSpecializationButtons;');
+  const sent = [];
+  const addSpecializationButtons = factory(
+    { createElement: () => ({ dataset: {} }) },
+    (msg) => sent.push(msg),
+    { ready() {} }
+  );
+  const buttons = [];
+  addSpecializationButtons({ appendChild: (btn) => buttons.push(btn) }, { stage: 2, alive: true, specialization: null });
+  const choices = buttons.filter((btn) => btn.dataset.specialization);
+  assert.strictEqual(choices.length, 3, 'Es werden nicht genau drei verständliche Spielstile angeboten');
+  assert(buttons[0].textContent.includes('einmal kostenlos'), 'Kindgerechter Hinweis zum Spielstil fehlt');
+  const attack = choices.find((btn) => btn.dataset.specialization === 'attack');
+  attack.onclick();
+  assert.strictEqual(sent[0].c.t, 'specialize');
+  assert.strictEqual(sent[0].c.key, 'attack');
+  const status = [];
+  addSpecializationButtons({ appendChild: (btn) => status.push(btn) }, { stage: 4, alive: true, specialization: 'attack', specializationLevel: 2 });
+  assert.strictEqual(status.length, 1, 'Nach der Wahl sollten nur noch Statusinformationen erscheinen');
+  assert(status[0].textContent.includes('Stufe 2'), 'Verbesserter Spielstil wird nicht angezeigt');
+  const late = [];
+  addSpecializationButtons({ appendChild: (btn) => late.push(btn) }, { stage: 4, alive: true, specialization: null });
+  assert(late[0].textContent.includes('direkt'), 'Späte Wahl erklärt die sofortige Stufe II nicht');
+  assert(late.find((btn) => btn.dataset.specialization === 'attack').innerHTML.includes('+35 % Schaden'), 'Späte Wahl zeigt noch die alten Stufe-I-Werte');
+  console.log('  ok - Drei Spielstile mit klarer Wahl, korrekter Spätwahl und späterer Statusanzeige');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Spielstil-Buttons: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
   const start = jsSource.indexOf('function showBuildMenu');
   const end = jsSource.indexOf('function addBuildMenuButton');
   const factory = new Function(
@@ -391,13 +434,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'data-modifier', "t: 'modifier'", 'modifierName']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Turm, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude-Menü, Turm, Spielstile, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {
