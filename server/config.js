@@ -15,6 +15,11 @@ const CONFIG = {
   fogEnabled: true,
   fogCellSize: 70,
   startingResources: { wood: 200, food: 200, gold: 100, stone: 100, iron: 0 },
+  resourceModifiers: {
+    minus: { name: '−25 %', factor: 0.75 },
+    normal: { name: 'Normal', factor: 1 },
+    plus: { name: '+25 %', factor: 1.25 },
+  },
   startingVillagers: 3,
   colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22'],
   ages: {

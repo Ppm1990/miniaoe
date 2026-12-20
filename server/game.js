@@ -91,6 +91,11 @@ function canSeePoint(game, p, x, y) {
   return fogAt(computeFog(game, p), x, y) === 2;
 }
 
+function modifierFor(game, player) {
+  const modifiers = game.config.resourceModifiers || {};
+  return modifiers[player.modifier] || modifiers.normal || { name: 'Normal', factor: 1 };
+}
+
 function freshUpgrades() {
   return { tools: false, speed: false, carry: false, training: false, armor: false, weapons: false };
 }
@@ -159,6 +164,7 @@ function joinGame(game, rawName) {
     stone: 0,
     iron: 0,
     stage: 1,
+    modifier: 'normal',
     alive: game.phase === 'lobby',
     connected: true,
     baseId: null,
@@ -227,6 +233,15 @@ function endGame(game, playerId) {
   return null;
 }
 
+function setResourceModifier(game, playerId, modifier) {
+  if (game.phase !== 'lobby') return 'Startvorräte können nur in der Lobby geändert werden.';
+  const player = game.players.get(playerId);
+  if (!player) return 'Spieler nicht gefunden.';
+  if (!game.config.resourceModifiers || !game.config.resourceModifiers[modifier]) return 'Unbekannter Startmodifikator.';
+  player.modifier = modifier;
+  return null;
+}
+
 function startGame(game, options = {}) {
   if (game.phase !== 'lobby') return 'Das Spiel läuft bereits.';
   const n = game.players.size;
@@ -247,11 +262,12 @@ function startGame(game, options = {}) {
   game.mapSize = game.config.mapSize;
   const players = [...game.players.values()];
   for (const p of players) {
-    p.wood = game.config.startingResources.wood;
-    p.food = game.config.startingResources.food;
-    p.gold = game.config.startingResources.gold;
-    p.stone = game.config.startingResources.stone || 0;
-    p.iron = game.config.startingResources.iron || 0;
+    const modifier = modifierFor(game, p);
+    p.wood = Math.floor(game.config.startingResources.wood * modifier.factor);
+    p.food = Math.floor(game.config.startingResources.food * modifier.factor);
+    p.gold = Math.floor(game.config.startingResources.gold * modifier.factor);
+    p.stone = Math.floor((game.config.startingResources.stone || 0) * modifier.factor);
+    p.iron = Math.floor((game.config.startingResources.iron || 0) * modifier.factor);
     p.stage = game.config.startingStage || 1;
     p.alive = true;
     p.baseId = null;
@@ -1562,6 +1578,8 @@ function buildSnapshot(game, viewerId) {
       stone: Math.floor(p.stone || 0),
       iron: Math.floor(p.iron || 0),
       stage: p.stage || 1,
+      modifier: p.modifier || 'normal',
+      modifierName: modifierFor(game, p).name,
       alive: p.alive,
       connected: p.connected,
       upgrades: p.upgrades || {},
@@ -1616,6 +1634,7 @@ module.exports = {
   joinGame,
   playerDisconnected,
   startGame,
+  setResourceModifier,
   resetToLobby,
   endGame,
   createUnit,

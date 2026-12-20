@@ -68,6 +68,27 @@ test('Lobby: 3 Spieler beitreten und Host startet', () => {
   assert(game.resources.size > 40, 'zu wenige Ressourcen: ' + game.resources.size);
 });
 
+test('Startmodifikatoren: Minus, Normal und Plus pro Spieler', () => {
+  const game = makeGame(3, { startingStage: 1 });
+  const [minus, normal, plus] = players(game);
+  for (const p of players(game)) assert.strictEqual(p.modifier, 'normal');
+  assert(Game.setResourceModifier(game, minus.id, 'cheat').includes('Unbekannter'));
+  assert.strictEqual(Game.setResourceModifier(game, minus.id, 'minus'), null);
+  assert.strictEqual(Game.setResourceModifier(game, plus.id, 'plus'), null);
+  assert.strictEqual(Game.startGame(game), null);
+  assert.deepStrictEqual([minus.wood, minus.food, minus.gold, minus.stone, minus.iron], [150, 150, 75, 75, 0]);
+  assert.deepStrictEqual([normal.wood, normal.food, normal.gold, normal.stone, normal.iron], [200, 200, 100, 100, 0]);
+  assert.deepStrictEqual([plus.wood, plus.food, plus.gold, plus.stone, plus.iron], [250, 250, 125, 125, 0]);
+  const snapshot = Game.buildSnapshot(game, minus.id);
+  assert.strictEqual(snapshot.players.find((p) => p.id === minus.id).modifierName, '−25 %');
+  assert.strictEqual(snapshot.players.find((p) => p.id === plus.id).modifierName, '+25 %');
+  assert(Game.setResourceModifier(game, minus.id, 'plus').includes('Lobby'));
+  assert.strictEqual(minus.wood, 150);
+  Game.resetToLobby(game);
+  assert.strictEqual(minus.modifier, 'minus');
+  assert.strictEqual(plus.modifier, 'plus');
+});
+
 test('Ressourcen: ergiebige Karte und große Traglast bei unverändertem Start', () => {
   const game = makeGame(2);
   assert.strictEqual(game.config.unitTypes.villager.gatherRate, 6);

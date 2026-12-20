@@ -62,9 +62,13 @@
   .bigbtn { width: 100%; padding: 14px; font-size: 19px; font-weight: 700; border-radius: 12px; border: none; background: var(--accent); color: #20260c; cursor: pointer; margin-top: 10px; font-family: inherit; }
   .bigbtn:disabled { opacity: .45; cursor: not-allowed; }
   #lobbyplayers { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
-  .pRow { display: flex; align-items: center; gap: 10px; background: #2a343d; padding: 8px 12px; border-radius: 10px; font-size: 16px; }
+  .pRow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: #2a343d; padding: 8px 12px; border-radius: 10px; font-size: 16px; }
   .pColor { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); flex-shrink: 0; }
-  .pHost { margin-left: auto; font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .pHost { margin-left: 0; font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .modifierControl { margin-left: auto; display: flex; align-items: center; }
+  .modifierSelect { min-height: 40px; max-width: 130px; padding: 6px 8px; border: 1px solid var(--edge); border-radius: 8px; background: #161d23; color: var(--text); font: inherit; font-size: 14px; touch-action: manipulation; }
+  .modifierBadge { font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .modifierHint { font-size: 13px !important; opacity: .75; }
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 14px; margin: 8px 0; align-items: center; }
   .keys b { background: #37474f; border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; text-align: center; font-weight: 600; white-space: nowrap; }
   #buildMenuGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
@@ -763,15 +767,24 @@ function onLobby(msg) {
   cameraInitialized = false;
   overlayEl.classList.remove('hidden');
   const isHost = msg.hostId === myId;
+  const modifiers = msg.resourceModifiers || { normal: { name: 'Normal', factor: 1 } };
+  const modifierHint = Object.entries(modifiers).map(([, def]) => `<b>${escapeHtml(def.name)}</b> = ${Math.round(def.factor * 100)} %`).join(' · ');
   const rows = msg.players
-    .map(
-      (p) =>
-        `<div class="pRow"><span class="pColor" style="background:${p.color}"></span><b>${escapeHtml(p.name)}</b>${p.id === myId ? ' (du)' : ''}${p.id === msg.hostId ? '<span class="pHost">👑 Host</span>' : ''}</div>`
-    )
+    .map((p) => {
+      const modifier = p.modifier || 'normal';
+      const modifierName = (modifiers[modifier] || modifiers.normal).name;
+      const control = isHost
+        ? `<select class="modifierSelect" data-modifier="${p.id}" aria-label="Startressourcen für ${escapeHtml(p.name)}">${Object.entries(modifiers)
+            .map(([key, def]) => `<option value="${key}" ${key === modifier ? 'selected' : ''}>${escapeHtml(def.name)}</option>`)
+            .join('')}</select>`
+        : `<span class="modifierBadge">${escapeHtml(modifierName)}</span>`;
+      return `<div class="pRow"><span class="pColor" style="background:${p.color}"></span><b>${escapeHtml(p.name)}</b>${p.id === myId ? ' (du)' : ''}${p.id === msg.hostId ? '<span class="pHost">👑 Host</span>' : ''}<span class="modifierControl">${control}</span></div>`;
+    })
     .join('');
   overlayEl.innerHTML = `<div class="card">
     <h1>Lobby</h1>
     <p>Spieler: <b>${msg.players.length}/${msg.maxPlayers}</b> · Zum Starten mindestens <b>${msg.minPlayers}</b></p>
+    <p class="modifierHint">Startressourcen: ${modifierHint}. Nur der Host kann die Auswahl pro Spieler ändern.</p>
     <div id="lobbyplayers">${rows}</div>
     ${
       isHost
@@ -791,6 +804,12 @@ function onLobby(msg) {
     </div>
     <p><b>Ziel:</b> Ressourcen zur Basis oder zum Silo bringen, Armee aufbauen, feindliche Basen zerstören. Letzter Spieler mit Basis gewinnt!</p>
   </div>`;
+  overlayEl.querySelectorAll('[data-modifier]').forEach((select) => {
+    select.onchange = () => {
+      send({ t: 'modifier', playerId: Number(select.dataset.modifier), modifier: select.value });
+      sound.click();
+    };
+  });
   const btnStart = document.getElementById('btnStart');
   if (btnStart) {
     btnStart.onclick = () => {
@@ -934,7 +953,8 @@ function updateTopbar() {
   document.getElementById('resStone').textContent = p.stone || 0;
   document.getElementById('resIron').textContent = p.iron || 0;
   const nameEl = document.getElementById('myname');
-  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + (curSnap.solo ? ' · Solo-Test' : '') + (p.alive ? '' : ' (zuschauend)');
+  const modifierSuffix = p.modifier && p.modifier !== 'normal' ? ` · ${p.modifierName || ''} Start` : '';
+  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
   const isHost = arr.length > 0 && arr[0].id === myId;

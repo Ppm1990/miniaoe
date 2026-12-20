@@ -5,6 +5,7 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 ## Features
 
 - **Multiplayer über lokales Netz**, Lobby mit Host, Start ab 2 Spielern; separater Host-Button **„Allein testen“** für eine Solo-Partie
+- **Startvorräte pro Spieler**: Der Host vergibt in der Lobby **Minus (75 %)**, **Normal (100 %)** oder **Plus (125 %)**
 - **Docker**: `docker compose up --build` genügt; Portainer-Repository-Deployment über `main`
 - **Node.js ohne externe Pakete**, WebSocket nach RFC 6455 selbst implementiert
 - **Single-File-Client** mit Canvas, ohne Build-Step und ohne externe Ressourcen
@@ -115,6 +116,16 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 10. Wer seine Basis verliert, scheidet aus. Wer zuletzt eine Basis hat, gewinnt. Der Host kann die Partie außerdem jederzeit beenden.
 11. **Allein testen** startet mit genau einem Spieler in der Kartenmitte. Die Solo-Partie endet nicht sofort als Sieg; der Host kann sie wie jede andere Partie beenden oder neu starten.
 
+### Startvorräte in der Lobby
+
+Der Host wählt für jeden Spieler einzeln **Minus**, **Normal** oder **Plus**. Die Auswahl wird an alle übertragen, ist nur in der Lobby änderbar und bleibt nach einem Neustart in der Lobby erhalten. Neue Spieler starten standardmäßig auf **Normal**.
+
+| Auswahl | Holz | Nahrung | Gold | Stein | Eisen |
+|---|---:|---:|---:|---:|---:|
+| Minus (75 %) | 150 | 150 | 75 | 75 | 0 |
+| Normal (100 %) | 200 | 200 | 100 | 100 | 0 |
+| Plus (125 %) | 250 | 250 | 125 | 125 | 0 |
+
 ### Stufen- und Upgrade-Kosten
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
@@ -191,7 +202,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Startmodifikatoren und Host-Rechte, Ressourcen und Silo-Abgabe, Traglast und Dorf-Upgrades, fünf Entwicklungsstufen, Einzelupgrades in drei Stufen und gemischte Gruppen, Feuerbälle, Glockenruf, Linien-/Blockformationen, dauerhafte Beschussziele, 4200er-Karten mit zufälligen Startplätzen, Waldblockade/Rodung, Gebäude-Umgehung und Tore, Bau-Warteschlangen und Abriss, Solo-Start ohne Sofortsieg, Nebel-Snapshots, Host-Beenden, Disconnect/Rejoin, große WebSocket-Frames sowie Client-Syntax, Upgrade- und Formationsbuttons, das Gebäude-Menü und den HTTP-Wake-Lock-Fallback.
 
 ## Bewusste Vereinfachungen
 
