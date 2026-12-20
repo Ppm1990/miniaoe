@@ -7,7 +7,7 @@
 - **Funktionsgebäude haben genau eine klare Regel und einen großen, sichtbaren Umkreis.** Gleiche Boni stapeln nicht.
 - Kleine Schritte mit Tests und einer kurzen Probe mit den Kindern, bevor weitere Systeme dazukommen.
 - **Kein Markt, kein Handel und kein Tribute.**
-- **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays.
+- **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays. Ausgenommen ist der unten vorgesehene freundliche Koop-Modus.
 
 ## Umgesetzt im Dorfbau-Update
 
@@ -45,6 +45,22 @@
 
 ## Optionale nächste Ideen
 
+### Komfort beim Bau von Mauern und Wegen
+
+- **Zoomen während des Streckenbaus:** Auch nach dem Start des Ziehens zoomen können, ohne die begonnene Strecke oder Vorschau zu verlieren.
+- **Kleine Hindernisse behandeln:** Ein einzelner Busch oder ein anderes kleines Hindernis soll nicht mehr die gesamte Strecke unbrauchbar machen. Die konkrete Ausweich- oder Freiräumregel wird vor der Umsetzung festgelegt.
+- **Direkt die nächste Strecke ziehen:** Nach dem Bauen von beispielsweise fünf Segmenten sofort die nächsten fünf ziehen können, ohne das Gebäude erneut auswählen zu müssen.
+
+### Weiterentwicklungen für alle Gebäude
+
+- Für jedes Gebäude eine klar verständliche Weiterentwicklung mit genau einer sichtbaren Funktion vorsehen, beispielsweise **„Härterer Stahl“ (+10 %) in der Schmiede** und einen passenden Ausbau für den Bienenstock.
+- Kosten, Freischaltung und den genauen Wirkungsbereich der Schmiede-Verbesserung vor der Umsetzung festlegen. Keine große Technologieübersicht und keine zusätzlichen Währungen.
+
+### Freundlicher Koop-Modus
+
+- Alle Spieler spielen zusammen **ohne Beschuss und ohne PvP**, mit gemeinsamer Sicht und ohne Friendly Fire.
+- Vor der Umsetzung festlegen, ob es optionale computergesteuerte Gegner gibt und wie der gemeinsame Sieg aussieht.
+
 ### Sichtbare Feld-Verbesserung
 
 - Eine optionale Aufwertung mit deutlich erkennbarem Wechsel der Feldgrafik.
@@ -66,6 +82,6 @@
 ## Derzeit nicht geplant
 
 - Marktplatz, Ressourcenhandel und Tribute
-- Änderungen am Solo- und Mehrspieler-Komfort
+- Weitere Änderungen am Solo- und Mehrspieler-Komfort außer dem vorgesehenen freundlichen Koop-Modus
 - Große Zivilisations- und Technologiebäume
 - Kampagnen und Szenario-Editor
