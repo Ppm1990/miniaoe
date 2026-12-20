@@ -54,6 +54,17 @@
 
 ## Optionale nächste Ideen
 
+### Brunnen-Grafik
+
+- Den Brunnen gestalterisch überarbeiten und besser an die übrigen Gebäude-Vektorgrafiken angleichen.
+- Die Grafik soll auf einen Blick als Brunnen erkennbar bleiben; Heilfunktion und Radius bleiben unverändert.
+
+### Weitere Rohstoffablagen
+
+- Die dezentrale Rohstoffabgabe an Sägewerken, Minen, Mühlen und weiteren passenden Gebäuden erweitern.
+- Sägewerk und Mine nehmen bereits Holz beziehungsweise Stein/Eisen an. Als nächste sinnvolle Ergänzung ist insbesondere die Windmühle für Nahrung aus Feldern vorzusehen; weitere Zuordnungen vor der Umsetzung festlegen.
+- Bestehende Rohstoffe und die automatische Auswahl des nächstgelegenen passenden Lagers weiterverwenden, ohne neue Verwaltungsfenster.
+
 ### Sichtbare Feld-Verbesserung
 
 - Eine optionale Aufwertung mit deutlich erkennbarem Wechsel der Feldgrafik.
