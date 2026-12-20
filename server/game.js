@@ -4,7 +4,7 @@ const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources } = require('./mapgen');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
@@ -19,6 +19,7 @@ function createGame(config) {
     nextId: 1,
     nextPlayerId: 1,
     tick: 0,
+    roadVersion: 0,
     mapSize: config.mapSize,
     winner: null,
     endReason: null,
@@ -157,12 +158,14 @@ function unitTrainTime(game, player, def) {
 function maxUnitsForPlayer(game, player) {
   const specialization = specializationFor(game, player);
   let houseBonus = 0;
+  let monumentBonus = 0;
   for (const b of game.buildings.values()) {
-    if (b.owner !== player.id || !b.complete || b.type !== 'house') continue;
-    houseBonus += game.config.buildingTypes.house.unitCapBonus || 0;
+    if (b.owner !== player.id || !b.complete) continue;
+    if (b.type === 'house') houseBonus += game.config.buildingTypes.house.unitCapBonus || 0;
+    if (b.type === 'monument' && monumentBonus === 0) monumentBonus = game.config.monumentUnitCapBonus || game.config.buildingTypes.monument.unitCapBonus || 10;
   }
   houseBonus = Math.min(houseBonus, game.config.maxHouseUnitCapBonus || 50);
-  return game.config.maxUnitsPerPlayer + (specialization ? specialization.effects.unitCapBonus : 0) + houseBonus;
+  return game.config.maxUnitsPerPlayer + (specialization ? specialization.effects.unitCapBonus : 0) + houseBonus + monumentBonus;
 }
 
 function refreshUnitHp(game, u, healDifference) {
@@ -258,6 +261,7 @@ function eliminatePlayer(game, p, reason) {
   }
   for (const b of [...game.buildings.values()]) {
     if (b.owner === p.id) {
+      if (b.type === 'road') game.roadVersion = (game.roadVersion || 0) + 1;
       game.buildings.delete(b.id);
       game.resources.delete(b.id);
       addFx(game, 2, b.x, b.y, b.x, b.y);
@@ -493,6 +497,8 @@ function createUnit(game, owner, type, x, y) {
     retargetIn: rand(game) * 0.5,
     hidden: !!def.stealth,
     lastHarvestFxTick: -1000,
+    lastDamagedTick: -1000,
+    lastRepairFxTick: -1000,
   };
   game.units.set(u.id, u);
   if (ownerPl) ownerPl.fogCache = null;
@@ -534,6 +540,7 @@ function createBuilding(game, owner, type, x, y, complete) {
     cooldown: 0,
   };
   game.buildings.set(b.id, b);
+  if (complete && type === 'road') game.roadVersion = (game.roadVersion || 0) + 1;
   if (complete && def.foodField) createFieldResource(game, b);
   const ownerPlayer = game.players.get(owner);
   if (ownerPlayer) ownerPlayer.fogCache = null;
@@ -711,7 +718,7 @@ function validatePlacement(game, type, x, y) {
   if (x - hw < 10 || y - hh < 10 || x + hw > game.mapSize - 10 || y + hh > game.mapSize - 10) {
     return 'Nicht genug Platz am Kartenrand.';
   }
-  const pad = type === 'wall' || type === 'gate' ? 0 : 8;
+  const pad = type === 'wall' || type === 'gate' || type === 'road' ? 0 : 8;
   const rect = { x: x - hw - pad, y: y - hh - pad, w: def.w + 2 * pad, h: def.h + 2 * pad };
   for (const b of game.buildings.values()) {
     if (rectsOverlap(rect, { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })) {
@@ -732,6 +739,7 @@ function validateDeployment(game, player, type, x, y) {
   }
   if (!canSeePoint(game, player, x, y)) return 'Der Ninja kann nur im eigenen Sichtbereich platziert werden.';
   for (const b of game.buildings.values()) {
+    if (game.config.buildingTypes[b.type].walkable) continue;
     const rect = { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h };
     if (circleRectDist(x, y, rect) < def.radius + 4) return 'Auf einem Gebäude ist kein Platz.';
   }
@@ -748,11 +756,22 @@ function validateDeployment(game, player, type, x, y) {
   return null;
 }
 
+function validateUniqueBuilding(game, p, type) {
+  const def = game.config.buildingTypes[type];
+  if (!def.unique) return null;
+  for (const b of game.buildings.values()) {
+    if (b.owner === p.id && b.type === type) return `Es kann nur ein ${def.name} pro Spieler geben.`;
+  }
+  return null;
+}
+
 function cmdBuild(game, p, c) {
   const type = c.buildingType;
   const def = game.config.buildingTypes[type];
   if (!def || type === 'base' || !def.cost) return 'Dieses Gebäude kann nicht gebaut werden.';
   if (def.stage && p.stage < def.stage) return `${def.name} erfordert Stufe ${def.stage}.`;
+  const uniqueErr = validateUniqueBuilding(game, p, type);
+  if (uniqueErr) return uniqueErr;
   const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
   if (builders.length === 0) return 'Wähle zuerst Dorfbewohner zum Bauen aus.';
   const costErr = checkCost(p, def.cost);
@@ -766,6 +785,59 @@ function cmdBuild(game, p, c) {
   if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut: ${def.name}.`, p.id);
   for (const u of builders) {
     enqueueBuild(u, site.id);
+    planRoute(game, u);
+  }
+  return null;
+}
+
+function cmdBuildMany(game, p, c) {
+  const type = c.buildingType;
+  const def = game.config.buildingTypes[type];
+  if (!def || (type !== 'wall' && type !== 'road')) return 'Nur Mauern und Wege können als Strecke gebaut werden.';
+  if (def.stage && p.stage < def.stage) return `${def.name} erfordert Stufe ${def.stage}.`;
+  const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
+  if (builders.length === 0) return 'Wähle zuerst Dorfbewohner zum Bauen aus.';
+  if (!Array.isArray(c.points) || c.points.length === 0 || c.points.length > 200) return 'Die Baustrecke muss zwischen 1 und 200 Segmente haben.';
+  const points = [];
+  const planned = [];
+  for (const raw of c.points) {
+    const x = Math.round((Number(raw && raw.x) || 0) / 40) * 40;
+    const y = Math.round((Number(raw && raw.y) || 0) / 40) * 40;
+    const posErr = validatePlacement(game, type, x, y);
+    if (posErr) return posErr;
+    const rect = { x: x - def.w / 2, y: y - def.h / 2, w: def.w, h: def.h };
+    if (planned.some((other) => rectsOverlap(rect, other))) return 'Die Baustrecke enthält doppelte oder überlappende Segmente.';
+    planned.push(rect);
+    points.push({ x, y });
+  }
+  const totalCost = {};
+  for (const [resource, amount] of Object.entries(def.cost)) totalCost[resource] = amount * points.length;
+  const costErr = checkCost(p, totalCost);
+  if (costErr) return costErr;
+  payCost(p, totalCost);
+  const sites = points.map((point) => createBuilding(game, p.id, type, point.x, point.y, false));
+  sites.forEach((site, index) => enqueueBuild(builders[index % builders.length], site.id));
+  for (const u of builders) planRoute(game, u);
+  addEvent(game, 0, `🔨 ${p.name} baut ${points.length} ${def.name}-Segmente.`, p.id);
+  return null;
+}
+
+function cmdRepair(game, p, c) {
+  const building = game.buildings.get(c.buildingId);
+  if (!building || building.owner !== p.id) return 'Gebäude nicht gefunden.';
+  if (!building.complete) return 'Baustellen werden mit Bauhilfe fertiggestellt.';
+  if (building.hp >= building.maxHp) return 'Das Gebäude ist bereits vollständig repariert.';
+  let builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
+  if (!Array.isArray(c.ids) || c.ids.length === 0) {
+    builders = [...game.units.values()]
+      .filter((u) => u.owner === p.id && u.type === 'villager' && u.hp > 0)
+      .sort((a, b) => dist2(a.x, a.y, building.x, building.y) - dist2(b.x, b.y, building.x, building.y))
+      .slice(0, 1);
+  }
+  if (builders.length === 0) return 'Nur Dorfbewohner können reparieren.';
+  for (const u of builders) {
+    u.order = { type: 'repair', buildingId: building.id };
+    u.buildQueue = [];
     planRoute(game, u);
   }
   return null;
@@ -789,6 +861,7 @@ function cmdDemolish(game, p, c) {
   if (!b || b.owner !== p.id) return 'Gebäude nicht gefunden.';
   if (b.type === 'base') return 'Die Basis kann nicht abgerissen werden.';
   const def = game.config.buildingTypes[b.type];
+  if (b.type === 'road') game.roadVersion = (game.roadVersion || 0) + 1;
   game.buildings.delete(b.id);
   game.resources.delete(b.id);
   refundCost(p, def.cost, b.complete ? 0.25 : 1);
@@ -797,6 +870,10 @@ function cmdDemolish(game, p, c) {
     if (u.owner !== p.id) continue;
     u.buildQueue = u.buildQueue.filter((id) => id !== b.id);
     if (u.order.type === 'build' && u.order.siteId === b.id) advanceBuildQueue(game, u);
+    if (u.order.type === 'repair' && u.order.buildingId === b.id) {
+      u.order = { type: 'idle' };
+      u.state = 0;
+    }
   }
   return null;
 }
@@ -985,6 +1062,10 @@ function handleCommand(game, playerId, c) {
       return cmdGather(game, p, c);
     case 'build':
       return cmdBuild(game, p, c);
+    case 'buildMany':
+      return cmdBuildMany(game, p, c);
+    case 'repair':
+      return cmdRepair(game, p, c);
     case 'assist':
       return cmdAssist(game, p, c);
     case 'demolish':
@@ -1041,14 +1122,28 @@ function slideAroundResource(game, u, hit, dx, dy, step) {
   return { x: u.x, y: u.y };
 }
 
+function roadSpeedMultiplier(game, u, x, y) {
+  let multiplier = 1;
+  for (const b of game.buildings.values()) {
+    if (!b.complete || b.type !== 'road' || b.hp <= 0 || !isFriendly(game, u.owner, b.owner)) continue;
+    if (Math.abs(x - b.x) > b.w / 2 || Math.abs(y - b.y) > b.h / 2) continue;
+    multiplier = Math.max(multiplier, game.config.buildingTypes.road.speedMultiplier || 1.75);
+  }
+  return multiplier;
+}
+
 function moveToward(game, u, tx, ty, dt, stopDist) {
   const dx = tx - u.x;
   const dy = ty - u.y;
   const dist = Math.hypot(dx, dy);
   const stop = stopDist || 0;
   if (dist <= stop + 0.01) return true;
-  const step = Math.min(u.speed * dt, dist - stop);
-  if (step <= 0) return true;
+  const baseStep = Math.min(u.speed * dt, dist - stop);
+  if (baseStep <= 0) return true;
+  const probeX = u.x + (dx / dist) * baseStep;
+  const probeY = u.y + (dy / dist) * baseStep;
+  const roadMultiplier = Math.max(roadSpeedMultiplier(game, u, u.x, u.y), roadSpeedMultiplier(game, u, probeX, probeY));
+  const step = Math.min(baseStep * roadMultiplier, dist - stop);
   let x = clamp(u.x + (dx / dist) * step, u.radius, game.mapSize - u.radius);
   let y = clamp(u.y + (dy / dist) * step, u.radius, game.mapSize - u.radius);
   const hit = blockingResourceAt(game, x, y, u.radius);
@@ -1115,6 +1210,7 @@ function findNearestDropOff(game, u) {
     if (b.owner !== u.owner || !b.complete || b.hp <= 0) continue;
     const def = game.config.buildingTypes[b.type];
     if (!def.dropOff) continue;
+    if (def.dropOffResources && (!u.carry || !def.dropOffResources.includes(u.carry.type))) continue;
     const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
     const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
     const d = dist2(cx, cy, u.x, u.y);
@@ -1128,6 +1224,7 @@ function findNearestDropOff(game, u) {
 
 function damageTarget(game, target, dmg) {
   target.hp -= dmg;
+  if (dmg > 0 && game.units.has(target.id)) target.lastDamagedTick = game.tick;
   const b = game.buildings.get(target.id);
   if (b && b.type === 'base') {
     const victim = game.players.get(b.owner);
@@ -1239,13 +1336,42 @@ function updateBombardOrder(game, u, dt, def) {
   }
 }
 
-function fieldYieldMultiplier(game, node) {
-  if (node.type !== 'field') return 1;
+function auraBuilding(game, ownerId, x, y, type) {
+  let best = null;
+  let bestD = Infinity;
+  for (const b of game.buildings.values()) {
+    if (!b.complete || b.owner !== ownerId || b.type !== type || b.hp <= 0) continue;
+    const def = game.config.buildingTypes[type];
+    const range = def.auraRange || game.config.villageAuraRange || 420;
+    const d = dist2(x, y, b.x, b.y);
+    if (d <= range * range && d < bestD) {
+      best = b;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function workMultiplier(game, u) {
+  const plaza = auraBuilding(game, u.owner, u.x, u.y, 'plaza');
+  return plaza ? game.config.buildingTypes.plaza.workMultiplier || 1.25 : 1;
+}
+
+function resourceYieldMultiplier(game, node, ownerId) {
   let bonus = 0;
   for (const b of game.buildings.values()) {
-    if (!b.complete || b.type !== 'windmill' || b.owner !== node.owner) continue;
-    const def = game.config.buildingTypes.windmill;
-    if (dist2(node.x, node.y, b.x, b.y) <= def.fieldRange * def.fieldRange) bonus = Math.max(bonus, def.fieldBonus || 0);
+    if (!b.complete || b.owner !== ownerId || b.hp <= 0) continue;
+    const def = game.config.buildingTypes[b.type];
+    let range = 0;
+    let amount = 0;
+    if (b.type === 'windmill' && node.type === 'field') {
+      range = def.fieldRange;
+      amount = def.fieldBonus || 0;
+    } else if (def.gatherResources && def.gatherResources.includes(node.yields)) {
+      range = def.auraRange || game.config.villageAuraRange || 420;
+      amount = def.gatherBonus || 0;
+    }
+    if (range > 0 && dist2(node.x, node.y, b.x, b.y) <= range * range) bonus = Math.max(bonus, amount);
   }
   return 1 + bonus;
 }
@@ -1286,7 +1412,7 @@ function updateGatherOrder(game, u, dt, def) {
       u.carry = { type: node.yields, amount: 0 };
     }
     const tools = owner && owner.upgrades && owner.upgrades.tools ? 1.5 : 1;
-    const rate = def.gatherRate * tools * fieldYieldMultiplier(game, node) * dt;
+    const rate = def.gatherRate * tools * resourceYieldMultiplier(game, node, u.owner) * workMultiplier(game, u) * dt;
     const space = carryCapacity - u.carry.amount;
     const take = Math.min(rate, space, node.amount);
     u.carry.amount += take;
@@ -1374,7 +1500,7 @@ function enqueueBuild(u, siteId) {
   if (u.buildQueue.includes(siteId)) return;
   if (order.type === 'build') {
     u.buildQueue.push(siteId);
-    if (u.buildQueue.length > 20) u.buildQueue.shift();
+    if (u.buildQueue.length > 200) u.buildQueue.shift();
   } else {
     u.order = { type: 'build', siteId };
     u.buildQueue = [];
@@ -1405,12 +1531,32 @@ function segmentHitsRect(x1, y1, x2, y2, r) {
   return true;
 }
 
-function findBuildingRoute(game, u, tx, ty, obstacles) {
+function findBuildingRoute(game, u, tx, ty, obstacles, useRoads) {
   const cell = 40;
   const cols = Math.floor(game.mapSize / cell) + 1;
   const rows = Math.floor(game.mapSize / cell) + 1;
   const size = cols * rows;
   const blocked = new Uint8Array(size);
+  const roadMultipliers = new Float64Array(size);
+  roadMultipliers.fill(1);
+  let maxRoadMultiplier = 1;
+  if (useRoads) {
+    for (const b of game.buildings.values()) {
+      if (!b.complete || b.type !== 'road' || b.hp <= 0 || !isFriendly(game, u.owner, b.owner)) continue;
+      const multiplier = game.config.buildingTypes.road.speedMultiplier || 1.75;
+      maxRoadMultiplier = Math.max(maxRoadMultiplier, multiplier);
+      const minCol = Math.max(0, Math.ceil((b.x - b.w / 2) / cell));
+      const maxCol = Math.min(cols - 1, Math.floor((b.x + b.w / 2) / cell));
+      const minRow = Math.max(0, Math.ceil((b.y - b.h / 2) / cell));
+      const maxRow = Math.min(rows - 1, Math.floor((b.y + b.h / 2) / cell));
+      for (let row = minRow; row <= maxRow; row++) {
+        for (let col = minCol; col <= maxCol; col++) {
+          const index = row * cols + col;
+          roadMultipliers[index] = Math.max(roadMultipliers[index], multiplier);
+        }
+      }
+    }
+  }
   const margin = u.radius + 2;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -1472,7 +1618,7 @@ function findBuildingRoute(game, u, tx, ty, obstacles) {
   const heuristic = (idx) => {
     const dx = Math.abs((idx % cols) - (goal % cols));
     const dy = Math.abs(Math.floor(idx / cols) - Math.floor(goal / cols));
-    return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
+    return (dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy)) / maxRoadMultiplier;
   };
   const push = (idx) => {
     heap.push(idx);
@@ -1508,7 +1654,8 @@ function findBuildingRoute(game, u, tx, ty, obstacles) {
   push(start);
   let reached = false;
   let iterations = 0;
-  while (heap.length > 0 && iterations++ < size * 4) {
+  const maxIterations = useRoads ? Math.min(size * 4, 16000) : size * 4;
+  while (heap.length > 0 && iterations++ < maxIterations) {
     const current = pop();
     if (closed[current]) continue;
     if (current === goal) {
@@ -1527,7 +1674,7 @@ function findBuildingRoute(game, u, tx, ty, obstacles) {
         const next = ny * cols + nx;
         if (blocked[next] || closed[next]) continue;
         if (dx !== 0 && dy !== 0 && (blocked[row * cols + nx] || blocked[ny * cols + col])) continue;
-        const tentative = gScore[current] + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1);
+        const tentative = gScore[current] + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1) / roadMultipliers[next];
         if (tentative >= gScore[next]) continue;
         cameFrom[next] = current;
         gScore[next] = tentative;
@@ -1546,12 +1693,15 @@ function findBuildingRoute(game, u, tx, ty, obstacles) {
   }
   if (indices[indices.length - 1] !== start) return null;
   indices.reverse();
-  return indices.map((idx) => ({ x: (idx % cols) * cell, y: Math.floor(idx / cols) * cell }));
+  const path = indices.map((idx) => ({ x: (idx % cols) * cell, y: Math.floor(idx / cols) * cell }));
+  path.cost = gScore[goal] * cell;
+  return path;
 }
 
 function planRoute(game, u) {
-  const o = u.order;
-  if (o.then) return;
+  const o = finalOrder(u);
+  u.order = o;
+  o.roadVersion = game.roadVersion || 0;
   let tx;
   let ty;
   let targetBuildingId = null;
@@ -1591,8 +1741,8 @@ function planRoute(game, u) {
       ty = node.y;
       o.routeKey = o.phase + ':' + node.id;
     }
-  } else if (o.type === 'build') {
-    const site = game.buildings.get(o.siteId);
+  } else if (o.type === 'build' || o.type === 'repair') {
+    const site = game.buildings.get(o.siteId || o.buildingId);
     if (!site) return;
     tx = site.x;
     ty = site.y;
@@ -1601,10 +1751,16 @@ function planRoute(game, u) {
     return;
   }
   const margin = u.radius + 2;
+  const directDistance = Math.hypot(tx - u.x, ty - u.y);
+  const roadSearchMargin = Math.max(240, Math.min(600, directDistance * 0.5));
   const obstacles = [];
   let blocked = false;
+  let hasRoad = false;
   for (const b of game.buildings.values()) {
     const bdef = game.config.buildingTypes[b.type];
+    if (b.complete && b.type === 'road' && b.hp > 0 && isFriendly(game, u.owner, b.owner) &&
+      b.x >= Math.min(u.x, tx) - roadSearchMargin && b.x <= Math.max(u.x, tx) + roadSearchMargin &&
+      b.y >= Math.min(u.y, ty) - roadSearchMargin && b.y <= Math.max(u.y, ty) + roadSearchMargin) hasRoad = true;
     if (!b.complete || bdef.walkable || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
     const rect = { x: b.x - b.w / 2 - margin, y: b.y - b.h / 2 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
     obstacles.push(rect);
@@ -1617,14 +1773,64 @@ function planRoute(game, u) {
     obstacles.push(rect);
     if (!blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
   }
-  if (!blocked) return;
-  const path = findBuildingRoute(game, u, tx, ty, obstacles);
+  if (!blocked && !hasRoad) return;
+  const path = findBuildingRoute(game, u, tx, ty, obstacles, hasRoad);
   if (!path || path.length < 2) return;
+  if (!blocked && hasRoad && path.cost >= directDistance * 0.95) return;
   let chain = o;
   for (let i = path.length - 1; i >= 0; i--) {
     chain = { type: 'move', x: path[i].x, y: path[i].y, then: chain, waypoint: true };
   }
   u.order = chain;
+}
+
+function updateRepairOrder(game, u, dt, def) {
+  const order = u.order;
+  const building = game.buildings.get(order.buildingId);
+  if (!building || !building.complete || building.hp <= 0 || building.hp >= building.maxHp) {
+    u.order = { type: 'idle' };
+    u.state = 0;
+    return;
+  }
+  const arrived = moveTowardRect(game, u, building, dt, u.radius + 8);
+  if (!arrived) {
+    u.state = 1;
+    return;
+  }
+  const owner = game.players.get(u.owner);
+  if (!owner) return;
+  u.state = 4;
+  const buildingDef = game.config.buildingTypes[building.type];
+  const smithy = auraBuilding(game, u.owner, building.x, building.y, 'smithy');
+  const smithyDef = game.config.buildingTypes.smithy;
+  const speed = workMultiplier(game, u) * (smithy ? smithyDef.repairSpeedMultiplier || 1.5 : 1);
+  const amount = Math.min(building.maxHp - building.hp, (building.maxHp / Math.max(2, buildingDef.buildTime || 8)) * 0.35 * dt * speed);
+  const baseCost = buildingDef.repairCost || buildingDef.cost || { wood: 50, stone: 25 };
+  const costMultiplier = smithy ? smithyDef.repairCostMultiplier || 0.8 : 1;
+  const cost = {};
+  for (const [resource, value] of Object.entries(baseCost)) cost[resource] = (amount / building.maxHp) * value * costMultiplier;
+  for (const [resource, value] of Object.entries(cost)) {
+    if ((owner[resource] || 0) + 0.000001 < value) {
+      u.order = { type: 'idle' };
+      u.state = 0;
+      const resourceNames = { wood: 'Holz', food: 'Nahrung', gold: 'Gold', stone: 'Stein', iron: 'Eisen' };
+      addEvent(game, 1, `Für die Reparatur fehlen ${resourceNames[resource] || resource}.`, owner.id);
+      return;
+    }
+  }
+  for (const [resource, value] of Object.entries(cost)) owner[resource] = Math.max(0, owner[resource] - value);
+  building.hp = Math.min(building.maxHp, building.hp + amount);
+  if (game.tick - u.lastRepairFxTick >= 10) {
+    addFx(game, 7, building.x, building.y, building.x, building.y);
+    u.lastRepairFxTick = game.tick;
+  }
+  if (building.hp >= building.maxHp - 0.001) {
+    building.hp = building.maxHp;
+    addFx(game, 3, building.x, building.y, building.x, building.y);
+    addEvent(game, 0, `✅ ${owner.name}s ${buildingDef.name} ist repariert.`, owner.id);
+    u.order = { type: 'idle' };
+    u.state = 0;
+  }
 }
 
 function updateBuildOrder(game, u, dt, def) {
@@ -1641,11 +1847,12 @@ function updateBuildOrder(game, u, dt, def) {
   }
   u.state = 4;
   const bdef = game.config.buildingTypes[site.type];
-  site.progress = Math.min(100, site.progress + (100 / bdef.buildTime) * dt);
+  site.progress = Math.min(100, site.progress + (100 / bdef.buildTime) * workMultiplier(game, u) * dt);
   site.hp = Math.round(site.maxHp * (0.25 + 0.75 * (site.progress / 100)));
   if (site.progress >= 100) {
     site.complete = true;
     site.hp = site.maxHp;
+    if (site.type === 'road') game.roadVersion = (game.roadVersion || 0) + 1;
     if (bdef.foodField) createFieldResource(game, site);
     addFx(game, 3, site.x, site.y, site.x, site.y);
     const owner = game.players.get(site.owner);
@@ -1698,6 +1905,9 @@ function updateUnit(game, u, dt) {
       break;
     case 'build':
       updateBuildOrder(game, u, dt, def);
+      break;
+    case 'repair':
+      updateRepairOrder(game, u, dt, def);
       break;
     default:
       u.order = { type: 'idle' };
@@ -1798,6 +2008,7 @@ function sweepDeaths(game) {
   }
   for (const b of [...game.buildings.values()]) {
     if (b.hp <= 0) {
+      if (b.type === 'road') game.roadVersion = (game.roadVersion || 0) + 1;
       game.buildings.delete(b.id);
       game.resources.delete(b.id);
       addFx(game, 2, b.x, b.y, b.x, b.y);
@@ -1855,15 +2066,26 @@ function checkDisconnected(game) {
   }
 }
 
+function updateWellHealing(game, dt) {
+  for (const u of game.units.values()) {
+    if (u.hp <= 0 || u.hp >= u.maxHp || game.tick - (u.lastDamagedTick == null ? -1000 : u.lastDamagedTick) < 50) continue;
+    const well = auraBuilding(game, u.owner, u.x, u.y, 'well');
+    if (!well) continue;
+    const def = game.config.buildingTypes.well;
+    u.hp = Math.min(u.maxHp, u.hp + (def.healPerSecond || 2) * dt);
+  }
+}
+
 function tick(game, dt) {
   game.tick++;
   game.fx = [];
   for (const b of game.buildings.values()) {
     if (!b.complete || b.hp <= 0) continue;
     const def = game.config.buildingTypes[b.type];
+    const owner = game.players.get(b.owner);
+    if (def.passiveResource && owner && owner.alive) owner[def.passiveResource] = (owner[def.passiveResource] || 0) + def.passiveRate * dt;
     if (def.attackRange) updateTower(game, b, dt, def);
     if (b.queue.length === 0) continue;
-    const owner = game.players.get(b.owner);
     if (!owner || !owner.alive) continue;
     if (countUnits(game, b.owner) >= maxUnitsForPlayer(game, owner)) continue;
     const item = b.queue[0];
@@ -1877,9 +2099,13 @@ function tick(game, dt) {
   for (const u of game.units.values()) previousPositions.set(u.id, { x: u.x, y: u.y });
   for (const u of [...game.units.values()]) {
     if (u.hp <= 0) continue;
+    const routeOrder = finalOrder(u);
+    const roadVersion = game.roadVersion || 0;
+    if (roadVersion > 0 && routeOrder.roadVersion !== roadVersion && ['move', 'attack', 'gather', 'build', 'repair', 'bombard'].includes(routeOrder.type)) planRoute(game, u);
     updateUnit(game, u, dt);
   }
   resolveCollisions(game);
+  updateWellHealing(game, dt);
   for (const u of game.units.values()) {
     const def = game.config.unitTypes[u.type];
     if (!def.stealth) continue;
