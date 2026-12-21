@@ -291,6 +291,39 @@ try {
 }
 
 try {
+  const start = jsSource.indexOf('function drawHouseDetails');
+  const end = jsSource.indexOf('function drawTower');
+  const rotations = [];
+  let calls = 0;
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        calls++;
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Hausdetail-Koordinate');
+        if (property === 'rotate') rotations.push(args[0]);
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const drawHouseDetails = new Function('ctx', jsSource.slice(start, end) + '\nreturn drawHouseDetails;')(ctx);
+  const house = { id: 3, x: 500, y: 500 };
+  drawHouseDetails(house, { w: 80, h: 80 }, 1000);
+  assert(calls > 40, 'Hausdetails werden nicht vollständig gezeichnet');
+  assert.strictEqual(rotations.length, 1, 'Haus hat mehr als eine rotierende Wetterfahne');
+  drawHouseDetails(house, { w: 80, h: 80 }, 2400);
+  assert.strictEqual(rotations.length, 2);
+  assert.notStrictEqual(rotations[0], rotations[1], 'Wetterfahne bewegt sich nicht');
+  console.log('  ok - Hausdetails sind vollständig und nutzen genau eine leichte Wetterfahnen-Animation');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Hausdetails: ' + e.message);
+}
+
+try {
   const start = jsSource.indexOf('function drawBuildGrid');
   const end = jsSource.indexOf('function drawPlacementGhost');
   const moves = [];
@@ -1211,7 +1244,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", "key: 'appletree'", 'function drawAppleTree', "resourceType: 'apples'", 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", "key: 'appletree'", 'function drawAppleTree', "resourceType: 'apples'", 'function drawHouseDetails', 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

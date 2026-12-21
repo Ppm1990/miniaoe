@@ -12,15 +12,15 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Dezentrale Rohstofflager**: Basis und Silo für alles, Sägewerk für Holz, Mine für Stein/Eisen und Windmühle für Nahrung; Dorfbewohner wählen automatisch das nächstgelegene passende Lager
 - Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
-- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser sowie zwölf Funktions- und Dorfgebäude
-- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, Häuser mit Dächern, Fenstern und Details sowie Brunnen, Schafweide, Bienenstock, Dorfplatz, Gemüsebeet und Blumenbeet mit eigenen Details und Animationen
+- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser, Obstbäume sowie zwölf Funktions- und Dorfgebäude
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, Häuser mit Dachziegeln, Fachwerk, Blumenkästen und einer leichten Wetterfahne sowie Brunnen, Schafweide, Bienenstock, Dorfplatz, Gemüsebeet, Blumenbeet und Obstbaum mit eigenen Details und sparsamen Animationen
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
 - **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene und verbündete Tore sind passierbar, gegnerische Tore bleiben Hindernisse
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
 - **Fünf Entwicklungsstufen** von der Kaserne bis zum Königreich mit globalen Benachrichtigungen und schrittweisen Freischaltungen
 - **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – als große Pop-ups mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
-- **Zivilisation zum Aufbauen**: Felder, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine, Denkmal, Gemüsebeet und Blumenbeet
+- **Zivilisation zum Aufbauen**: Felder, Obstbäume, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine, Denkmal, Gemüsebeet und Blumenbeet
 - **Gebäude reparieren** mit Dorfbewohnern, sichtbaren Kosten und Schmieden-Bonus
 - **Ein Ausbau für jedes Gebäude** mit genau einer verständlichen Zusatzfunktion, goldenem Stern und Kosten direkt am ausgewählten Gebäude
 - **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
@@ -115,7 +115,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | ↔️ / ▦ | Linie oder Block wählen, dann freien Zielpunkt für Formation und Richtung antippen |
 | 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
 | Q / E / R / T / Y / U / I / O / P / K / N | Aktionsbuttons auslösen; N = Weg |
-| G | Großes Menü mit allen 22 Gebäudeoptionen und Kosten |
+| G | Großes Menü mit allen 23 Gebäudeoptionen und Kosten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -134,7 +134,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz, Mine für Stein und Eisen sowie Windmühle für Nahrung.
-3. **Stufe 1** bietet die Kaserne, Felder, Häuser, Wege, Brunnen, Bienenstöcke, Gemüsebeete und Blumenbeete. Lanzenträger verursachen Bonusschaden gegen Berittene.
+3. **Stufe 1** bietet die Kaserne, Felder, Obstbäume, Häuser, Wege, Brunnen, Bienenstöcke, Gemüsebeete und Blumenbeete. Lanzenträger verursachen Bonusschaden gegen Berittene.
 4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei.
 5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
 6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation, Waffen und die automatische Verbesserung des gewählten Spielstils frei.
@@ -154,13 +154,14 @@ Der Host wählt für jeden Spieler einzeln **Minus**, **Normal** oder **Plus**. 
 | Normal (100 %) | 200 | 200 | 100 | 100 | 0 |
 | Plus (125 %) | 250 | 250 | 125 | 125 | 0 |
 
-### Zivilisation: Feld, Windmühle und Haus
+### Zivilisation: Feld, Obstbaum, Windmühle und Haus
 
-Diese drei Gebäude erweitern das Bauen bewusst ohne zusätzliche Untermenüs oder eine neue Rohstoffart:
+Diese vier Gebäude erweitern das Bauen bewusst ohne zusätzliche Untermenüs oder eine neue Rohstoffart:
 
 | Gebäude | Stufe und Kosten | Wirkung |
 |---|---|---|
-| 🌾 **Feld** | Stufe 1 · 30 Holz · 6 s · 200 HP | Mit Dorfbewohnern rechtsklicken: Sie ernten wiederholt 80 Nahrung pro Wachstumszyklus und liefern automatisch ab. Nur der Besitzer kann ernten; das Feld ist begehbar und kann abgerissen werden. |
+| 🌾 **Feld** | Stufe 1 · 30 Holz · 6 s · 200 HP | Mit Dorfbewohnern rechtsklicken: Sie ernten wiederholt 80 Nahrung pro Wachstumszyklus und liefern automatisch ab. Nur der Besitzer kann ernten; das Feld ist begehbar und kann abgerissen werden. Die Getreidegrafik füllt die gesamte 2×2-Fläche. |
+| 🍎 **Obstbaum** | Stufe 1 · 20 Holz + 20 Nahrung · 6 s · 160 HP · 1×1 | Nach der Fertigstellung rechtsklicken: Dorfbewohner ernten erneuerbare 60 Äpfel pro Zyklus als Nahrung und liefern sie an Basis, Silo oder Windmühle ab. Nur der Besitzer kann ernten. Ausbau **Reiche Apfelernte**: +25 % Ernte, ohne Windmühlen-Feldbonus. |
 | 🌬️ **Windmühle** | Stufe 2 · 120 Holz + 40 Stein · 12 s · 500 HP | Felder im Umkreis von 420 ernten **50 % schneller** und Nahrung kann hier abgegeben werden. Der grüne Kreis erscheint bei Auswahl; mehrere Windmühlen stapeln den Bonus nicht. |
 | 🏠 **Haus** | Stufe 1 · 40 Holz · 7 s · 400 HP | **+5 Einheitenlimit** pro fertigem Haus, zusammen maximal **+50**. Oben zeigt 👥 aktuelle Einheiten und Limit. |
 
@@ -187,9 +188,11 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 
 **Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
 
-**Verbindliches Bauraster:** Das 40er-Raster ist immer aktiv und auch außerhalb des Baumodus sichtbar; es gibt keinen Schalter und keinen Freiraum-Modus mehr. Häuser und die meisten Gebäude nutzen 2×2-Kästchen, Startbasen und die Schafweide 3×3, Wege, Mauern, Tore, Bienenstöcke sowie Beete 1×1. Client und Server erzwingen dieselbe Ausrichtung und dieselben Footprints, auch wenn ein alter Client `grid=false` sendet. Bäume, Beeren, Gold, Stein, Eisen und dichte Wälder werden auf 40er-Zentren erzeugt; dichte Wälder dürfen dabei direkte Nachbarn bilden. Bestehende Speicherstände werden beim Laden kollisionsfrei auf freie Rasterplätze migriert, ohne Gebäude oder Ressourcen zu löschen. Die Vorschau zeigt volle Zellen, und Fertiggrafik, Auswahl, Kollision, Wegfindung sowie Ausbildungs-Spawns verwenden denselben Footprint. Direkte Nachbarschaft ist erlaubt, Überlappungen nicht.
+**Verbindliches Bauraster:** Das 40er-Raster ist immer aktiv und auch außerhalb des Baumodus sichtbar; es gibt keinen Schalter und keinen Freiraum-Modus mehr. Häuser, Aussichtstürme, Felder und die meisten Gebäude nutzen 2×2-Kästchen, Startbasen und die Schafweide 3×3. Normale Türme, Wege, Mauern, Tore, Bienenstöcke, Beete und Obstbäume nutzen 1×1. Client und Server erzwingen dieselbe Ausrichtung und dieselben Footprints, auch wenn ein alter Client `grid=false` sendet. Bäume, Beeren, Gold, Stein, Eisen und dichte Wälder werden auf 40er-Zentren erzeugt; dichte Wälder dürfen dabei direkte Nachbarn bilden. Bestehende Speicherstände werden beim Laden kollisionsfrei auf freie Rasterplätze migriert, ohne Gebäude oder Ressourcen zu löschen. Die Vorschau zeigt volle Zellen, und Fertiggrafik, Auswahl, Kollision, Wegfindung sowie Ausbildungs-Spawns verwenden denselben Footprint. Direkte Nachbarschaft ist erlaubt, Überlappungen nicht.
 
 **Gebäudeböden:** Fertige Gebäude und Baustellen (außer Mauern, Toren und Wegen) erhalten eine deckende, vollständig rahmenlose Bodenfläche exakt bis zum Footprint-Rand. Die Optik entspricht den Wegen: Erde in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3. Es gibt weder rote Besitzerrahmen noch eine neutrale Außenkontur; auch Brunnen, Schafweide, Dorfplatz, Bienenstock, Beete und Pflasterwege verwenden natürliche Materialkanten.
+
+**Hausdetails:** Häuser haben Dachziegel, Fachwerk und Blumenkästen als statische Vektorgrafik. Genau eine langsam rotierende Wetterfahne pro Haus sorgt für eine kleine, ressourcenschonende Animation; aufwendige Effekte und externe Grafikdateien bleiben vermieden.
 
 ### Gebäude-Ausbauten
 
@@ -203,6 +206,7 @@ Jedes fertige eigene Gebäude kann genau einmal ausgebaut werden. Die Kosten und
 | Silo | **Sortierregal:** +5 Traglast, gleiche Silos stapeln nicht |
 | Turm | **Schärfere Pfeile:** +10 % Schaden |
 | Feld | **Fruchtbare Erde:** +25 % Ernte, zusätzlich zur Windmühle |
+| Obstbaum | **Reiche Apfelernte:** +25 % Apfelernte, ohne Windmühlen-Feldbonus |
 | Windmühle | **Effiziente Flügel:** +65 % statt +50 % Feld-Bonus |
 | Haus | **Zusätzliche Kammer:** +7 statt +5 Einheitenlimit |
 | Weg | **Fester Fahrweg:** +125 % statt +75 % Tempo |
@@ -291,6 +295,7 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Silo (ab Stufe 2) | 120 Holz + 40 Stein | 10 s | 500 | – | – | – |
 | Turm (ab Stufe 2) | 100 Holz + 80 Stein | 12 s | 650 | 8 pro Pfeil | 190 | – |
 | Feld (Stufe 1) | 30 Holz | 6 s | 200 | – | – | – |
+| Obstbaum (Stufe 1) | 20 Holz + 20 Nahrung | 6 s | 160 | – | – | Erneuerbare Äpfel als Nahrung |
 | Windmühle (ab Stufe 2) | 120 Holz + 40 Stein | 12 s | 500 | – | 420 Feld-Umkreis | – |
 | Haus (Stufe 1) | 40 Holz | 7 s | 400 | – | – | – |
 | Weg (Stufe 1) | 1 Stein pro Segment | 1 s | 100 | – | – | +75 % auf dem Weg |
@@ -307,7 +312,7 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Blumenbeet (Stufe 1) | 25 Holz + 10 Nahrung | 5 s | 120 | – | 420 Bienenstock-Umkreis | +10 % Bienenstock-Ertrag |
 
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
-- Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360 · Feld: erneuerbare 80 Nahrung pro Zyklus
+- Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360 · Feld: erneuerbare 80 Nahrung pro Zyklus · Obstbaum: erneuerbare 60 Äpfel als Nahrung pro Zyklus
 - Rund 1100–1300 Ressourcenvorkommen auf der 4200×4200-Karte, darunter etwa 630–690 dichte Waldfelder; abhängig von Spielerzahl und Zufall
 - Grundlimit: 60 Einheiten pro Spieler (Masse: +15 bzw. +30, Häuser: zusammen maximal +50, Denkmal: dauerhaft +10), max. 5 Ausbildungsaufträge pro Gebäude
 - Turm: 8 Schaden alle 1,3 s bei 190 Reichweite; nur fertig gebaute Türme feuern
@@ -342,7 +347,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, dauerhaft sichtbarer 40er-Bereich, verbindliche Rasterplatzierung und deckende, rahmenlose Weg-Böden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem exakte Client/Server-Koordinaten, verbindliche 40er-Footprints, rastergerechte Ressourcen und Startbasen, kollisionsfreie Save-Migration, Bienenstock-Nachbarschaft sowie der Friendly-Modus ohne Nebel und ohne Sichtlimits bei Befehlen, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, Rejoin nach langer Offline-Zeit und Serverneustart, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, dauerhaft sichtbarer 40er-Bereich, verbindliche Rasterplatzierung und deckende, rahmenlose Weg-Böden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 24 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem exakte Client/Server-Koordinaten, verbindliche 40er-Footprints, rastergerechte Ressourcen und Startbasen, kollisionsfreie Save-Migration, Bienenstock-Nachbarschaft sowie der Friendly-Modus ohne Nebel und ohne Sichtlimits bei Befehlen, Gemüsebeet-Erträge, Obstbaum-Ernte mit Ablieferung und Ausbau sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 23 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, Rejoin nach langer Offline-Zeit und Serverneustart, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
 
 ## Bewusste Vereinfachungen
 

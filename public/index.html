@@ -3115,6 +3115,89 @@ function drawHouse(b, def, color, roofColor) {
   }
 }
 
+function drawHouseDetails(b, def, now) {
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  const roofTop = y - 5;
+  const roofBottom = y + def.h * 0.42;
+  const roofHeight = roofBottom - roofTop;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(78,52,46,0.42)';
+  ctx.lineWidth = 1;
+  for (let row = 1; row <= 4; row++) {
+    const ty = roofTop + row * (roofHeight / 5);
+    const half = (def.w / 2) * ((ty - roofTop) / roofHeight);
+    ctx.beginPath();
+    ctx.moveTo(b.x - half + 3, ty);
+    ctx.lineTo(b.x + half - 3, ty);
+    for (const part of [-0.5, 0, 0.5]) {
+      const sx = b.x + half * part;
+      ctx.moveTo(sx, ty);
+      ctx.lineTo(sx - half * 0.08, ty + roofHeight / 5);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#8d6e63';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 8, y + def.h * 0.4);
+  ctx.lineTo(x + 8, y + def.h * 0.92);
+  ctx.moveTo(x + def.w - 8, y + def.h * 0.4);
+  ctx.lineTo(x + def.w - 8, y + def.h * 0.92);
+  ctx.moveTo(x + 8, y + def.h * 0.84);
+  ctx.lineTo(x + def.w - 8, y + def.h * 0.84);
+  ctx.moveTo(x + 10, y + def.h * 0.82);
+  ctx.lineTo(x + def.w * 0.32, y + def.h * 0.6);
+  ctx.moveTo(x + def.w - 10, y + def.h * 0.82);
+  ctx.lineTo(x + def.w * 0.68, y + def.h * 0.6);
+  ctx.stroke();
+  for (const wx of [x + def.w * 0.2, x + def.w * 0.68]) {
+    const wy = y + def.h * 0.69;
+    ctx.fillStyle = '#795548';
+    ctx.fillRect(wx - 2, wy, def.w * 0.12 + 4, 4);
+    for (let i = 0; i < 3; i++) {
+      const fx = wx + 2 + i * (def.w * 0.12 - 2) / 2;
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath();
+      ctx.arc(fx, wy - 2, 2.2, 0, 7);
+      ctx.fill();
+      ctx.fillStyle = i % 2 ? '#ffd54a' : '#f06292';
+      ctx.beginPath();
+      ctx.arc(fx, wy - 4, 1.5, 0, 7);
+      ctx.fill();
+    }
+  }
+  const chimneyX = x + def.w * 0.74;
+  const chimneyY = y + 2;
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(chimneyX, chimneyY, 8, 16);
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(chimneyX, chimneyY, 8, 16);
+  ctx.beginPath();
+  ctx.moveTo(chimneyX + 4, chimneyY);
+  ctx.lineTo(chimneyX + 4, chimneyY - 8);
+  ctx.stroke();
+  ctx.translate(chimneyX + 4, chimneyY - 8);
+  ctx.rotate(now / 2400 + b.id);
+  ctx.strokeStyle = '#ffd54a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-7, 0);
+  ctx.lineTo(7, 0);
+  ctx.moveTo(0, -5);
+  ctx.lineTo(0, 5);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd54a';
+  ctx.beginPath();
+  ctx.moveTo(9, 0);
+  ctx.lineTo(4, -3);
+  ctx.lineTo(4, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawTower(b, def, color, now) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
@@ -3976,6 +4059,7 @@ function drawBuildings(view, now) {
       drawWindmill(b, def, color, now);
     } else if (b.type === 10) {
       drawHouse(b, def, color, '#795548');
+      drawHouseDetails(b, def, now);
       drawFlag(x + 5, y + 5, color, now, b.id);
     } else if (b.type >= 11 && b.type <= 23) {
       drawVillageBuilding(b, def, color, now, view);

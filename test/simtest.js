@@ -128,6 +128,7 @@ test('Spielstil Defensive: mehr Lebensenergie, weniger Schaden und Verbesserung 
 test('Spielstil Angriff: mehr Schaden bei weniger Lebensenergie', () => {
   const game = makeGame(2, { startingStage: 2, fogEnabled: false });
   Game.startGame(game);
+  game.resources.clear();
   const [p1, p2] = players(game);
   fillResources(p1);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'specialize', key: 'attack' }), null);
