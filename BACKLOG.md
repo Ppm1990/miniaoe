@@ -82,23 +82,22 @@
 ### Turmgrößen im 40er-Raster
 
 - **Normale Türme wie Pfeiltürme:** ausschließlich **1×1** (40×40), damit sie platzsparend und eindeutig ins Raster passen.
-- **Aussichtstürme:** bevorzugt **4×4** (160×160) als große, gut erkennbare Sichtbauwerke; ihre Funktion ohne Angriff bleibt erhalten.
+- **Aussichtstürme:** **2×2** (80×80) als gut erkennbare Sichtbauwerke; ihre Funktion ohne Angriff bleibt erhalten.
 
 ### Schönere, verspieltere Grafik
 
-- **Gebäude, Einheiten und Umgebung** sollen mit freundlichen Farben, liebevollen Details und kleinen Animationen noch schöner und verspielter wirken. Raster, Footprints, Bedienung und Spielbalance bleiben dabei unverändert.
+- **Gebäude, Einheiten und Umgebung** sollen mit freundlichen Farben und liebevollen Details noch schöner und verspielter wirken. Nur wenige ressourcenschonende Animationen, beispielsweise eine kleine Wetterfahne, sind vorgesehen; aufwendige Effekte werden vermieden, damit die Darstellung auf allen Geräten flüssig bleibt. Raster, Footprints, Bedienung und Spielbalance bleiben unverändert.
 
 ### Feld und Getreide im Raster
 
 - **Grafik und Feldfläche abstimmen:** Das Feld belegt **2×2** (80×80), die Getreidegrafik aktuell nur **1×2** (40×80). Getreide und tatsächliche Feldfläche sollen zusammenpassen.
 
-### Mehr Häuser
+### Weitere Gebäudetypen
 
-- **Weitere Hausoptionen:** zusätzliche Varianten mit unterschiedlicher Deko und jeweils einer klar verständlichen Funktion; bestehende Rohstoffe und die schlanke Bedienung bleiben maßgeblich.
+- **Mehr Varianten gewünscht:** zusätzliche Gebäudetypen mit unterschiedlicher Deko und jeweils einer klar verständlichen Funktion. **Für das aktuelle Release ausgewählt:** Obstbaum mit erneuerbaren Äpfeln, die Dorfbewohner ernten und abliefern. Laternenpfahl, Spielplatz und Vogelscheuche bleiben spätere Ideen.
 
 ### Weitere Dekoelemente mit Funktion
 
-- **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
 - **Laternenpfahl:** +160 Sicht ohne Angriff.
 - **Spielplatz mit Schaukel:** wartende Dorfbewohner regenerieren außerhalb von Kämpfen +1 LP/s im kleinen, sichtbaren Umkreis.
 - **Vogelscheuche:** +10 % Feld-Ernte im Umkreis, ohne Stapelung.
