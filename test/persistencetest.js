@@ -7,6 +7,8 @@ const path = require('path');
 const Game = require('../server/game');
 const CONFIG = require('../server/config');
 const Persistence = require('../server/persistence');
+const { gridCoordinateValid } = require('../server/grid');
+const { circleRectDist, rectsOverlap } = require('../server/util');
 const { createApp } = require('../server/server');
 
 function testConfig(overrides = {}) {
@@ -20,6 +22,11 @@ function makeGame(playerCount = 2) {
     assert(!result.error, result.error);
   }
   return game;
+}
+
+function buildingRect(b) {
+  const size = b.gridSize * 40;
+  return { x: b.x - size / 2, y: b.y - size / 2, w: size, h: size };
 }
 
 async function withTempDir(fn) {
@@ -155,6 +162,71 @@ async function main() {
       assert(!rejoin.error, rejoin.error);
       assert.strictEqual(rejoin.player.id, p1.id);
       assert.strictEqual(rejoin.player.connected, true);
+    });
+  });
+
+  await test('Persistenz: migriert alte Freiraum-Welten kollisionsfrei aufs Raster', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'legacy.json');
+      const game = makeGame(2);
+      Game.startGame(game);
+      const p1 = [...game.players.values()][0];
+      const first = Game.createBuilding(game, p1.id, 'house', 1000.25, 1000.25, true, 0);
+      const second = Game.createBuilding(game, p1.id, 'house', 1000.25, 1000.25, true, 0);
+      const treeDef = CONFIG.resourceTypes.tree;
+      const tree = { id: game.nextId++, type: 'tree', x: 1000.4, y: 1000.4, radius: treeDef.radius, amount: 240, maxAmount: 240, yields: 'wood' };
+      game.resources.set(tree.id, tree);
+      const counts = { buildings: game.buildings.size, resources: game.resources.size };
+      Persistence.saveGame(game, file);
+
+      const restored = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(restored, file), true);
+      assert.strictEqual(restored.buildings.size, counts.buildings);
+      assert.strictEqual(restored.resources.size, counts.resources);
+      const buildings = [...restored.buildings.values()];
+      for (const b of buildings) {
+        assert(b.gridSize > 0, 'Gebäude blieb ohne Raster-Footprint: ' + b.type);
+        assert(gridCoordinateValid(b.x, b.gridSize), 'Gebäude-X ist nicht rastergerecht: ' + b.type);
+        assert(gridCoordinateValid(b.y, b.gridSize), 'Gebäude-Y ist nicht rastergerecht: ' + b.type);
+      }
+      for (let i = 0; i < buildings.length; i++) {
+        for (let j = i + 1; j < buildings.length; j++) {
+          assert(!rectsOverlap(buildingRect(buildings[i]), buildingRect(buildings[j])), 'Gebäude überlappen nach der Migration');
+        }
+      }
+      for (const r of restored.resources.values()) {
+        const linked = restored.buildings.get(r.id);
+        if (linked && r.type === 'field') {
+          assert.strictEqual(r.x, linked.x);
+          assert.strictEqual(r.y, linked.y);
+          continue;
+        }
+        assert(gridCoordinateValid(r.x, 1), 'Ressource-X ist nicht rastergerecht: ' + r.type);
+        assert(gridCoordinateValid(r.y, 1), 'Ressource-Y ist nicht rastergerecht: ' + r.type);
+        for (const b of buildings) {
+          assert(circleRectDist(r.x, r.y, buildingRect(b)) >= r.radius + 4 - 0.001, 'Ressource liegt im Gebäude: ' + r.type);
+        }
+      }
+      assert.notDeepStrictEqual(
+        [restored.buildings.get(first.id).x, restored.buildings.get(first.id).y],
+        [restored.buildings.get(second.id).x, restored.buildings.get(second.id).y],
+        'Überlappende Altgebäude wurden nicht getrennt'
+      );
+
+      const secondFile = path.join(dir, 'migrated.json');
+      Persistence.saveGame(restored, secondFile);
+      const positions = JSON.stringify({
+        buildings: [...restored.buildings.values()].map((b) => [b.id, b.x, b.y, b.gridSize]),
+        resources: [...restored.resources.values()].map((r) => [r.id, r.x, r.y]),
+        roadVersion: restored.roadVersion,
+      });
+      const again = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(again, secondFile), true);
+      assert.strictEqual(JSON.stringify({
+        buildings: [...again.buildings.values()].map((b) => [b.id, b.x, b.y, b.gridSize]),
+        resources: [...again.resources.values()].map((r) => [r.id, r.x, r.y]),
+        roadVersion: again.roadVersion,
+      }), positions, 'Zweites Laden verändert die migrierte Welt erneut');
     });
   });
 
