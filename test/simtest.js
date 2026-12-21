@@ -1681,6 +1681,21 @@ test('Obstbaum: erneuerbare Äpfel, Ernte, Ablieferung, Ausbau und Abriss', () =
   assert(Math.abs(harvest(false, true) - 30) < 0.001, 'Windmühle verstärkt fälschlich die Apfelernte');
 });
 
+test('Obstbaum: direkte 1×1-Nachbarschaft trotz verknüpften Apfelvorrats', () => {
+  const { game, p1 } = comfortGame();
+  p1.stage = 1;
+  const first = Game.createBuilding(game, p1.id, 'appletree', 1000, 1000, true, 1);
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  assert(game.resources.get(first.id).type === 'apples', 'Test benötigt den verknüpften Apfelvorrat');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'appletree', x: 1040, y: 1000, grid: true }), null, 'Erster direkter Nachbar wurde abgelehnt');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'appletree', x: 1080, y: 1000, grid: true }), null, 'Zweiter direkter Nachbar wurde abgelehnt');
+  const overlapError = Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'appletree', x: 1040, y: 1000, grid: true });
+  assert(overlapError && overlapError.includes('Gebäude'), 'Obstbaum-Überlappung wurde nicht am Gebäude-Footprint abgelehnt');
+  const trees = [...game.buildings.values()].filter((b) => b.type === 'appletree');
+  assert.strictEqual(trees.length, 3);
+  assert(trees.every((b) => b.gridSize === 1), 'Obstbaum-Nachbarschaft verändert den 1×1-Footprint');
+});
+
 test('Windmühle: +50 % Feldernte im Umkreis ohne Stapelung', () => {
   const harvest = (windmills) => {
     const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };

@@ -868,6 +868,9 @@ function validatePlacement(game, type, x, y, options = {}) {
   }
   for (const r of game.resources.values()) {
     const resourceDef = game.config.resourceTypes[r.type];
+    const linked = game.buildings.get(r.id);
+    const linkedDef = linked && game.config.buildingTypes[linked.type];
+    if (linkedDef && linkedDef.foodField) continue;
     if (options.clearSmall && resourceDef.clearOnLineBuild) continue;
     if (circleRectDist(r.x, r.y, rect) < r.radius + 4) return 'Hier sind Ressourcen im Weg.';
   }
