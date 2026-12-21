@@ -79,6 +79,15 @@
 
 ## Optionale nächste Ideen
 
+### Turmgrößen im 40er-Raster
+
+- **Normale Türme wie Pfeiltürme:** ausschließlich **1×1** (40×40), damit sie platzsparend und eindeutig ins Raster passen.
+- **Aussichtstürme:** bevorzugt **4×4** (160×160) als große, gut erkennbare Sichtbauwerke; ihre Funktion ohne Angriff bleibt erhalten.
+
+### Schönere, verspieltere Grafik
+
+- **Gebäude, Einheiten und Umgebung** sollen mit freundlichen Farben, liebevollen Details und kleinen Animationen noch schöner und verspielter wirken. Raster, Footprints, Bedienung und Spielbalance bleiben dabei unverändert.
+
 ### Weitere Dekoelemente mit Funktion
 
 - **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
