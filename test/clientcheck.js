@@ -114,6 +114,39 @@ try {
 }
 
 try {
+  const start = jsSource.indexOf('function detectSounds');
+  const end = jsSource.indexOf('function processEvents');
+  const calls = { coin: 0, ready: 0 };
+  const detectSounds = new Function('myId', 'sound', jsSource.slice(start, end) + '\nreturn detectSounds;')(1, {
+    coin: () => calls.coin++,
+    ready: () => calls.ready++,
+  });
+  const player = (amount) => ({ alive: true, wood: amount, food: amount, gold: amount, stone: amount, iron: amount });
+  const oldSnap = {
+    players: new Map([[1, player(0)]]),
+    buildings: new Map([[1, { owner: 1, queue: ['villager'] }]]),
+  };
+  const gathered = {
+    players: new Map([[1, player(20)]]),
+    buildings: new Map([[1, { owner: 1, queue: ['villager'] }]]),
+  };
+  detectSounds(oldSnap, gathered);
+  assert.strictEqual(calls.coin, 0, 'Rohstoffzuwachs löst noch einen Sammel-Ton aus');
+  assert.strictEqual(calls.ready, 0, 'Unveränderte Warteschlange löst einen Ready-Ton aus');
+  const finished = {
+    players: new Map([[1, player(20)]]),
+    buildings: new Map([[1, { owner: 1, queue: [] }]]),
+  };
+  detectSounds(gathered, finished);
+  assert.strictEqual(calls.coin, 0, 'Ausbildungsabschluss löst einen Sammel-Ton aus');
+  assert.strictEqual(calls.ready, 1, 'Ausbildungsabschluss ist nicht mehr hörbar');
+  console.log('  ok - Rohstoffzuwachs bleibt stumm; abgeschlossene Ausbildung meldet sich weiter');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Sammel-Sound: ' + e.message);
+}
+
+try {
   const defsStart = jsSource.indexOf('const UNIT_DEFS');
   const defsEnd = jsSource.indexOf('const INTERP_DELAY');
   const start = jsSource.indexOf('function buildingEffectText');
@@ -358,17 +391,19 @@ try {
 }
 
 try {
-  const start = jsSource.indexOf('function drawHouseDetails');
+  const start = jsSource.indexOf('function drawHouse');
   const end = jsSource.indexOf('function drawTower');
   const rotations = [];
+  const curves = [];
   let calls = 0;
   const ctx = new Proxy({}, {
     get(target, property) {
       if (property in target) return target[property];
       return (...args) => {
         calls++;
-        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Hausdetail-Koordinate');
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Hauskoordinate');
         if (property === 'rotate') rotations.push(args[0]);
+        if (property === 'quadraticCurveTo') curves.push(args);
       };
     },
     set(target, property, value) {
@@ -376,18 +411,20 @@ try {
       return true;
     },
   });
-  const drawHouseDetails = new Function('ctx', jsSource.slice(start, end) + '\nreturn drawHouseDetails;')(ctx);
+  const api = new Function('ctx', 'hexA', jsSource.slice(start, end) + '\nreturn { drawHouse, drawHouseDetails };')(ctx, (color) => color);
   const house = { id: 3, x: 500, y: 500 };
-  drawHouseDetails(house, { w: 80, h: 80 }, 1000);
-  assert(calls > 40, 'Hausdetails werden nicht vollständig gezeichnet');
+  api.drawHouse(house, { w: 80, h: 80 }, '#e74c3c', '#795548');
+  api.drawHouseDetails(house, { w: 80, h: 80 }, 1000);
+  assert(calls > 40, 'Hausgrafik wird nicht vollständig gezeichnet');
+  assert(curves.length >= 12, 'Hausfassade und Dach sind noch nicht sichtbar gerundet');
   assert.strictEqual(rotations.length, 1, 'Haus hat mehr als eine rotierende Wetterfahne');
-  drawHouseDetails(house, { w: 80, h: 80 }, 2400);
+  api.drawHouseDetails(house, { w: 80, h: 80 }, 2400);
   assert.strictEqual(rotations.length, 2);
   assert.notStrictEqual(rotations[0], rotations[1], 'Wetterfahne bewegt sich nicht');
-  console.log('  ok - Hausdetails sind vollständig und nutzen genau eine leichte Wetterfahnen-Animation');
+  console.log('  ok - Hausgrafik ist rund und verspielt mit genau einer leichten Wetterfahnen-Animation');
 } catch (e) {
   failed = true;
-  console.error('  FAIL - Hausdetails: ' + e.message);
+  console.error('  FAIL - Hausgrafik: ' + e.message);
 }
 
 try {
@@ -1027,7 +1064,14 @@ try {
   const occupied = factory({ mapSize: 2800, buildings: new Map([[1, { type: 10, x: 1020, y: 1020, gridSize: 2 }]]), resources: new Map() });
   assert.strictEqual(occupied.placementValid(1100, 1020, 10, false, true), true, 'Bündige Raster-Nachbarschaft wurde abgelehnt');
   assert.strictEqual(occupied.placementValid(1060, 1020, 10, false, true), false, 'Raster-Überlappung wurde akzeptiert');
-  console.log('  ok - Client-Raster mit 40er-Snap, gemischten Footprints und bündiger Nachbarschaft');
+  const orchard = factory({
+    mapSize: 2800,
+    buildings: new Map([[1, { type: 23, x: 1000, y: 1000, gridSize: 1 }]]),
+    resources: new Map([[1, { id: 1, type: 7, x: 1000, y: 1000 }]]),
+  });
+  assert.strictEqual(orchard.placementValid(1040, 1000, 23, false, true), true, 'Obstbaum-Nachbar wurde durch den verknüpften Apfelvorrat blockiert');
+  assert.strictEqual(orchard.placementValid(1000, 1000, 23, false, true), false, 'Obstbaum-Überlappung wurde akzeptiert');
+  console.log('  ok - Client-Raster mit 40er-Snap, gemischten Footprints und bündiger Nachbarschaft auch bei Obstbäumen');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Client-Bauraster: ' + e.message);

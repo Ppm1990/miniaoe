@@ -386,7 +386,6 @@ const liveFx = [];
 const pings = [];
 const seenFxIds = new Set();
 const seenEventIds = new Set();
-let lastCoinSound = 0;
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -582,16 +581,6 @@ function getRenderState(now) {
 
 function detectSounds(oldPrev, snap) {
   if (!oldPrev || !myId) return;
-  const meNow = snap.players.get(myId);
-  const meOld = oldPrev.players.get(myId);
-  if (meNow && meOld && meNow.alive) {
-    const gained = meNow.wood > meOld.wood || meNow.food > meOld.food || meNow.gold > meOld.gold || meNow.stone > meOld.stone || meNow.iron > meOld.iron;
-    const now = performance.now();
-    if (gained && now - lastCoinSound > 300) {
-      lastCoinSound = now;
-      sound.coin();
-    }
-  }
   for (const [id, b] of snap.buildings) {
     if (b.owner !== myId) continue;
     const old = oldPrev.buildings.get(id);
@@ -2425,6 +2414,8 @@ function placementValid(wx, wy, type, clearSmall = false, grid = false) {
   }
   for (const r of curSnap.resources.values()) {
     const rd = RES_DEFS[r.type];
+    const linked = curSnap.buildings.get(r.id);
+    if (linked && BUILDING_DEFS[linked.type].foodField) continue;
     if (clearSmall && rd.lineClear) continue;
     const cx = Math.max(rect.x, Math.min(r.x, rect.x + rect.w));
     const cy = Math.max(rect.y, Math.min(r.y, rect.y + rect.h));
@@ -3082,58 +3073,103 @@ function drawWheel(x, y, r) {
 function drawHouse(b, def, color, roofColor) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
-  ctx.fillStyle = '#d7ccc8';
-  ctx.fillRect(x + 5, y + def.h * 0.35, def.w - 10, def.h * 0.6);
-  ctx.strokeStyle = '#5d4037';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 5, y + def.h * 0.35, def.w - 10, def.h * 0.6);
+  ctx.fillStyle = '#ffe0b2';
+  roundedRectPath(x + 5, y + def.h * 0.35, def.w - 10, def.h * 0.6, Math.min(8, def.w * 0.1));
+  ctx.fill();
+  ctx.strokeStyle = '#8d6e63';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  const roofTop = y + 2;
+  const roofBottom = y + def.h * 0.43;
   ctx.fillStyle = roofColor;
   ctx.beginPath();
-  ctx.moveTo(x, y + def.h * 0.42);
-  ctx.lineTo(b.x, y - 5);
-  ctx.lineTo(x + def.w, y + def.h * 0.42);
+  ctx.moveTo(x + 2, roofBottom);
+  ctx.quadraticCurveTo(x + def.w * 0.18, y + def.h * 0.14, b.x, roofTop);
+  ctx.quadraticCurveTo(x + def.w * 0.82, y + def.h * 0.14, x + def.w - 2, roofBottom);
+  ctx.quadraticCurveTo(b.x, roofBottom + 7, x + 2, roofBottom);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = '#4e342e';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.fillStyle = hexA(color, 0.85);
+  ctx.fillStyle = hexA(color, 0.8);
   ctx.beginPath();
-  ctx.moveTo(x + 8, y + def.h * 0.38);
-  ctx.lineTo(b.x, y + 1);
-  ctx.lineTo(x + def.w - 8, y + def.h * 0.38);
+  ctx.moveTo(x + 8, roofBottom - 2);
+  ctx.quadraticCurveTo(b.x, roofTop + 9, x + def.w - 8, roofBottom - 2);
+  ctx.quadraticCurveTo(b.x, roofBottom + 3, x + 8, roofBottom - 2);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#4e342e';
-  ctx.fillRect(b.x - def.w * 0.11, y + def.h * 0.62, def.w * 0.22, def.h * 0.33);
+  const doorW = def.w * 0.22;
+  const doorH = def.h * 0.34;
+  const doorX = b.x - doorW / 2;
+  const doorY = y + def.h * 0.61;
+  ctx.fillStyle = '#6d4c41';
+  ctx.beginPath();
+  ctx.moveTo(doorX, doorY + doorH);
+  ctx.lineTo(doorX, doorY + doorW * 0.55);
+  ctx.quadraticCurveTo(doorX, doorY, doorX + doorW / 2, doorY);
+  ctx.quadraticCurveTo(doorX + doorW, doorY, doorX + doorW, doorY + doorW * 0.55);
+  ctx.lineTo(doorX + doorW, doorY + doorH);
+  ctx.closePath();
+  ctx.fill();
   ctx.fillStyle = '#ffd54a';
-  for (const wx of [x + def.w * 0.2, x + def.w * 0.68]) {
-    ctx.fillRect(wx, y + def.h * 0.52, def.w * 0.12, def.h * 0.14);
+  ctx.beginPath();
+  ctx.arc(doorX + doorW * 0.78, doorY + doorH * 0.58, 1.4, 0, 7);
+  ctx.fill();
+  for (const wx of [x + def.w * 0.26, x + def.w * 0.74]) {
+    const wy = y + def.h * 0.56;
+    const wr = Math.max(3, def.w * 0.065);
+    ctx.fillStyle = '#fff59d';
+    ctx.beginPath();
+    ctx.arc(wx, wy, wr, 0, 7);
+    ctx.fill();
     ctx.strokeStyle = '#6d4c41';
     ctx.lineWidth = 1;
-    ctx.strokeRect(wx, y + def.h * 0.52, def.w * 0.12, def.h * 0.14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(wx - wr * 0.65, wy);
+    ctx.lineTo(wx + wr * 0.65, wy);
+    ctx.moveTo(wx, wy - wr * 0.65);
+    ctx.lineTo(wx, wy + wr * 0.65);
+    ctx.stroke();
   }
+}
+
+function roundedRectPath(x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
 }
 
 function drawHouseDetails(b, def, now) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
-  const roofTop = y - 5;
-  const roofBottom = y + def.h * 0.42;
+  const roofTop = y + 2;
+  const roofBottom = y + def.h * 0.43;
   const roofHeight = roofBottom - roofTop;
   ctx.save();
   ctx.strokeStyle = 'rgba(78,52,46,0.42)';
   ctx.lineWidth = 1;
   for (let row = 1; row <= 4; row++) {
-    const ty = roofTop + row * (roofHeight / 5);
-    const half = (def.w / 2) * ((ty - roofTop) / roofHeight);
+    const t = row / 5;
+    const ty = roofTop + roofHeight * t;
+    const half = (def.w / 2 - 3) * Math.sin(t * Math.PI / 2);
     ctx.beginPath();
-    ctx.moveTo(b.x - half + 3, ty);
-    ctx.lineTo(b.x + half - 3, ty);
+    ctx.moveTo(b.x - half, ty);
+    ctx.quadraticCurveTo(b.x, ty + 3, b.x + half, ty);
     for (const part of [-0.5, 0, 0.5]) {
       const sx = b.x + half * part;
       ctx.moveTo(sx, ty);
-      ctx.lineTo(sx - half * 0.08, ty + roofHeight / 5);
+      ctx.quadraticCurveTo(sx - half * 0.03, ty + roofHeight / 10, sx - half * 0.08, ty + roofHeight / 5);
     }
     ctx.stroke();
   }

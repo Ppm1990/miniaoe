@@ -73,6 +73,12 @@
 - **Obstbaum:** Stufe 1, 20 Holz + 20 Nahrung, 6 s, 160 HP und 1×1. Nach der Fertigstellung liefert er erneuerbare 60 Äpfel pro Zyklus; Dorfbewohner ernten sie als Nahrung und liefern sie an die üblichen Lager ab. Der Ausbau „Reiche Apfelernte“ steigert die Ernte um 25 %.
 - **Detaillierte, leichte Hausgrafik:** Dachziegel, Fachwerk und Blumenkästen als statische Vektoren sowie genau eine langsam rotierende Wetterfahne pro Haus. Keine aufwendigen Effekte oder externen Grafikressourcen.
 
+### Obstbaum-, Grafik- und Ton-Polish
+
+- **Obstbäume direkt nebeneinander:** Der verknüpfte Apfelvorrat blockiert die 1×1-Nachbarschaft nicht mehr zusätzlich. Client und Server prüfen weiterhin den Gebäude-Footprint; echte Überlappungen bleiben verboten.
+- **Verspieltere Hausgrafik:** Abgerundete Fassade, geschwungenes Dach und Ziegelreihen, Bogen-Tür und runde Fenster lösen das strikte Dreieck-auf-Viereck-Muster ab. Fachwerk, Blumenkästen und genau eine sparsame Wetterfahnen-Animation bleiben erhalten.
+- **Sammel-Ton deaktiviert:** Rohstoffzuwächse lösen keinen Münz-Ton mehr aus, auch nicht bei vielen Dorfbewohnern. UI-Klicks sowie Ausbildungs- und Ereignis-Töne bleiben erhalten; die allgemeine Stummschaltung funktioniert weiter.
+
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
