@@ -131,7 +131,7 @@
     <button class="iconbtn hidden" id="btnCommandMode" title="Befehls-Modus: ersetzt Rechtsklick (für Touch)">👉</button>
     <button class="iconbtn hidden" id="btnVillagerRally" title="Glocke: Alle Dorfbewohner zur Basis holen">🔔</button>
     <button class="iconbtn hidden" id="btnEndGame" title="Spiel beenden (nur Host)">🏁</button>
-    <button class="iconbtn hidden" id="btnRestartGame" title="Spiel neu starten (nur Host)">↻</button>
+    <button class="iconbtn hidden" id="btnRestartGame" title="Neue Welt starten – löscht die aktuelle Welt (nur Host)">↻</button>
     <button class="iconbtn hidden" id="btnWakeLock" title="Bildschirm während des Spiels wach halten">🔆</button>
     <button class="iconbtn" id="btnHelp" title="Hilfe (H)">?</button>
     <button class="iconbtn" id="btnMute" title="Ton an/aus (M)">🔊</button>
@@ -865,7 +865,7 @@ function showJoinScreen() {
     <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
     <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
     <div id="overlayMsg" style="color:#ff8a80;min-height:22px;margin-top:8px;font-size:14px"></div>
-    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Reload oder Serverneustart einfach <b>denselben Namen</b> eingeben – dein gespeicherter Platz bleibt erhalten. Bei einem normalen Verbindungsverlust während des Spiels gilt weiterhin die <b>2-Minuten-Gnadenfrist</b>. Neue Mitspieler können auch während einer laufenden Partie beitreten und erhalten eine freie Basis mit Normal-Startvorräten. Der Host kann mit <b>↻</b> neu starten und mit <b>🏁</b> beenden. <b>🔆</b> hält den Bildschirm nach Browser-Freigabe wach.</p>
+    <p style="font-size:13px;opacity:.75">💾 <b>Die Welt wird automatisch gespeichert.</b> Dein Name wird auf diesem Gerät vorgemerkt. Nach einem Reload, längerer Pause oder Serverneustart einfach mit <b>denselben Namen</b> anmelden – Platz, Gebäude, Einheiten und Rohstoffe bleiben erhalten. Neue Mitspieler können auch während der Partie beitreten. <b>↻ startet ausdrücklich eine neue Welt und löscht nach Warnung die aktuelle.</b> <b>🔆</b> hält den Bildschirm nach Browser-Freigabe wach.</p>
     <h2>So wird gespielt</h2>
     <div class="keys">
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
@@ -1137,7 +1137,7 @@ function onDisconnect() {
   overlayEl.classList.remove('hidden');
   overlayEl.innerHTML = `<div class="card" style="text-align:center">
     <h1>🔌 Verbindung verloren</h1>
-    <p>Die Verbindung zum Server wurde unterbrochen.</p>
+    <p>Die Verbindung zum Server wurde unterbrochen. <b>Deine Welt bleibt gespeichert.</b> Nach dem erneuten Verbinden denselben Namen verwenden.</p>
     <button class="bigbtn" onclick="location.reload()">Seite neu laden</button>
   </div>`;
 }
@@ -1257,7 +1257,7 @@ function updateTopbar() {
   nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + specializationSuffix + allianceSuffix + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + (curSnap.friendly ? ' · 🤝 Freundlicher Modus' : '') + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
-  const isHost = arr.length > 0 && arr[0].id === myId;
+  const isHost = arr.length > 0 && (arr.find((p) => p.connected) || arr[0]).id === myId;
   document.getElementById('btnRestartGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
   document.getElementById('btnEndGame').classList.toggle('hidden', !(isHost && gameScreen === 'playing'));
   document.getElementById('btnWakeLock').classList.toggle('hidden', gameScreen !== 'playing');
@@ -4816,7 +4816,7 @@ document.getElementById('btnEndGame').onclick = () => {
 };
 document.getElementById('btnWakeLock').onclick = toggleWakeLock;
 document.getElementById('btnRestartGame').onclick = () => {
-  if (window.confirm('Spiel wirklich neu starten? Alle Spieler gehen zurück in die Lobby.')) {
+  if (window.confirm('NEUE WELT starten? Die aktuelle Welt mit allen Gebäuden, Einheiten und Rohstoffen wird gelöscht. Zum Weiterbauen abbrechen und später mit demselben Namen anmelden.')) {
     send({ t: 'restart' });
     sound.click();
   }

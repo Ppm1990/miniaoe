@@ -16,6 +16,7 @@ const CONFIG = {
   monumentUnitCapBonus: 10,
   villageAuraRange: 420,
   rejoinGraceMs: 120000,
+  persistentWorld: false,
   fogEnabled: true,
   fogCellSize: 70,
   startingResources: { wood: 200, food: 200, gold: 100, stone: 100, iron: 0 },

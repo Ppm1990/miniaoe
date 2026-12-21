@@ -48,7 +48,8 @@
 ### Spielstand und Late Join
 
 - **Ein automatischer Spielstand pro Server:** atomare JSON-Datei alle 5 Sekunden und beim sauberen Beenden; automatisches Laden beim Start. Lokal unter `data/miniaoe-save.json`, in Docker im benannten Volume `miniaoe-data` unter `/data`.
-- **Neustart ohne Ausscheiden:** Gespeicherte Spieler sind nach dem Laden zunächst offline, ihre alte Disconnect-Frist läuft nicht weiter. Der bisherige Name nimmt Platz, Rohstoffe, Einheiten, Gebäude, Upgrades und Erkundung wieder ein.
+- **Dauerhaft gespeicherte Familienwelt:** Offline-Spieler verlieren im Speichermodus nach beliebig langer Pause weder Platz noch Einheiten oder Gebäude. Der bisherige Name nimmt Rohstoffe, Gebäude, Upgrades und Erkundung auch nach einem Serverneustart wieder ein; der Browser merkt sich den Namen. Host-Rechte liegen beim ersten verbundenen Spieler.
+- **Neustart nur mit Löschwarnung:** ↻ ist ausdrücklich als „Neue Welt“ gekennzeichnet und warnt vor dem Löschen aller Gebäude, Einheiten und Rohstoffe. Zum Weiterbauen wird der Dialog abgebrochen.
 - **Nachträglich beitreten:** Neue Namen erhalten während einer laufenden Partie bei freiem Slot und ausreichend entferntem Startplatz eine fertige Basis, 3 Dorfbewohner, Normal-Startvorräte und nahe Ressourcen. Nur kleine Bäume/Büsche im unmittelbaren Startumkreis werden ohne Gutschrift abgeräumt; dichte Wälder, Mineralvorkommen und fremde Felder bleiben geschützt. Ein Solo-Test wird dadurch zur Mehrspielerpartie; im freundlichen Modus ist der Neuling automatisch verbunden.
 - **Weiterhin schlank:** keine mehreren Speicherplätze, Cloud-Synchronisation, Replays, Bots, Chat, Matchmaking oder Ranglisten.
 

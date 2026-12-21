@@ -273,6 +273,55 @@ async function main() {
       await closeApp(finalApp);
     });
   });
+
+  await test('Server: persistenter Rejoin nach langer Offline-Zeit und Neustart', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'family-world.json');
+      const options = {
+        saveFile: file,
+        minPlayers: 2,
+        tickMs: 50,
+        heartbeatMs: 60000,
+        saveIntervalMs: 60000,
+        mapSize: 2800,
+        randomSpawns: false,
+      };
+      const app = createApp(options);
+      assert.strictEqual(app.game.config.persistentWorld, true, 'Save-Datei aktiviert den persistenten Weltmodus nicht');
+      await listen(app);
+      const anna = Game.joinGame(app.game, 'Anna').player;
+      Game.joinGame(app.game, 'Ben');
+      assert.strictEqual(Game.startGame(app.game), null);
+      const house = Game.createBuilding(app.game, anna.id, 'house', 1200, 1200, true, 2);
+      anna.wood = 654;
+      Game.playerDisconnected(app.game, anna.id);
+      anna.disconnectedAt = Date.now() - 999999;
+      Game.tick(app.game, 0.1);
+      assert.strictEqual(anna.alive, true);
+      assert.strictEqual(app.game.buildings.has(house.id), true);
+      app.save();
+      await closeApp(app);
+
+      const restored = createApp(options);
+      const restoredAnna = restored.game.players.get(anna.id);
+      assert.strictEqual(restored.game.config.persistentWorld, true);
+      assert.strictEqual(restored.game.phase, 'playing');
+      assert.strictEqual(restoredAnna.connected, false);
+      assert.strictEqual(restoredAnna.wood, 654);
+      restoredAnna.disconnectedAt = Date.now() - 999999;
+      Game.tick(restored.game, 0.1);
+      assert.strictEqual(restoredAnna.alive, true, 'Restore und lange Offline-Zeit haben den Spieler ausgeschlossen');
+      assert.strictEqual(restored.game.buildings.has(house.id), true, 'Restore und lange Offline-Zeit haben das Gebäude gelöscht');
+      await listen(restored);
+      const rejoin = Game.joinGame(restored.game, 'Anna');
+      assert(!rejoin.error, rejoin.error);
+      assert.strictEqual(rejoin.rejoin, true);
+      assert.strictEqual(rejoin.player.id, anna.id);
+      assert.strictEqual(rejoin.player.wood, 654);
+      assert.strictEqual(restored.game.buildings.has(house.id), true);
+      await closeApp(restored);
+    });
+  });
 }
 
 main()
