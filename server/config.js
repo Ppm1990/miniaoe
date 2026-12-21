@@ -515,6 +515,18 @@ const CONFIG = {
       auraRange: 420,
       apiaryBonus: 0.1,
     },
+    appletree: {
+      name: 'Obstbaum',
+      hp: 160,
+      w: 40,
+      h: 40,
+      sightRange: 140,
+      cost: { wood: 20, food: 20 },
+      buildTime: 6,
+      trains: [],
+      foodField: true,
+      resourceType: 'apples',
+    },
   },
   buildingGridSizes: {
     base: 3,
@@ -540,6 +552,7 @@ const CONFIG = {
     pasture: 3,
     vegetablebed: 1,
     flowerbed: 1,
+    appletree: 1,
   },
   buildingUpgrades: {
     base: { name: 'Schnelle Lehre', description: 'Neue Dorfbewohner sind 10 % schneller fertig.', stage: 2, cost: { food: 150, wood: 100 }, effect: { trainTimeMultiplier: 0.9 } },
@@ -565,6 +578,7 @@ const CONFIG = {
     pasture: { name: 'Kleeweide', description: '+21 statt +15 Nahrung pro Minute.', stage: 2, cost: { wood: 100, food: 80 }, effect: { passiveRate: 0.35 } },
     vegetablebed: { name: 'Kräuterbeet', description: '+6 statt +4 Nahrung pro Minute.', stage: 2, cost: { wood: 30, food: 30 }, effect: { passiveRate: 0.1 } },
     flowerbed: { name: 'Bunte Blumenpracht', description: '+20 % statt +10 % Bienenstock-Ertrag im Umkreis.', stage: 2, cost: { wood: 40, food: 40 }, effect: { apiaryBonus: 0.2 } },
+    appletree: { name: 'Reiche Apfelernte', description: '+25 % Apfelernte auf diesem Baum.', stage: 2, cost: { wood: 40, food: 40 }, effect: { harvestMultiplier: 1.25 } },
   },
   upgrades: {
     tools: { name: 'Werkzeug', stage: 2, cost: { wood: 250, stone: 150, gold: 100 } },
@@ -582,6 +596,7 @@ const CONFIG = {
     iron: { name: 'Eisenvorkommen', amount: 360, radius: 15, yields: 'iron' },
     forest: { name: 'Dichter Wald', amount: 600, radius: 26, yields: 'wood', blocks: true },
     field: { name: 'Feld', amount: 80, radius: 30, yields: 'food', renewable: true },
+    apples: { name: 'Äpfel', amount: 60, radius: 18, yields: 'food', renewable: true },
   },
 };
 
