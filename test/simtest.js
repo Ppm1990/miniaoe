@@ -1958,7 +1958,7 @@ function putComfortResource(game, type, x, y, amount) {
   return id;
 }
 
-test('Freundlicher Modus: alle spielen zusammen ohne Angriff, Beschuss oder automatische Siegesrunde', () => {
+test('Freundlicher Modus: ohne Nebel, Angriff, Beschuss oder automatische Siegesrunde', () => {
   const game = makeGame(3, { fogEnabled: true });
   const [p1, p2, p3] = players(game);
   Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
@@ -1982,8 +1982,13 @@ test('Freundlicher Modus: alle spielen zusammen ohne Angriff, Beschuss oder auto
   assert.strictEqual(ally.hp, ally.maxHp, 'Im freundlichen Modus wurde eine Einheit beschädigt');
   assert.strictEqual(third.hp, third.maxHp);
   assert.strictEqual(game.phase, 'playing', 'Freundliche Runde endete automatisch');
+  const farNode = putComfortResource(game, 'berry', 2600, 2600, 100);
+  const villager = Game.createUnit(game, p1.id, 'villager', 1000, 1000);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: farNode }), null, 'Friendly-Modus begrenzt Befehle noch durch Nebel');
   const snapshot = Game.buildSnapshot(game, p1.id);
   assert.strictEqual(snapshot.friendly, true);
+  assert.strictEqual(snapshot.fog, null, 'Friendly-Modus sendet weiterhin Nebel');
+  assert(snapshot.resources.some((r) => r[0] === farNode), 'Weit entfernte Ressource bleibt im Friendly-Modus unsichtbar');
   assert(snapshot.units.some((u) => u[1] === p2.id) && snapshot.units.some((u) => u[1] === p3.id), 'Gemeinsame Sicht fehlt im freundlichen Modus');
   Game.resetToLobby(game);
   assert.strictEqual(game.friendly, true, 'Freundlicher Modus blieb nach Neustart nicht erhalten');
@@ -2202,7 +2207,7 @@ test('Gebäude-Ausbauten: Sicht, Turmschaden, Reparatur und Weg-Tempo wirken', (
   assert(fastRoad < normalRoad - 5, 'Weg-Ausbau verkürzt die Reisezeit nicht: ' + fastRoad + ' gegen ' + normalRoad);
 });
 
-test('Bauraster: 40er-Ausrichtung, gemischte Footprints und direkte Nachbarschaft', () => {
+test('Bauraster: 40er-Ausrichtung, volle Footprints, Bienenstock und direkte Nachbarschaft', () => {
   const { game, p1 } = comfortGame();
   const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
   const ids = [builder.id];
@@ -2227,6 +2232,16 @@ test('Bauraster: 40er-Ausrichtung, gemischte Footprints und direkte Nachbarschaf
   assert(roadError && roadError.includes('Bauraster'), 'Nicht ausgerichtete Strecke wurde im Raster akzeptiert');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }], grid: true }), null);
   assert([...game.buildings.values()].filter((b) => b.type === 'road').every((b) => b.gridSize === 1));
+  assert(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'apiary', x: 2020, y: 2000, grid: true }).includes('Bauraster'), 'Bienenstock wurde außerhalb des 1×1-Rasters akzeptiert');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'apiary', x: 2200, y: 2000, grid: true }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'apiary', x: 2240, y: 2000, grid: true }), null, 'Bienenstöcke können nicht bündig nebeneinander stehen');
+  const apiaries = [...game.buildings.values()].filter((b) => b.type === 'apiary');
+  assert.strictEqual(apiaries.length, 2);
+  assert(apiaries.every((b) => b.gridSize === 1), 'Bienenstock-Footprint ist nicht 1×1');
+  const collisionHouse = Game.createBuilding(game, p1.id, 'house', 2500, 2500, true, 2);
+  const inside = Game.createUnit(game, p1.id, 'villager', 2500, 2500);
+  Game.tick(game, 0.1);
+  assert(Math.abs(inside.x - collisionHouse.x) >= 40 + inside.radius - 0.001, 'Einheit bleibt im verkleinerten statt im vollen 2×2-Footprint stehen');
 });
 
 test('Beete: Baubefehle ab Stufe 1 mit exakten Kosten', () => {

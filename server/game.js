@@ -89,7 +89,7 @@ function fogAt(fog, x, y) {
 }
 
 function canSeePoint(game, p, x, y) {
-  if (game.config.fogEnabled === false) return true;
+  if (game.friendly || game.config.fogEnabled === false) return true;
   return fogAt(computeFog(game, p), x, y) === 2;
 }
 
@@ -858,9 +858,9 @@ function placementRect(game, type, x, y, gridSize = 0, includePadding = true) {
   return { x: x - w / 2 - pad, y: y - h / 2 - pad, w: w + 2 * pad, h: h + 2 * pad };
 }
 
-function existingBuildingRect(b) {
-  const w = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.w;
-  const h = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.h;
+function existingBuildingRect(b, margin = 0) {
+  const w = (b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.w) + 2 * margin;
+  const h = (b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.h) + 2 * margin;
   return { x: b.x - w / 2, y: b.y - h / 2, w, h };
 }
 
@@ -903,7 +903,7 @@ function validateDeployment(game, player, type, x, y) {
   if (!canSeePoint(game, player, x, y)) return 'Der Ninja kann nur im eigenen Sichtbereich platziert werden.';
   for (const b of game.buildings.values()) {
     if (game.config.buildingTypes[b.type].walkable) continue;
-    const rect = { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h };
+    const rect = existingBuildingRect(b);
     if (circleRectDist(x, y, rect) < def.radius + 4) return 'Auf einem Gebäude ist kein Platz.';
   }
   for (const r of game.resources.values()) {
@@ -1330,7 +1330,8 @@ function roadSpeedMultiplier(game, u, x, y) {
   let multiplier = 1;
   for (const b of game.buildings.values()) {
     if (!b.complete || b.type !== 'road' || b.hp <= 0 || !isFriendly(game, u.owner, b.owner)) continue;
-    if (Math.abs(x - b.x) > b.w / 2 || Math.abs(y - b.y) > b.h / 2) continue;
+    const rect = existingBuildingRect(b);
+    if (Math.abs(x - b.x) > rect.w / 2 || Math.abs(y - b.y) > rect.h / 2) continue;
     multiplier = Math.max(multiplier, buildingEffectValue(game, b, 'speedMultiplier', game.config.buildingTypes.road.speedMultiplier || 1.75));
   }
   return multiplier;
@@ -1362,8 +1363,9 @@ function moveToward(game, u, tx, ty, dt, stopDist) {
 }
 
 function moveTowardRect(game, u, b, dt, stopDist) {
-  const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
-  const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
+  const rect = existingBuildingRect(b);
+  const cx = clamp(u.x, rect.x, rect.x + rect.w);
+  const cy = clamp(u.y, rect.y, rect.y + rect.h);
   const dist = Math.hypot(cx - u.x, cy - u.y);
   if (dist <= stopDist) return true;
   return moveToward(game, u, cx, cy, dt, stopDist);
@@ -1382,8 +1384,9 @@ function findNearestEnemy(game, u, range) {
   }
   for (const b of game.buildings.values()) {
     if (isFriendly(game, u.owner, b.owner) || b.hp <= 0) continue;
-    const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
-    const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
+    const rect = existingBuildingRect(b);
+    const cx = clamp(u.x, rect.x, rect.x + rect.w);
+    const cy = clamp(u.y, rect.y, rect.y + rect.h);
     const d = dist2(cx, cy, u.x, u.y);
     if (d < bestD) {
       bestD = d;
@@ -1415,8 +1418,9 @@ function findNearestDropOff(game, u) {
     const def = game.config.buildingTypes[b.type];
     if (!def.dropOff) continue;
     if (def.dropOffResources && (!u.carry || !def.dropOffResources.includes(u.carry.type))) continue;
-    const cx = clamp(u.x, b.x - b.w / 2, b.x + b.w / 2);
-    const cy = clamp(u.y, b.y - b.h / 2, b.y + b.h / 2);
+    const rect = existingBuildingRect(b);
+    const cx = clamp(u.x, rect.x, rect.x + rect.w);
+    const cy = clamp(u.y, rect.y, rect.y + rect.h);
     const d = dist2(cx, cy, u.x, u.y);
     if (d < bestD) {
       bestD = d;
@@ -1780,10 +1784,11 @@ function findBuildingRoute(game, u, tx, ty, obstacles, useRoads) {
       if (!b.complete || b.type !== 'road' || b.hp <= 0 || !isFriendly(game, u.owner, b.owner)) continue;
       const multiplier = buildingEffectValue(game, b, 'speedMultiplier', game.config.buildingTypes.road.speedMultiplier || 1.75);
       maxRoadMultiplier = Math.max(maxRoadMultiplier, multiplier);
-      const minCol = Math.max(0, Math.ceil((b.x - b.w / 2) / cell));
-      const maxCol = Math.min(cols - 1, Math.floor((b.x + b.w / 2) / cell));
-      const minRow = Math.max(0, Math.ceil((b.y - b.h / 2) / cell));
-      const maxRow = Math.min(rows - 1, Math.floor((b.y + b.h / 2) / cell));
+      const rect = existingBuildingRect(b);
+      const minCol = Math.max(0, Math.ceil(rect.x / cell));
+      const maxCol = Math.min(cols - 1, Math.floor((rect.x + rect.w) / cell));
+      const minRow = Math.max(0, Math.ceil(rect.y / cell));
+      const maxRow = Math.min(rows - 1, Math.floor((rect.y + rect.h) / cell));
       for (let row = minRow; row <= maxRow; row++) {
         for (let col = minCol; col <= maxCol; col++) {
           const index = row * cols + col;
@@ -1997,7 +2002,7 @@ function planRoute(game, u) {
       b.x >= Math.min(u.x, tx) - roadSearchMargin && b.x <= Math.max(u.x, tx) + roadSearchMargin &&
       b.y >= Math.min(u.y, ty) - roadSearchMargin && b.y <= Math.max(u.y, ty) + roadSearchMargin) hasRoad = true;
     if (!b.complete || bdef.walkable || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
-    const rect = { x: b.x - b.w / 2 - margin, y: b.y - b.h / 2 - margin, w: b.w + 2 * margin, h: b.h + 2 * margin };
+    const rect = existingBuildingRect(b, margin);
     obstacles.push(rect);
     if (b.id !== targetBuildingId && !blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
   }
@@ -2150,8 +2155,9 @@ function updateUnit(game, u, dt) {
 }
 
 function pushOutOfRect(u, b) {
-  const hw = b.w / 2;
-  const hh = b.h / 2;
+  const rect = existingBuildingRect(b);
+  const hw = rect.w / 2;
+  const hh = rect.h / 2;
   const cx = clamp(u.x, b.x - hw, b.x + hw);
   const cy = clamp(u.y, b.y - hh, b.y + hh);
   const dx = u.x - cx;
@@ -2280,8 +2286,9 @@ function spawnTrainedUnit(game, b, type, item) {
     dx = rx / d;
     dy = ry / d;
   }
-  const x = clamp(b.x + dx * (b.w / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
-  const y = clamp(b.y + dy * (b.h / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
+  const rect = existingBuildingRect(b);
+  const x = clamp(b.x + dx * (rect.w / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
+  const y = clamp(b.y + dy * (rect.h / 2 + def.radius + 6), def.radius, game.mapSize - def.radius);
   const u = createUnit(game, b.owner, type, x, y);
   if (b.rally) {
     u.order = { type: 'move', x: b.rally.x, y: b.rally.y };
@@ -2358,7 +2365,7 @@ function tick(game, dt) {
 
 function buildSnapshot(game, viewerId) {
   const viewer = viewerId == null ? null : game.players.get(viewerId);
-  const fog = viewer && viewer.alive && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
+  const fog = viewer && viewer.alive && !game.friendly && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
   const visibleToViewer = (entity) => {
     if (!viewer || !viewer.alive) return true;
     if (isHiddenFrom(game, viewer.id, entity)) return false;
@@ -2406,8 +2413,8 @@ function buildSnapshot(game, viewerId) {
       u.id,
       u.owner,
       UNIT_INDEX[u.type],
-      Math.round(u.x),
-      Math.round(u.y),
+      u.x,
+      u.y,
       Math.max(0, Math.ceil(u.hp)),
       u.carry ? CARRY_INDEX[u.carry.type] : -1,
       u.carry ? Math.round(u.carry.amount) : 0,
@@ -2426,8 +2433,8 @@ function buildSnapshot(game, viewerId) {
       b.id,
       b.owner,
       BUILDING_INDEX[b.type],
-      Math.round(b.x),
-      Math.round(b.y),
+      b.x,
+      b.y,
       Math.max(0, Math.ceil(b.hp)),
       b.maxHp,
       b.complete ? -1 : Math.round(b.progress),
@@ -2439,8 +2446,8 @@ function buildSnapshot(game, viewerId) {
     resources: [...game.resources.values()].filter((r) => !fog || fogAt(fog, r.x, r.y) === 2).map((r) => [
       r.id,
       RESOURCE_INDEX[r.type],
-      Math.round(r.x),
-      Math.round(r.y),
+      r.x,
+      r.y,
       Math.ceil(r.amount),
       r.maxAmount,
     ]),

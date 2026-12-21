@@ -312,6 +312,16 @@ function placementFootprint(type, grid) {
   return { w: size || def.w, h: size || def.h };
 }
 
+function buildingDimensions(b, def) {
+  const gridSize = Number(b && b.gridSize) || 0;
+  return gridSize > 0 ? { w: gridSize * 40, h: gridSize * 40 } : { w: def.w, h: def.h };
+}
+
+function buildingDrawDef(b, def) {
+  const dimensions = buildingDimensions(b, def);
+  return dimensions.w === def.w && dimensions.h === def.h ? def : { ...def, ...dimensions };
+}
+
 const BUILD_HOTKEYS = { 1: 'Q', 2: 'E', 5: 'R', 3: 'T', 4: 'Y', 6: 'U', 7: 'I', 8: 'O', 9: 'P', 10: 'K', 11: 'N' };
 const BUTTON_HOTKEYS = Object.values(BUILD_HOTKEYS).map((key) => 'Key' + key);
 const INTERP_DELAY = 110;
@@ -921,7 +931,7 @@ function onLobby(msg) {
     allianceContent = '<p>Im Moment ist kein anderer Spieler für ein Bündnis frei.</p>';
   }
   const allianceHtml = msg.friendly
-    ? '<div class="allianceBox"><h2>🤝 Freundlicher Modus</h2><p><b>Alle Spieler bauen zusammen.</b><br>Gemeinsame Sicht · kein Beschuss · kein PvP · keine automatische Siegesrunde.<br>Der Host beendet oder startet die Runde neu.</p></div>'
+    ? '<div class="allianceBox"><h2>🤝 Freundlicher Modus</h2><p><b>Alle Spieler bauen zusammen.</b><br>Gesamte Karte ohne Nebel · kein Beschuss · kein PvP · keine automatische Siegesrunde.<br>Der Host beendet oder startet die Runde neu.</p></div>'
     : `<div class="allianceBox"><h2>🤝 Bündnis</h2>${allianceContent}</div>`;
   const rows = msg.players
     .map((p) => {
@@ -1080,7 +1090,7 @@ function toggleHelp() {
       <b>▦</b><span>Optionales Bauraster ein/aus: 40er-Kästchen mit 1×1-, 2×2- und 3×3-Grundflächen. Während des Bauens erscheint das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede Zelle einzeln grün oder rot markiert. Direkte Nachbarschaft ist erlaubt; ohne Raster bleibt freies Platzieren möglich. Die Einstellung wird lokal gespeichert.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
       <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
-      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht mit dir.</span>
+      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht mit dir. Im freundlichen Modus ist die gesamte Karte ohne Nebel sichtbar.</span>
       <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Ist die API nicht verfügbar, startet ein lokaler Video/Audio-Fallback: 📹 = Video aktiv, 🔈 = Audio aktiv, 📵 = kein Schutz aktiv. Der Fallback funktioniert auch über HTTP, aber iOS-Energiesparmodus kann weiterhin abdunkeln.</span>
       <b>↻ / 🏁</b><span>Nur Host: ↻ startet für alle neu zurück in der Lobby, 🏁 beendet die aktuelle Partie für alle mit einer Meldung.</span>
     </div>
@@ -1089,9 +1099,9 @@ function toggleHelp() {
       <li>📦 <b>Lager ab Stufe 2:</b> Basis und Silo nehmen alles an. Das Sägewerk nimmt Holz, die Mine Stein und Eisen, die Windmühle Nahrung. Dorfbewohner wählen automatisch das nächstgelegene passende Lager.</li>
       <li>🔨 <b>Reparieren:</b> Beschädigtes eigenes Gebäude auswählen und unten „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Schmiede macht Reparaturen im großen Umkreis schneller und günstiger.</li>
       <li>🛤️ <b>Mauern und Wege ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus. Wege sehen in Stufe 1 wie Erdwege, in Stufe 2 wie Schotter und ab Stufe 3 wie Pflaster aus; Tempo und Routing bleiben gleich.</li>
-      <li>▦ <b>Strukturiert bauen:</b> Oben ▦ schaltet das optionale 40er-Bauraster ein. Häuser nutzen 2×2, die Schafweide 3×3, Wege, Mauern, Beete und Bienenstöcke 1×1. Die Vorschau zeigt die belegten Kästchen mit Abstand und hellem Rand; Überlappungen und falsche Ausrichtung werden abgelehnt. Größere fertige Gebäude erhalten einen dezenten Boden mit Besitzerkante, der wie die Wege mit der Entwicklungsstufe von Erde über Schotter zu Pflaster wechselt.</li>
+      <li>▦ <b>Strukturiert bauen:</b> Oben ▦ schaltet das optionale 40er-Bauraster ein. Häuser nutzen 2×2, die Schafweide 3×3, Wege, Mauern, Beete und Bienenstöcke 1×1. Die Vorschau zeigt volle belegte Kästchen; Fertiggrafik, Auswahl, Kollision und Wegfindung verwenden denselben Footprint. Überlappungen und falsche Ausrichtung werden abgelehnt. Der dezente Naturboden hat keine rote Besitzerkante und wechselt wie die Wege von Erde über Schotter zu Pflaster.</li>
       <li>⭐ <b>Gebäude ausbauen:</b> Ein fertiges eigenes Gebäude auswählen und unten den goldenen Ausbau kaufen. Jedes Gebäude hat genau eine verständliche Verbesserung, zum Beispiel „Härterer Stahl“ in der Schmiede oder „Blütenpracht“ im Bienenstock.</li>
-      <li>🤝 <b>Freundlicher Modus:</b> Der Host kann ihn in der Lobby einschalten. Dann bauen alle mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde.</li>
+      <li>🤝 <b>Freundlicher Modus:</b> Der Host kann ihn in der Lobby einschalten. Dann bauen alle auf der vollständig sichtbaren Karte ohne Nebel zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde.</li>
       <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock, Schafweide und Gemüsebeet liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Blumenbeet steigert eigene Bienenstöcke im gleichen großen Radius, ohne zu stapeln. Das Denkmal gibt dauerhaft +10 Einheitenlimit.</li>
       <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an; ihr grüner Kreis zeigt den Umkreis.</li>
       <li>🏠 <b>Haus:</b> Jedes fertige Haus erhöht das Einheitenlimit um 5, zusammen maximal um 50. Oben zeigt 👥 aktuelle Einheiten und Limit.</li>
@@ -1940,7 +1950,8 @@ function hitTest(wx, wy) {
   if (best) return best;
   for (const b of curSnap.buildings.values()) {
     const def = BUILDING_DEFS[b.type];
-    if (Math.abs(wx - b.x) <= def.w / 2 + 4 && Math.abs(wy - b.y) <= def.h / 2 + 4) {
+    const dimensions = buildingDimensions(b, def);
+    if (Math.abs(wx - b.x) <= dimensions.w / 2 + 4 && Math.abs(wy - b.y) <= dimensions.h / 2 + 4) {
       return { kind: 'building', entity: b };
     }
   }
@@ -2387,8 +2398,9 @@ function deploymentValid(wx, wy) {
   for (const b of curSnap.buildings.values()) {
     const bd = BUILDING_DEFS[b.type];
     if (bd.walkable) continue;
-    const cx = Math.max(b.x - bd.w / 2, Math.min(wx, b.x + bd.w / 2));
-    const cy = Math.max(b.y - bd.h / 2, Math.min(wy, b.y + bd.h / 2));
+    const dimensions = buildingDimensions(b, bd);
+    const cx = Math.max(b.x - dimensions.w / 2, Math.min(wx, b.x + dimensions.w / 2));
+    const cy = Math.max(b.y - dimensions.h / 2, Math.min(wy, b.y + dimensions.h / 2));
     if (Math.hypot(wx - cx, wy - cy) < def.radius + 4) return false;
   }
   for (const r of curSnap.resources.values()) {
@@ -2429,8 +2441,8 @@ function placementValid(wx, wy, type, clearSmall = false, grid = false) {
   const rect = { x: boundary.x - pad, y: boundary.y - pad, w: footprint.w + 2 * pad, h: footprint.h + 2 * pad };
   for (const b of curSnap.buildings.values()) {
     const bd = BUILDING_DEFS[b.type];
-    const otherSize = b.gridSize > 0 ? b.gridSize * 40 : 0;
-    const other = { x: b.x - (otherSize || bd.w) / 2, y: b.y - (otherSize || bd.h) / 2, w: otherSize || bd.w, h: otherSize || bd.h };
+    const dimensions = buildingDimensions(b, bd);
+    const other = { x: b.x - dimensions.w / 2, y: b.y - dimensions.h / 2, w: dimensions.w, h: dimensions.h };
     if (rect.x < other.x + other.w && rect.x + rect.w > other.x && rect.y < other.y + other.h && rect.y + rect.h > other.y) return false;
   }
   for (const r of curSnap.resources.values()) {
@@ -2634,6 +2646,10 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerup', (e) => {
+  mousePos = { x: e.clientX, y: e.clientY };
+  if (placementMode && placementMode.drag && !pinchGesture && placementMode.drag.pointerId === e.pointerId) {
+    updateLinePlacement(screenToWorld(e.clientX, e.clientY));
+  }
   const p = pointers.get(e.pointerId);
 
   const lineDrag = placementMode && placementMode.drag;
@@ -3339,10 +3355,10 @@ function roundedRect(x, y, w, h, radius) {
 }
 
 function buildingGroundRect(b, def) {
-  const gridSize = Number(b.gridSize) || 0;
-  const size = gridSize > 0 ? gridSize * 40 : 0;
-  const w = size || def.w + 12;
-  const h = size || def.h + 12;
+  const dimensions = buildingDimensions(b, def);
+  const padding = Number(b.gridSize) > 0 ? 0 : 12;
+  const w = dimensions.w + padding;
+  const h = dimensions.h + padding;
   return { x: b.x - w / 2, y: b.y - h / 2, w, h };
 }
 
@@ -3351,10 +3367,10 @@ function drawBuildingGround(b, def, color, view) {
   const owner = view && view.players ? view.players.get(b.owner) : null;
   const style = roadStyleForStage(owner && owner.stage ? owner.stage : 1);
   const rect = buildingGroundRect(b, def);
-  const radius = Math.min(10, rect.w / 6, rect.h / 6);
+  const radius = Math.min(7, rect.w / 6, rect.h / 6);
   ctx.save();
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius);
-  ctx.fillStyle = style === 'dirt' ? 'rgba(141,110,99,0.34)' : style === 'gravel' ? 'rgba(166,154,135,0.42)' : 'rgba(176,190,197,0.38)';
+  ctx.fillStyle = style === 'dirt' ? 'rgba(134,113,82,0.28)' : style === 'gravel' ? 'rgba(149,145,132,0.30)' : 'rgba(156,160,151,0.28)';
   ctx.fill();
   ctx.save();
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius);
@@ -3393,11 +3409,11 @@ function drawBuildingGround(b, def, color, view) {
   }
   ctx.restore();
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius);
-  ctx.strokeStyle = hexA(color, 0.82);
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(74,64,47,0.20)';
+  ctx.lineWidth = 1;
   ctx.stroke();
-  roundedRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4, Math.max(0, radius - 2));
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  roundedRect(rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, Math.max(0, radius - 1.5));
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.restore();
@@ -3508,8 +3524,8 @@ function drawPasture(b, def, color, now) {
     ctx.lineTo(px, y + def.h - 3);
     ctx.stroke();
   }
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(93,64,55,0.45)';
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
   for (let i = 0; i < 3; i++) {
     const sx = x + 43 + i * 16;
@@ -3568,10 +3584,10 @@ function drawApiary(b, def, color, now) {
   ctx.closePath();
   ctx.fill();
   ctx.fillRect(x + 7, y + def.h - 5, def.w - 14, 3);
-  ctx.fillStyle = color;
+  ctx.fillStyle = '#6d4c41';
   ctx.fillRect(x + 5, y + 11, def.w - 10, 2);
   for (let i = 0; i < 3; i++) {
-    const bx = b.x + Math.sin(now / 280 + i * 2) * (def.w * 0.75);
+    const bx = b.x + Math.sin(now / 280 + i * 2) * (def.w * 0.35);
     const by = y - 4 - i * 4 + Math.cos(now / 240 + i) * 2;
     ctx.fillStyle = '#fff8e1';
     ctx.beginPath();
@@ -3587,9 +3603,9 @@ function drawApiary(b, def, color, now) {
     ctx.stroke();
   }
   ctx.fillStyle = '#e91e63';
-  for (const dx of [-5, def.w + 3]) {
+  for (const dx of [5, def.w - 5]) {
     ctx.beginPath();
-    ctx.arc(x + dx, y + def.h - 2, 2.5, 0, 7);
+    ctx.arc(x + dx, y + def.h - 5, 2, 0, 7);
     ctx.fill();
   }
   ctx.restore();
@@ -3601,8 +3617,8 @@ function drawPlaza(b, def, color, now) {
   ctx.save();
   ctx.fillStyle = '#b0bec5';
   ctx.fillRect(x, y, def.w, def.h);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(97,97,97,0.35)';
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(x + 1.5, y + 1.5, def.w - 3, def.h - 3);
   ctx.strokeStyle = '#8a9499';
   ctx.lineWidth = 1;
@@ -3642,8 +3658,8 @@ function drawVegetableBed(b, def, color, now) {
   ctx.save();
   ctx.fillStyle = '#795548';
   ctx.fillRect(x + 2, y + 2, def.w - 4, def.h - 4);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(78,52,46,0.45)';
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
   ctx.strokeStyle = '#4e342e';
   ctx.lineWidth = 2;
@@ -3679,8 +3695,8 @@ function drawFlowerBed(b, def, color, now) {
   ctx.save();
   ctx.fillStyle = '#558b2f';
   ctx.fillRect(x + 2, y + 2, def.w - 4, def.h - 4);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(46,125,50,0.40)';
+  ctx.lineWidth = 1.2;
   ctx.strokeRect(x + 2, y + 2, def.w - 4, def.h - 4);
   const count = b.upgraded ? 12 : 8;
   for (let i = 0; i < count; i++) {
@@ -3802,7 +3818,7 @@ function drawVillageBuilding(b, def, color, now, view) {
 
 function drawBuildings(view, now) {
   for (const b of view.buildings.values()) {
-    const def = BUILDING_DEFS[b.type];
+    const def = buildingDrawDef(b, BUILDING_DEFS[b.type]);
     const owner = view.players.get(b.owner);
     const color = owner ? owner.color : '#999999';
     drawBuildingGround(b, def, color, view);
@@ -4629,16 +4645,16 @@ function drawPlacementGhost() {
         for (let colIndex = 0; colIndex < gridSize; colIndex++) {
           const cellX = x + colIndex * 40;
           const cellY = y + row * 40;
-          ctx.fillStyle = valid ? 'rgba(65,190,100,0.48)' : 'rgba(230,80,70,0.52)';
-          ctx.fillRect(cellX + 2, cellY + 2, 36, 36);
-          ctx.strokeStyle = valid ? '#e9ffe9' : '#fff0ed';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(cellX + 3, cellY + 3, 34, 34);
+          ctx.fillStyle = valid ? 'rgba(65,190,100,0.42)' : 'rgba(230,80,70,0.46)';
+          ctx.fillRect(cellX, cellY, 40, 40);
+          ctx.strokeStyle = valid ? 'rgba(233,255,233,0.75)' : 'rgba(255,240,237,0.75)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cellX + 0.5, cellY + 0.5, 39, 39);
         }
       }
       ctx.strokeStyle = valid ? 'rgba(233,255,233,0.9)' : 'rgba(255,240,237,0.9)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x + 1, y + 1, footprint.w - 2, footprint.h - 2);
+      ctx.strokeRect(x, y, footprint.w, footprint.h);
     } else {
       const col = valid ? '105,240,174' : '255,82,82';
       ctx.fillStyle = `rgba(${col},0.25)`;
@@ -4729,8 +4745,10 @@ function drawMinimap(view) {
     const owner = view.players.get(b.owner);
     mmCtx.fillStyle = b.type === 11 ? '#8d7b68' : owner ? owner.color : '#999999';
     const def = BUILDING_DEFS[b.type];
-    const w = Math.max(3, def.w * k);
-    mmCtx.fillRect(b.x * k - w / 2, b.y * k - w / 2, w, w);
+    const dimensions = buildingDimensions(b, def);
+    const w = Math.max(3, dimensions.w * k);
+    const h = Math.max(3, dimensions.h * k);
+    mmCtx.fillRect(b.x * k - w / 2, b.y * k - h / 2, w, h);
   }
   for (const u of view.units.values()) {
     const owner = view.players.get(u.owner);

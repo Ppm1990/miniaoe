@@ -5,6 +5,7 @@ const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 const CONFIG = require('../server/config');
+const Game = require('../server/game');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 let failed = false;
@@ -185,13 +186,20 @@ try {
     'drawTower',
     'drawHouse',
     'shade',
-    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { roadStyleForStage, buildingGroundRect, drawBuildingGround, drawRoad, drawPasture, drawApiary, drawPlaza, drawVegetableBed, drawFlowerBed, BUILDING_DEFS };'
+    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { roadStyleForStage, buildingDimensions, buildingDrawDef, buildingGroundRect, drawBuildingGround, drawRoad, drawPasture, drawApiary, drawPlaza, drawVegetableBed, drawFlowerBed, BUILDING_DEFS };'
   );
   const api = factory(ctx, (id, i) => ((id * 13 + i * 17) % 97) / 97, () => 'rgba(0,0,0,0.5)', () => {}, () => {}, () => {}, () => {}, () => '#795548');
   assert.strictEqual(api.roadStyleForStage(1), 'dirt');
   assert.strictEqual(api.roadStyleForStage(2), 'gravel');
   assert.strictEqual(api.roadStyleForStage(3), 'paved');
   assert.strictEqual(api.roadStyleForStage(5), 'paved');
+  assert.deepStrictEqual(api.buildingDimensions({ gridSize: 1 }, api.BUILDING_DEFS[13]), { w: 40, h: 40 });
+  assert.strictEqual(api.buildingDrawDef({ gridSize: 2 }, api.BUILDING_DEFS[10]).w, 80);
+  assert.strictEqual(api.buildingDrawDef({ gridSize: 2 }, api.BUILDING_DEFS[10]).h, 80);
+  assert.strictEqual(api.buildingDrawDef({ gridSize: 0 }, api.BUILDING_DEFS[10]).w, 60);
+  const groundSource = jsSource.slice(jsSource.indexOf('function drawBuildingGround'), jsSource.indexOf('function drawRoad'));
+  assert(!groundSource.includes('hexA(color'), 'Gebäudeboden hat wieder eine Besitzerfarben-Kontur');
+  assert(groundSource.includes('rgba(74,64,47,0.20)'), 'Natürliche, dezente Bodenkante fehlt');
   assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 2 }, api.BUILDING_DEFS[10]), { x: 460, y: 460, w: 80, h: 80 });
   assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 0 }, api.BUILDING_DEFS[10]), { x: 464, y: 469, w: 72, h: 62 });
   const view = (stage) => ({ players: new Map([[1, { id: 1, stage, color: '#e74c3c' }]]) });
@@ -282,7 +290,23 @@ try {
   drawPlacementGhost();
   assert.strictEqual(fills.length, 4, '2×2-Vorschau besteht nicht aus vier Einzelkästchen');
   assert.strictEqual(strokes.length, 5, 'Vorschau-Kästchen oder Außenrand fehlen');
-  assert(fills.every((args) => args[2] === 36 && args[3] === 36), 'Vorschau-Kästchen haben nicht den Referenz-Abstand');
+  assert(fills.every((args) => args[2] === 40 && args[3] === 40), 'Vorschau-Kästchen sind kleiner als das 40er-Raster');
+  assert(strokes.slice(0, 4).every((args) => args[2] === 39 && args[3] === 39), 'Vorschau-Zellrändern fehlt die volle Rastergröße');
+  fills.length = 0;
+  strokes.length = 0;
+  mode.type = 13;
+  drawPlacementGhost();
+  assert.strictEqual(fills.length, 1, 'Bienenstock passt nicht in ein 1×1-Kästchen');
+  assert.strictEqual(fills[0][2], 40);
+  assert.strictEqual(fills[0][3], 40);
+  assert.strictEqual(strokes.length, 2, 'Bienenstock-Vorschau oder Außenrand fehlt');
+  fills.length = 0;
+  strokes.length = 0;
+  mode.type = 20;
+  drawPlacementGhost();
+  assert.strictEqual(fills.length, 9, '3×3-Vorschau besteht nicht aus neun vollen Kästchen');
+  assert(fills.every((args) => args[2] === 40 && args[3] === 40));
+  mode.type = 10;
   mode.grid = false;
   fills.length = 0;
   strokes.length = 0;
@@ -291,7 +315,7 @@ try {
   assert.strictEqual(strokes.length, 1, 'Freier Vorschau-Rand wurde verändert');
   assert.strictEqual(fills[0][2], 60);
   assert.strictEqual(fills[0][3], 50);
-  console.log('  ok - Rastervorschau mit einzelnen Kästchen und unveränderter freier Vorschau');
+  console.log('  ok - Volle 40er-Vorschau für 1×1, 2×2 und 3×3 inklusive Bienenstock; freie Vorschau unverändert');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Raster-Vorschau: ' + e.message);
@@ -822,6 +846,37 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Client-Bauraster: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const defs = jsSource.slice(defsStart, defsEnd);
+  const game = Game.createGame({ ...CONFIG, mapSize: 2800, fogEnabled: false });
+  const join = Game.joinGame(game, 'P1');
+  const player = join.player;
+  game.phase = 'playing';
+  player.stage = 5;
+  for (const key of ['wood', 'food', 'gold', 'stone', 'iron']) player[key] = 10000;
+  const builder = Game.createUnit(game, player.id, 'villager', 900.25, 900.25);
+  const building = Game.createBuilding(game, player.id, 'house', 500.25, 500.25, true, 2);
+  const resourceDef = CONFIG.resourceTypes.tree;
+  const resource = { id: game.nextId++, type: 'tree', x: 1079.6, y: 1020, radius: resourceDef.radius, amount: 240, maxAmount: 240, yields: 'wood' };
+  game.resources.set(resource.id, resource);
+  const raw = Game.buildSnapshot(game, player.id);
+  assert.strictEqual(raw.units.find((u) => u[0] === builder.id)[3], 900.25, 'Einheitenpositionen werden noch gerundet');
+  assert.strictEqual(raw.buildings.find((b) => b[0] === building.id)[3], 500.25, 'Gebäudepositionen werden noch gerundet');
+  assert.strictEqual(raw.resources.find((r) => r[0] === resource.id)[2], 1079.6, 'Ressourcenpositionen werden noch gerundet');
+  const decodeSnapshot = new Function(defs + jsSource.slice(jsSource.indexOf('function decodeSnapshot'), jsSource.indexOf('function onState')) + '\nreturn decodeSnapshot;')();
+  const snap = decodeSnapshot(raw);
+  const placementValid = new Function('curSnap', defs + jsSource.slice(jsSource.indexOf('function placementValid'), jsSource.indexOf('function tryPlaceAt')) + '\nreturn placementValid;')(snap);
+  assert.strictEqual(placementValid(1020, 1020, 10, false, true), false, 'Client zeigt den rundungsbedingt blockierten Platz grün');
+  const error = Game.handleCommand(game, player.id, { t: 'build', ids: [builder.id], buildingType: 'house', x: 1020, y: 1020, grid: true });
+  assert(error && error.includes('Ressourcen'), 'Server und Client bewerten denselben Platz unterschiedlich: ' + error);
+  console.log('  ok - Exakte Snapshot-Koordinaten verhindern Grün/rot-Abweichungen zwischen Client und Server');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Client/Server-Platzübereinstimmung: ' + e.message);
 }
 
 try {

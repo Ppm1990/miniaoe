@@ -43,7 +43,7 @@
 - **Kleine Hindernisse:** Bäume und Beerenbüsche werden nach erfolgreicher Gesamtprüfung abgeräumt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin atomar.
 - **Direkt weiterbauen:** Nach jeder Strecke kann sofort die nächste gezogen werden, ohne das Gebäude erneut auszuwählen. Esc beendet den Modus.
 - **Ausbau für jedes Gebäude:** 23 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
-- **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gemeinsame Sicht, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
+- **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gesamte Karte ohne Nebel und ohne Sichtlimits bei Befehlen, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
 
 ### Spielstand und Late Join
 
@@ -60,8 +60,8 @@
 ### Wege-Optik, Bauraster und Dorfdekor
 
 - **Wege nach Entwicklungsstufe:** Stufe 1 Erdweg, Stufe 2 Schotter, ab Stufe 3 Pflaster. Bestehende Wege verwenden die aktuelle Besitzerstufe; Tempo, Routing und Kosten bleiben unverändert.
-- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Wie in `mylittlefarm` erscheint während des Bauens das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede Zelle einzeln mit Abstand und hellem Rand markiert.
-- **Gebäudeböden und Grenzen:** Dezenter abgerundeter Boden mit Besitzerkante unter fertigen Gebäuden und Baustellen (außer Mauern, Toren und Wegen). Rastergebäude zeigen den vollen Footprint, freie Gebäude einen schmalen Rand. Die Bodenoptik folgt wie die Wege der Besitzerstufe (Erde, Schotter, Pflaster) und verändert keine Spielregeln.
+- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server mit exakt denselben ungerundeten Positionen geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Wie in `mylittlefarm` erscheint während des Bauens das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede volle Zelle einzeln markiert. Fertiggrafik, Auswahl, Kollision, Wegfindung und Ausbildungs-Spawns verwenden denselben Footprint.
+- **Gebäudeböden und Grenzen:** Dezenter abgerundeter Naturboden mit schwacher neutraler Kante statt rotem Besitzerrahmen unter fertigen Gebäuden und Baustellen (außer Mauern, Toren und Wegen). Rastergebäude zeigen und belegen den vollen Footprint, freie Gebäude einen schmalen Rand. Die Bodenoptik folgt wie die Wege der Besitzerstufe (Erde, Schotter, Pflaster). Auch Schafweide, Dorfplatz, Bienenstock und Beete verwenden dezente Holz-, Stein- und Pflanzenkanten.
 - **Neue Grafik:** Schafweide mit Zaun, Tor, Unterstand und animierten Schafen; Bienenstock mit Holzbeute, Dach, Flugloch, Landebrett und Bienen; Dorfplatz mit Pflaster, Flagge, Bänken und Blumen. Alle bisherigen Funktionen bleiben erhalten.
 - **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
 - **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
