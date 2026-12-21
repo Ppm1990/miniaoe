@@ -185,15 +185,23 @@ try {
     'drawTower',
     'drawHouse',
     'shade',
-    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { roadStyleForStage, drawRoad, drawPasture, drawApiary, drawPlaza, drawVegetableBed, drawFlowerBed, BUILDING_DEFS };'
+    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn { roadStyleForStage, buildingGroundRect, drawBuildingGround, drawRoad, drawPasture, drawApiary, drawPlaza, drawVegetableBed, drawFlowerBed, BUILDING_DEFS };'
   );
   const api = factory(ctx, (id, i) => ((id * 13 + i * 17) % 97) / 97, () => 'rgba(0,0,0,0.5)', () => {}, () => {}, () => {}, () => {}, () => '#795548');
   assert.strictEqual(api.roadStyleForStage(1), 'dirt');
   assert.strictEqual(api.roadStyleForStage(2), 'gravel');
   assert.strictEqual(api.roadStyleForStage(3), 'paved');
   assert.strictEqual(api.roadStyleForStage(5), 'paved');
+  assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 2 }, api.BUILDING_DEFS[10]), { x: 460, y: 460, w: 80, h: 80 });
+  assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 0 }, api.BUILDING_DEFS[10]), { x: 464, y: 469, w: 72, h: 62 });
   const view = (stage) => ({ players: new Map([[1, { id: 1, stage, color: '#e74c3c' }]]) });
-  for (const stage of [1, 2, 3]) api.drawRoad({ id: 30, owner: 1, type: 11, x: 500, y: 500 }, api.BUILDING_DEFS[11], '#e74c3c', 1000, view(stage));
+  for (const stage of [1, 2, 3]) {
+    api.drawRoad({ id: 30, owner: 1, type: 11, x: 500, y: 500 }, api.BUILDING_DEFS[11], '#e74c3c', 1000, view(stage));
+    api.drawBuildingGround({ id: 31, owner: 1, type: 10, x: 500, y: 500, gridSize: 2 }, api.BUILDING_DEFS[10], '#e74c3c', view(stage));
+  }
+  const beforeLineGround = ctx.calls;
+  api.drawBuildingGround({ id: 32, owner: 1, type: 11, x: 500, y: 500, gridSize: 1 }, api.BUILDING_DEFS[11], '#e74c3c', view(3));
+  assert.strictEqual(ctx.calls, beforeLineGround, 'Wege erhalten unnötig einen zusätzlichen Gebäudeboden');
   for (const [type, name] of [[20, 'drawPasture'], [13, 'drawApiary'], [15, 'drawPlaza'], [21, 'drawVegetableBed'], [22, 'drawFlowerBed']]) {
     api[name]({ id: 40 + type, owner: 1, type, x: 500, y: 500, upgraded: 1 }, api.BUILDING_DEFS[type], '#e74c3c', 1000, view(3));
   }
@@ -202,6 +210,91 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Dorf- und Weggrafiken: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawBuildGrid');
+  const end = jsSource.indexOf('function drawPlacementGhost');
+  const moves = [];
+  const ctx = new Proxy({ calls: 0 }, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Rasterkoordinate');
+        if (property === 'moveTo') moves.push(args);
+        target.calls++;
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const mode = { grid: true };
+  const factory = new Function('ctx', 'placementMode', 'camera', 'viewW', 'viewH', jsSource.slice(start, end) + '\nreturn drawBuildGrid;');
+  const drawBuildGrid = factory(ctx, mode, { x: 1000, y: 1000, zoom: 1 }, 800, 600);
+  drawBuildGrid({ mapSize: 2800 });
+  assert(ctx.calls > 20 && moves.some((args) => args[0] === 580), 'Sichtbarer Bau-Rasterbereich fehlt oder ist falsch ausgerichtet');
+  const before = ctx.calls;
+  mode.grid = false;
+  drawBuildGrid({ mapSize: 2800 });
+  assert.strictEqual(ctx.calls, before, 'Raster wird im freien Platzierungsmodus angezeigt');
+  console.log('  ok - Bau-Raster erscheint nur im Rastermodus über dem sichtbaren Kartenbereich');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Sichtbarer Bau-Rasterbereich: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function drawPlacementGhost');
+  const end = jsSource.indexOf('function drawDeployGhost');
+  const fills = [];
+  const strokes = [];
+  const ctx = new Proxy({ calls: 0 }, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Vorschau-Koordinate');
+        if (property === 'fillRect') fills.push(args);
+        if (property === 'strokeRect') strokes.push(args);
+        target.calls++;
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const mode = { type: 10, grid: true, drag: null };
+  const factory = new Function(
+    'ctx',
+    'placementMode',
+    'mousePos',
+    'curSnap',
+    'screenToWorld',
+    'placementValid',
+    'isLineBuildType',
+    jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn drawPlacementGhost;'
+  );
+  const drawPlacementGhost = factory(ctx, mode, { x: 0, y: 0 }, {}, () => ({ x: 1000, y: 1000 }), () => true, () => false);
+  drawPlacementGhost();
+  assert.strictEqual(fills.length, 4, '2×2-Vorschau besteht nicht aus vier Einzelkästchen');
+  assert.strictEqual(strokes.length, 5, 'Vorschau-Kästchen oder Außenrand fehlen');
+  assert(fills.every((args) => args[2] === 36 && args[3] === 36), 'Vorschau-Kästchen haben nicht den Referenz-Abstand');
+  mode.grid = false;
+  fills.length = 0;
+  strokes.length = 0;
+  drawPlacementGhost();
+  assert.strictEqual(fills.length, 1, 'Freie Vorschau wurde verändert');
+  assert.strictEqual(strokes.length, 1, 'Freier Vorschau-Rand wurde verändert');
+  assert.strictEqual(fills[0][2], 60);
+  assert.strictEqual(fills[0][3], 50);
+  console.log('  ok - Rastervorschau mit einzelnen Kästchen und unveränderter freier Vorschau');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Raster-Vorschau: ' + e.message);
 }
 
 const fnStart = jsSource.indexOf('function decodeSnapshot');
@@ -941,6 +1034,28 @@ try {
   console.error('  FAIL - Stop-Button: ' + e.message);
 }
 
+try {
+  const start = jsSource.indexOf('function showError');
+  const end = jsSource.indexOf('function showBanner');
+  const joinButton = { disabled: true, textContent: 'Beitritt läuft …' };
+  const overlayMsg = { textContent: '' };
+  const factory = new Function('document', 'addFeedItem', 'gameScreen', 'connected', jsSource.slice(start, end) + '\nreturn showError;');
+  const showError = factory(
+    { getElementById: (id) => (id === 'btnJoin' ? joinButton : id === 'overlayMsg' ? overlayMsg : null) },
+    () => {},
+    'join',
+    true
+  );
+  showError('Kein freier Startplatz');
+  assert.strictEqual(overlayMsg.textContent, 'Kein freier Startplatz');
+  assert.strictEqual(joinButton.disabled, false, 'Join-Button bleibt nach einem Fehler deaktiviert');
+  assert.strictEqual(joinButton.textContent, 'Mitspielen');
+  console.log('  ok - Join-Fehler zeigen die Meldung und geben den Button wieder frei');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Join-Fehlerbehandlung: ' + e.message);
+}
+
 for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="resUnits"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnVillagerRally"', 'id="btnEndGame"', 'id="btnWakeLock"']) {
   if (!html.includes(id)) {
     failed = true;
@@ -956,13 +1071,13 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'btnGridPlacement', 'miniaoe-grid-placement', 'BUILDING_GRID_SIZES', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function roundedRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'btnGridPlacement', 'miniaoe-grid-placement', 'BUILDING_GRID_SIZES', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'gespeicherter Platz bleibt erhalten', 'während einer laufenden Partie beitreten', 'Beitritt läuft …']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
   }
 }
-if (!failed) console.log('  ok - Wake Lock/Fallback, 22 Gebäude, Bauraster, Ninja, Zivilisation, Spielstil-Pop-ups, Bündnisse, Grafiken, Stufen, Silo und Abriss sind verdrahtet');
+if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude, Bauraster, Zivilisation, Bündnisse, Spielstand- und Late-Join-Hinweise sind verdrahtet');
 
 const externals = html.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/g);
 if (externals) {

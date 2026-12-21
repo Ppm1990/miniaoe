@@ -6,11 +6,16 @@ const path = require('path');
 const { WSConnection, acceptKey } = require('./websocket');
 const Game = require('./game');
 const CONFIG = require('./config');
+const Persistence = require('./persistence');
 
 function createApp(options = {}) {
-  const config = { ...CONFIG, ...options };
+  const { saveFile = null, ...overrides } = options;
+  const config = { ...CONFIG, ...overrides };
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'));
   const game = Game.createGame(config);
+  if (saveFile && Persistence.loadGame(game, saveFile)) {
+    console.log(`Spielstand geladen: ${saveFile}`);
+  }
   const clients = new Map();
 
   const server = http.createServer((req, res) => {
@@ -205,9 +210,22 @@ function createApp(options = {}) {
     }
   }, config.heartbeatMs || 30000);
 
+  function saveGame() {
+    if (!saveFile) return;
+    try {
+      Persistence.saveGame(game, saveFile);
+    } catch (e) {
+      console.error('Spielstand konnte nicht gespeichert werden:', e.message);
+    }
+  }
+
+  const saveTimer = saveFile ? setInterval(saveGame, config.saveIntervalMs) : null;
+
   function close() {
     clearInterval(tickTimer);
     clearInterval(heartbeatTimer);
+    if (saveTimer) clearInterval(saveTimer);
+    saveGame();
     for (const [conn] of clients) {
       try {
         conn.socket.destroy();
@@ -217,11 +235,13 @@ function createApp(options = {}) {
     server.close();
   }
 
-  return { server, game, close };
+  return { server, game, close, save: saveGame };
 }
 
 if (require.main === module) {
-  const app = createApp();
+  const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+  const saveFile = process.env.SAVE_FILE || path.join(dataDir, 'miniaoe-save.json');
+  const app = createApp({ saveFile });
   app.server.listen(CONFIG.port, CONFIG.host, () => {
     console.log(`Mini-AoE Server läuft auf http://${CONFIG.host}:${CONFIG.port}`);
     console.log(`Spieler im gleichen WLAN öffnen: http://<IP-dieses-Rechners>:${CONFIG.port}`);

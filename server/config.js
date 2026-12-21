@@ -5,6 +5,7 @@ const CONFIG = {
   port: parseInt(process.env.PORT || '3000', 10),
   tickMs: 100,
   heartbeatMs: 30000,
+  saveIntervalMs: Math.max(1000, parseInt(process.env.SAVE_INTERVAL_MS || '5000', 10) || 5000),
   minPlayers: parseInt(process.env.MIN_PLAYERS || '2', 10),
   maxPlayers: 6,
   mapSize: 4200,

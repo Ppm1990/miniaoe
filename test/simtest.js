@@ -636,11 +636,105 @@ test('Wiederbeitritt mit gleichem Namen uebernimmt den Platz', () => {
   assert.strictEqual(game.players.size, 2);
 });
 
-test('Join waehrend des Spiels mit fremdem Namen wird abgelehnt', () => {
+test('Late Join: verbundener Name erzeugt keine zweite Basis', () => {
   const game = makeGame(2);
   Game.startGame(game);
+  const p1 = players(game)[0];
+  const unitCount = game.units.size;
+  const buildingCount = game.buildings.size;
+  const duplicate = Game.joinGame(game, 'p1');
+  assert(duplicate.error && duplicate.error.includes('noch verbunden'), 'verbundener Doppelname wurde nicht abgelehnt');
+  assert.strictEqual(game.players.size, 2);
+  assert.strictEqual(game.units.size, unitCount);
+  assert.strictEqual(game.buildings.size, buildingCount);
+  Game.playerDisconnected(game, p1.id);
+  const rejoin = Game.joinGame(game, 'P1');
+  assert(!rejoin.error, rejoin.error);
+  assert.strictEqual(rejoin.rejoin, true);
+  assert.strictEqual(rejoin.player.id, p1.id);
+  assert.strictEqual(game.players.size, 2);
+});
+
+test('Late Join: neuer Spieler bekommt Basis, Startvorraete und nahe Ressourcen', () => {
+  const game = makeGame(2);
+  Game.startGame(game);
+  const resourceCount = game.resources.size;
   const res = Game.joinGame(game, 'Fremder');
-  assert(res.error && res.error.includes('läuft'), 'erwartete Ablehnung, bekam: ' + JSON.stringify(res));
+  assert(!res.error, res.error);
+  assert.strictEqual(res.lateJoin, true);
+  const p = res.player;
+  assert.strictEqual(game.players.size, 3);
+  assert.strictEqual(p.alive, true);
+  assert.strictEqual(p.connected, true);
+  assert.strictEqual(p.modifier, 'normal');
+  assert.strictEqual(p.stage, 3);
+  assert.deepStrictEqual([p.wood, p.food, p.gold, p.stone, p.iron], [200, 200, 100, 100, 0]);
+  const base = game.buildings.get(p.baseId);
+  assert(base && base.type === 'base' && base.complete && base.owner === p.id, 'eigene fertige Basis fehlt');
+  assert.strictEqual(unitsOf(game, p.id).length, game.config.startingVillagers);
+  for (const other of players(game)) {
+    if (other.id === p.id) continue;
+    const otherBase = game.buildings.get(other.baseId);
+    assert(Math.hypot(base.x - otherBase.x, base.y - otherBase.y) >= 500, 'Startplatz liegt zu nah an einer bestehenden Basis');
+  }
+  const addedResources = game.resources.size - resourceCount;
+  assert(addedResources > 0 && addedResources <= 25, 'Basis-Ressourcen wurden nicht oder mehrfach global erzeugt: ' + addedResources);
+  assert([...game.resources.values()].some((r) => Math.hypot(r.x - base.x, r.y - base.y) < 400), 'keine Ressourcen nahe der neuen Basis');
+  run(game, 1);
+  assert.strictEqual(game.phase, 'playing');
+});
+
+test('Late Join: dichte Zufallskarte raeumt nur kleine Baeume und Buesche', () => {
+  const game = makeGame(2, { mapSize: 4200, randomSpawns: true });
+  game.rngState = 23;
+  Game.startGame(game);
+  const before = new Map(game.resources);
+  const res = Game.joinGame(game, 'Clara');
+  assert(!res.error, res.error);
+  const removed = [...before].filter(([id]) => !game.resources.has(id));
+  assert(removed.length > 0, 'Regression-Seed 23 hat keinen kleinen Baum im Startumkreis abgeraeumt');
+  for (const [id, resource] of before) {
+    const clearable = !!game.config.resourceTypes[resource.type].clearOnLineBuild;
+    if (clearable) continue;
+    assert.strictEqual(game.resources.get(id), resource, 'geschuetzte Ressource wurde beim Late Join entfernt: ' + resource.type);
+  }
+  for (const [, resource] of removed) {
+    assert(game.config.resourceTypes[resource.type].clearOnLineBuild, 'unerlaubte Ressource abgeraeumt: ' + resource.type);
+  }
+  assert.deepStrictEqual([res.player.wood, res.player.food, res.player.gold, res.player.stone, res.player.iron], [200, 200, 100, 100, 0]);
+});
+
+test('Late Join: Solo wird zur Mehrspielerpartie', () => {
+  const game = makeGame(1);
+  Game.startGame(game, { solo: true });
+  assert.strictEqual(game.solo, true);
+  const res = Game.joinGame(game, 'Nachrücker');
+  assert(!res.error, res.error);
+  assert.strictEqual(game.solo, false);
+  assert.strictEqual(game.players.size, 2);
+  run(game, 1);
+  assert.strictEqual(game.phase, 'playing');
+});
+
+test('Late Join: volle Runde wird weiterhin abgelehnt', () => {
+  const game = makeGame(6);
+  Game.startGame(game);
+  const res = Game.joinGame(game, 'Siebter');
+  assert(res.error && res.error.includes('voll'), 'erwartete Ablehnung, bekam: ' + JSON.stringify(res));
+  assert.strictEqual(game.players.size, 6);
+});
+
+test('Late Join: ohne freien Startplatz wird kein Spieler angelegt', () => {
+  const game = makeGame(2, { mapSize: 500 });
+  Game.startGame(game);
+  const playerCount = game.players.size;
+  const unitCount = game.units.size;
+  const buildingCount = game.buildings.size;
+  const res = Game.joinGame(game, 'KeinPlatz');
+  assert(res.error && res.error.includes('Kein freier Startplatz'), 'erwarteter Platzfehler fehlt: ' + JSON.stringify(res));
+  assert.strictEqual(game.players.size, playerCount);
+  assert.strictEqual(game.units.size, unitCount);
+  assert.strictEqual(game.buildings.size, buildingCount);
 });
 
 test('Nach Ablauf der Gnadenfrist scheidet der Spieler aus', () => {

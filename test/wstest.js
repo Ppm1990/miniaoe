@@ -176,10 +176,17 @@ async function main() {
     clients.push(c4);
     await c4.open;
     c4.send({ t: 'join', name: 'Dora' });
-    const errMsg = await c4.waitFor((m) => m.t === 'error');
-    assert(errMsg.msg.includes('läuft'), 'unerwartete Fehlermeldung: ' + errMsg.msg);
-    c4.close();
-    console.log('  ok - Join während des Spiels wird abgelehnt');
+    const doraWelcome = await c4.waitFor((m) => m.t === 'welcome');
+    const doraState = await c4.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    const dora = doraState.players.find((p) => p.id === doraWelcome.id);
+    assert(dora && dora.name === 'Dora' && dora.alive && dora.connected, 'Late-Join-Spieler fehlt im Snapshot');
+    assert.deepStrictEqual([dora.wood, dora.food, dora.gold, dora.stone, dora.iron], [200, 200, 100, 100, 0]);
+    assert.strictEqual(doraState.units.filter((u) => u[1] === dora.id).length, 3, 'Dorfbewohner für Late Join fehlen');
+    assert(doraState.buildings.some((b) => b[1] === dora.id && b[2] === 0), 'Basis für Late Join fehlt');
+    assert(doraState.resources.length > 0, 'Ressourcen für Late Join fehlen');
+    const broadcastState = await c1.waitFor((m) => m.t === 'state' && m.players.some((p) => p.id === dora.id && p.name === 'Dora'));
+    assert.strictEqual(broadcastState.players.length, 4, 'Bestandsspieler erhalten keinen Late-Join-Broadcast');
+    console.log('  ok - Late Join mit Basis, Dorfbewohnern, Startvorräten und Broadcast');
 
     const claraWelcome = await c3.waitFor((m) => m.t === 'welcome');
     c3.close();

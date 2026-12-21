@@ -1,0 +1,211 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Game = require('../server/game');
+const CONFIG = require('../server/config');
+const Persistence = require('../server/persistence');
+const { createApp } = require('../server/server');
+
+function testConfig(overrides = {}) {
+  return { ...CONFIG, minPlayers: 2, mapSize: 2800, randomSpawns: false, startingStage: 3, ...overrides };
+}
+
+function makeGame(playerCount = 2) {
+  const game = Game.createGame(testConfig());
+  for (let i = 0; i < playerCount; i++) {
+    const result = Game.joinGame(game, 'P' + (i + 1));
+    assert(!result.error, result.error);
+  }
+  return game;
+}
+
+async function withTempDir(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'miniaoe-persistence-'));
+  try {
+    return await fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function listen(app) {
+  await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+}
+
+async function closeApp(app) {
+  await new Promise((resolve) => {
+    app.server.once('close', resolve);
+    app.close();
+  });
+}
+
+async function test(name, fn) {
+  await fn();
+  console.log('  ok - ' + name);
+}
+
+async function main() {
+  await test('Persistenz: fehlender Stand, Lobby-Rejoin und atomare Datei', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'save.json');
+      const empty = makeGame(0);
+      assert.strictEqual(Persistence.loadGame(empty, file), false);
+      const lobby = makeGame(1);
+      const playerId = [...lobby.players.keys()][0];
+      Persistence.saveGame(lobby, file);
+      assert.deepStrictEqual(fs.readdirSync(dir), ['save.json']);
+      assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).version, 1);
+      const restored = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(restored, file), true);
+      assert.strictEqual(restored.phase, 'lobby');
+      assert.strictEqual(restored.players.get(playerId).connected, false);
+      const rejoin = Game.joinGame(restored, 'P1');
+      assert(!rejoin.error, rejoin.error);
+      assert.strictEqual(rejoin.rejoin, true);
+      assert.strictEqual(rejoin.player.id, playerId);
+      assert.strictEqual(restored.players.size, 1);
+      fs.writeFileSync(file, '{kaputt', 'utf8');
+      assert.throws(() => Persistence.loadGame(restored, file));
+      assert.strictEqual(restored.phase, 'lobby');
+      assert.strictEqual(restored.players.size, 1);
+    });
+  });
+
+  await test('Persistenz: komplette Partie inklusive Nebel, auftraegen und Upgrades', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'state.json');
+      const game = makeGame(2);
+      Game.startGame(game);
+      for (let i = 0; i < 20; i++) Game.tick(game, 0.1);
+      const p1 = [...game.players.values()][0];
+      const p2 = [...game.players.values()][1];
+      p1.wood = 777;
+      p1.upgrades.tools = true;
+      const unit = [...game.units.values()].find((u) => u.owner === p1.id);
+      const moveError = Game.handleCommand(game, p1.id, { t: 'move', ids: [unit.id], x: 600, y: 600 });
+      assert.strictEqual(moveError, null);
+      unit.carry = { type: 'wood', amount: 7 };
+      unit.armorLevel = 2;
+      const base = game.buildings.get(p1.baseId);
+      base.queue.push({ type: 'villager', timeLeft: 5, total: 7 });
+      base.rally = { x: base.x + 90, y: base.y + 80 };
+      Game.buildSnapshot(game, p1.id);
+      assert(p1.explored instanceof Uint8Array && p1.explored.length > 0);
+      Game.playerDisconnected(game, p1.id);
+      p1.disconnectedAt = Date.now() - 999999;
+      const expected = {
+        tick: game.tick,
+        nextId: game.nextId,
+        nextPlayerId: game.nextPlayerId,
+        rngState: game.rngState,
+        roadVersion: game.roadVersion,
+        fxId: game.fxId,
+        eventId: game.eventId,
+        units: game.units.size,
+        buildings: game.buildings.size,
+        resources: game.resources.size,
+      };
+      Persistence.saveGame(game, file);
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert(Array.isArray(raw.players.find((p) => p.id === p1.id).explored));
+      assert.deepStrictEqual(fs.readdirSync(dir), ['state.json']);
+
+      const restored = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(restored, file), true);
+      assert.strictEqual(restored.phase, 'playing');
+      assert.strictEqual(restored.mapSize, game.mapSize);
+      assert.strictEqual(restored.tick, expected.tick);
+      assert.strictEqual(restored.nextId, expected.nextId);
+      assert.strictEqual(restored.nextPlayerId, expected.nextPlayerId);
+      assert.strictEqual(restored.rngState, expected.rngState);
+      assert.strictEqual(restored.roadVersion, expected.roadVersion);
+      assert.strictEqual(restored.fxId, expected.fxId);
+      assert.strictEqual(restored.eventId, expected.eventId);
+      assert.strictEqual(restored.units.size, expected.units);
+      assert.strictEqual(restored.buildings.size, expected.buildings);
+      assert.strictEqual(restored.resources.size, expected.resources);
+      const restoredP1 = restored.players.get(p1.id);
+      const restoredP2 = restored.players.get(p2.id);
+      assert.strictEqual(restoredP1.wood, 777);
+      assert.strictEqual(restoredP1.upgrades.tools, true);
+      assert.strictEqual(restoredP1.connected, false);
+      assert.strictEqual(restoredP1.disconnectedAt, null);
+      assert.strictEqual(restoredP1.fogCache, null);
+      assert(restoredP1.explored instanceof Uint8Array);
+      assert.deepStrictEqual(Array.from(restoredP1.explored), Array.from(p1.explored));
+      assert.strictEqual(restoredP2.connected, false);
+      assert.strictEqual(restoredP2.disconnectedAt, null);
+      const restoredUnit = restored.units.get(unit.id);
+      assert.strictEqual(restoredUnit.order.type, 'move');
+      assert.deepStrictEqual(restoredUnit.carry, { type: 'wood', amount: 7 });
+      assert.strictEqual(restoredUnit.armorLevel, 2);
+      const restoredBase = restored.buildings.get(base.id);
+      assert.strictEqual(restoredBase.queue.length, 1);
+      assert.strictEqual(restoredBase.queue[0].timeLeft, 5);
+      assert.deepStrictEqual(restoredBase.rally, base.rally);
+      const snapshot = Game.buildSnapshot(restored, restoredP1.id);
+      assert(snapshot.fog && snapshot.fog.data.length > 0, 'Nebel konnte nach Restore nicht neu berechnet werden');
+      for (let i = 0; i < 10; i++) Game.tick(restored, 0.1);
+      assert.strictEqual(restoredP1.alive, true, 'Restore darf keine alte Disconnect-Gnadenfrist ausloesen');
+      assert.strictEqual(restoredP2.alive, true);
+      const rejoin = Game.joinGame(restored, 'P1');
+      assert(!rejoin.error, rejoin.error);
+      assert.strictEqual(rejoin.player.id, p1.id);
+      assert.strictEqual(rejoin.player.connected, true);
+    });
+  });
+
+  await test('Server: automatisches Laden, periodisches Speichern und Speichern beim Schliessen', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'server-save.json');
+      const options = {
+        saveFile: file,
+        minPlayers: 2,
+        tickMs: 50,
+        heartbeatMs: 60000,
+        saveIntervalMs: 1000,
+        mapSize: 2800,
+        randomSpawns: false,
+      };
+      const app = createApp(options);
+      await listen(app);
+      const anna = Game.joinGame(app.game, 'Anna').player;
+      Game.joinGame(app.game, 'Ben');
+      assert.strictEqual(Game.startGame(app.game), null);
+      anna.wood = 654;
+      app.save();
+      await closeApp(app);
+
+      const restored = createApp(options);
+      assert.strictEqual(restored.game.phase, 'playing');
+      assert.strictEqual(restored.game.players.get(anna.id).wood, 654);
+      assert.strictEqual(restored.game.players.get(anna.id).connected, false);
+      await listen(restored);
+      const rejoin = Game.joinGame(restored.game, 'Anna');
+      assert(!rejoin.error, rejoin.error);
+      assert.strictEqual(rejoin.player.id, anna.id);
+      rejoin.player.wood = 321;
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const periodic = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.strictEqual(periodic.players.find((p) => p.id === anna.id).wood, 321);
+      rejoin.player.wood = 888;
+      await closeApp(restored);
+
+      const finalApp = createApp(options);
+      assert.strictEqual(finalApp.game.players.get(anna.id).wood, 888);
+      assert.strictEqual(finalApp.game.players.get(anna.id).connected, false);
+      await listen(finalApp);
+      await closeApp(finalApp);
+    });
+  });
+}
+
+main()
+  .then(() => console.log('Persistenztests bestanden'))
+  .catch((e) => {
+    console.error('Persistenztest FEHLER:', e.stack || e.message);
+    process.exit(1);
+  });

@@ -7,7 +7,7 @@
 - **Funktionsgebäude haben genau eine klare Regel und einen großen, sichtbaren Umkreis.** Gleiche Boni stapeln nicht.
 - Kleine Schritte mit Tests und einer kurzen Probe mit den Kindern, bevor weitere Systeme dazukommen.
 - **Kein Markt, kein Handel und kein Tribute.**
-- **Solo- und Mehrspieler-Komfort bleibt unverändert.** Dazu gehören auch Bots, Chat, Matchmaking, Ranglisten, Speicherstände und Replays. Ausgenommen ist der umgesetzte freundliche Koop-Modus.
+- **Solo- und Mehrspieler-Komfort bleibt schlank.** Bots, Chat, Matchmaking, Ranglisten und Replays sind nicht geplant; der einzelne automatische Spielstand, der freundliche Koop-Modus und Late Join sind dagegen umgesetzt.
 
 ## Umgesetzt in den Dorf-Updates
 
@@ -45,6 +45,13 @@
 - **Ausbau für jedes Gebäude:** 23 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
 - **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gemeinsame Sicht, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
 
+### Spielstand und Late Join
+
+- **Ein automatischer Spielstand pro Server:** atomare JSON-Datei alle 5 Sekunden und beim sauberen Beenden; automatisches Laden beim Start. Lokal unter `data/miniaoe-save.json`, in Docker im benannten Volume `miniaoe-data` unter `/data`.
+- **Neustart ohne Ausscheiden:** Gespeicherte Spieler sind nach dem Laden zunächst offline, ihre alte Disconnect-Frist läuft nicht weiter. Der bisherige Name nimmt Platz, Rohstoffe, Einheiten, Gebäude, Upgrades und Erkundung wieder ein.
+- **Nachträglich beitreten:** Neue Namen erhalten während einer laufenden Partie bei freiem Slot und ausreichend entferntem Startplatz eine fertige Basis, 3 Dorfbewohner, Normal-Startvorräte und nahe Ressourcen. Nur kleine Bäume/Büsche im unmittelbaren Startumkreis werden ohne Gutschrift abgeräumt; dichte Wälder, Mineralvorkommen und fremde Felder bleiben geschützt. Ein Solo-Test wird dadurch zur Mehrspielerpartie; im freundlichen Modus ist der Neuling automatisch verbunden.
+- **Weiterhin schlank:** keine mehreren Speicherplätze, Cloud-Synchronisation, Replays, Bots, Chat, Matchmaking oder Ranglisten.
+
 ### Grafik- und Lager-Update
 
 - **Neuer Brunnen-Vektorstil:** Steinring mit einzelnen Steinen, animiertem Wasserglanz, Holzpfosten, Ziegeldach, Seil, Eimer und Besitzerfarbe. Heilfunktion und Radius bleiben unverändert.
@@ -53,7 +60,8 @@
 ### Wege-Optik, Bauraster und Dorfdekor
 
 - **Wege nach Entwicklungsstufe:** Stufe 1 Erdweg, Stufe 2 Schotter, ab Stufe 3 Pflaster. Bestehende Wege verwenden die aktuelle Besitzerstufe; Tempo, Routing und Kosten bleiben unverändert.
-- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht.
+- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Wie in `mylittlefarm` erscheint während des Bauens das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede Zelle einzeln mit Abstand und hellem Rand markiert.
+- **Gebäudeböden und Grenzen:** Dezenter abgerundeter Boden mit Besitzerkante unter fertigen Gebäuden und Baustellen (außer Mauern, Toren und Wegen). Rastergebäude zeigen den vollen Footprint, freie Gebäude einen schmalen Rand. Die Bodenoptik folgt wie die Wege der Besitzerstufe (Erde, Schotter, Pflaster) und verändert keine Spielregeln.
 - **Neue Grafik:** Schafweide mit Zaun, Tor, Unterstand und animierten Schafen; Bienenstock mit Holzbeute, Dach, Flugloch, Landebrett und Bienen; Dorfplatz mit Pflaster, Flagge, Bänken und Blumen. Alle bisherigen Funktionen bleiben erhalten.
 - **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
 - **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
@@ -65,6 +73,7 @@
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
 - Den neuen Brunnenstil in der späteren Spielprobe beurteilen und beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
 - Prüfen, ob die Wegstile, das optionale Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
+- In einer Familienpartie Server neu starten, mit denselben Namen wiederbeitreten und einen zusätzlichen Spieler während des Spiels aufnehmen; dabei prüfen, ob Volume, Startplatz und die kurzen Hinweise verständlich sind.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
 
 ## Optionale nächste Ideen
@@ -99,6 +108,6 @@
 ## Derzeit nicht geplant
 
 - Eigener Marktplatz mit Handelsfunktion, Ressourcenhandel und Tribute; der vorhandene Dorfplatz bleibt handelsfrei
-- Weitere Änderungen am Solo- und Mehrspieler-Komfort außer dem umgesetzten freundlichen Koop-Modus
+- Weitere Komfortfunktionen wie Bots, Chat, Matchmaking, Ranglisten, mehrere Speicherplätze, Cloud-Synchronisation und Replays
 - Große Zivilisations- und Technologiebäume
 - Kampagnen und Szenario-Editor
