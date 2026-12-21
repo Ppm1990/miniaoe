@@ -1,7 +1,7 @@
 'use strict';
 
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
-const { getSpawnPoints, generateResources } = require('./mapgen');
+const { getSpawnPoints, generateResources, generateBaseResources } = require('./mapgen');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
 const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22 };
@@ -187,30 +187,124 @@ function refreshUnitHp(game, u, healDifference) {
   else u.hp = Math.min(u.hp, u.maxHp);
 }
 
+function applyStartingResources(game, player) {
+  const modifier = modifierFor(game, player);
+  player.wood = Math.floor(game.config.startingResources.wood * modifier.factor);
+  player.food = Math.floor(game.config.startingResources.food * modifier.factor);
+  player.gold = Math.floor(game.config.startingResources.gold * modifier.factor);
+  player.stone = Math.floor((game.config.startingResources.stone || 0) * modifier.factor);
+  player.iron = Math.floor((game.config.startingResources.iron || 0) * modifier.factor);
+}
+
+function closestBaseDistance(game, x, y) {
+  let closest = Infinity;
+  for (const b of game.buildings.values()) {
+    if (b.type !== 'base' || b.hp <= 0) continue;
+    closest = Math.min(closest, Math.hypot(x - b.x, y - b.y));
+  }
+  return closest;
+}
+
+function clearableLateSpawnResource(game, resource) {
+  const def = game.config.resourceTypes[resource.type];
+  return !!(def && def.clearOnLineBuild);
+}
+
+function validLateSpawn(game, spawn) {
+  if (validatePlacement(game, 'base', spawn.x, spawn.y, { clearSmall: true })) return false;
+  if (closestBaseDistance(game, spawn.x, spawn.y) < 500) return false;
+  for (const r of game.resources.values()) {
+    const clearance = 120 + r.radius;
+    if (dist2(r.x, r.y, spawn.x, spawn.y) < clearance * clearance && !clearableLateSpawnResource(game, r)) return false;
+  }
+  for (const u of game.units.values()) {
+    if (u.hp > 0 && dist2(u.x, u.y, spawn.x, spawn.y) < 40000) return false;
+  }
+  return true;
+}
+
+function clearLateSpawnResources(game, spawn) {
+  let cleared = 0;
+  for (const [id, r] of game.resources) {
+    const clearance = 120 + r.radius;
+    if (dist2(r.x, r.y, spawn.x, spawn.y) < clearance * clearance && clearableLateSpawnResource(game, r)) {
+      game.resources.delete(id);
+      cleared++;
+    }
+  }
+  return cleared;
+}
+
+function findLateSpawn(game) {
+  const candidates = getSpawnPoints(game, Math.min(game.config.maxPlayers, game.players.size));
+  const step = game.mapSize / 12;
+  for (let x = 1; x < 12; x++) {
+    for (let y = 1; y < 12; y++) candidates.push({ x: x * step, y: y * step });
+  }
+  let best = null;
+  let bestDistance = -1;
+  const goodDistance = Math.max(700, game.mapSize * 0.3);
+  for (const candidate of candidates) {
+    if (!validLateSpawn(game, candidate)) continue;
+    const distance = closestBaseDistance(game, candidate.x, candidate.y);
+    if (distance > bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+    if (distance >= goodDistance) return candidate;
+  }
+  return best;
+}
+
+function initializeLateJoin(game, player) {
+  const spawn = findLateSpawn(game);
+  if (!spawn) return 'Kein freier Startplatz gefunden – bitte später erneut versuchen oder den Host um einen Neustart bitten.';
+  const cleared = clearLateSpawnResources(game, spawn);
+  applyStartingResources(game, player);
+  player.stage = game.config.startingStage || 1;
+  player.alive = true;
+  player.disconnectedAt = null;
+  player.explored = null;
+  player.fogCache = null;
+  const base = createBuilding(game, player.id, 'base', spawn.x, spawn.y, true);
+  player.baseId = base.id;
+  for (let v = 0; v < game.config.startingVillagers; v++) {
+    const a = (v / game.config.startingVillagers) * Math.PI * 2;
+    createUnit(game, player.id, 'villager', spawn.x + Math.cos(a) * 70, spawn.y + Math.sin(a) * 70 + 30);
+  }
+  generateBaseResources(game, spawn);
+  if (game.solo) {
+    game.solo = false;
+    addEvent(game, 0, '🧪 Der Solo-Test ist jetzt eine Mehrspielerpartie.');
+  }
+  addEvent(game, 0, `➕ ${player.name} ist nachträglich beigetreten und hat eine neue Basis bekommen.`, player.id);
+  if (cleared > 0) addEvent(game, 0, `🪓 Für die neue Basis wurden ${cleared} kleine Bäume oder Büsche ohne Rohstoffgutschrift abgeräumt.`, player.id);
+  return null;
+}
+
 function joinGame(game, rawName) {
   let name = String(rawName == null ? '' : rawName).replace(/[<>&"']/g, '').trim().slice(0, 16);
   if (!name) name = 'Spieler';
 
-  if (game.phase === 'playing' || game.phase === 'gameover') {
-    const returning = [...game.players.values()].find(
-      (p) => p.name.toLowerCase() === name.toLowerCase() && !p.connected
-    );
-    if (returning) {
-      if (game.phase === 'playing' && !returning.alive) {
-        return { error: 'Dein Platz ist bereits ausgeschieden – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
-      }
-      returning.connected = true;
-      returning.disconnectedAt = null;
-      addEvent(game, 0, `📶 ${returning.name} ist wieder da!`, returning.id);
-      return { player: returning, rejoin: true };
+  const returning = [...game.players.values()].find(
+    (p) => p.name.toLowerCase() === name.toLowerCase() && !p.connected
+  );
+  if (returning) {
+    if (game.phase === 'playing' && !returning.alive) {
+      return { error: 'Dein Platz ist bereits ausgeschieden – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
     }
-    if (game.phase === 'playing') {
-      return { error: 'Das Spiel läuft bereits – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
-    }
+    returning.connected = true;
+    returning.disconnectedAt = null;
+    if (game.phase !== 'lobby') addEvent(game, 0, `📶 ${returning.name} ist wieder da!`, returning.id);
+    return { player: returning, rejoin: true };
+  }
+
+  if (game.phase !== 'lobby' && [...game.players.values()].some((p) => p.connected && p.name.toLowerCase() === name.toLowerCase())) {
+    return { error: 'Dieser Name ist gerade noch verbunden. Warte einen Moment und versuche es erneut oder wähle einen anderen Namen.' };
   }
 
   if (game.players.size >= game.config.maxPlayers) {
-    return { error: `Die Lobby ist voll (max. ${game.config.maxPlayers} Spieler).` };
+    return { error: `Die Runde ist voll (max. ${game.config.maxPlayers} Spieler).` };
   }
   const existing = new Set([...game.players.values()].map((p) => p.name));
   if (existing.has(name)) {
@@ -245,6 +339,14 @@ function joinGame(game, rawName) {
     fogCache: null,
   };
   game.players.set(player.id, player);
+  if (game.phase === 'playing') {
+    const err = initializeLateJoin(game, player);
+    if (err) {
+      game.players.delete(player.id);
+      return { error: err };
+    }
+    return { player, lateJoin: true };
+  }
   return { player };
 }
 
@@ -420,12 +522,7 @@ function startGame(game, options = {}) {
   game.mapSize = game.config.mapSize;
   const players = [...game.players.values()];
   for (const p of players) {
-    const modifier = modifierFor(game, p);
-    p.wood = Math.floor(game.config.startingResources.wood * modifier.factor);
-    p.food = Math.floor(game.config.startingResources.food * modifier.factor);
-    p.gold = Math.floor(game.config.startingResources.gold * modifier.factor);
-    p.stone = Math.floor((game.config.startingResources.stone || 0) * modifier.factor);
-    p.iron = Math.floor((game.config.startingResources.iron || 0) * modifier.factor);
+    applyStartingResources(game, p);
     p.stage = game.config.startingStage || 1;
     p.specialization = null;
     p.allianceInviteFrom = null;

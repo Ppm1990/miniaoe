@@ -640,6 +640,11 @@ function showError(text) {
   addFeedItem('⚠️ ' + text, 1);
   const el = document.getElementById('overlayMsg');
   if (el) el.textContent = text;
+  const joinButton = document.getElementById('btnJoin');
+  if (gameScreen === 'join' && joinButton && connected) {
+    joinButton.disabled = false;
+    joinButton.textContent = 'Mitspielen';
+  }
 }
 
 function showBanner(text) {
@@ -854,7 +859,7 @@ function showJoinScreen() {
     <input id="nameInput" type="text" maxlength="16" placeholder="z. B. Anna" value="${escapeHtml(saved)}">
     <button class="bigbtn" id="btnJoin" ${connected ? '' : 'disabled'}>${connected ? 'Mitspielen' : 'Verbinde zum Server …'}</button>
     <div id="overlayMsg" style="color:#ff8a80;min-height:22px;margin-top:8px;font-size:14px"></div>
-    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Verbindungsverlust oder Reload einfach <b>denselben Namen</b> eingeben – du bekommst deinen Platz im laufenden Spiel zurück (2 Min. Gnadenfrist). Der Host kann mit <b>↻</b> neu starten und mit <b>🏁</b> beenden. <b>🔆</b> hält den Bildschirm nach Browser-Freigabe wach.</p>
+    <p style="font-size:13px;opacity:.75">Tipp: Nach einem Reload oder Serverneustart einfach <b>denselben Namen</b> eingeben – dein gespeicherter Platz bleibt erhalten. Bei einem normalen Verbindungsverlust während des Spiels gilt weiterhin die <b>2-Minuten-Gnadenfrist</b>. Neue Mitspieler können auch während einer laufenden Partie beitreten und erhalten eine freie Basis mit Normal-Startvorräten. Der Host kann mit <b>↻</b> neu starten und mit <b>🏁</b> beenden. <b>🔆</b> hält den Bildschirm nach Browser-Freigabe wach.</p>
     <h2>So wird gespielt</h2>
     <div class="keys">
       <b>Linksklick</b><span>Einheit oder Gebäude auswählen · Drag = mehrere Einheiten markieren</span>
@@ -874,7 +879,7 @@ function showJoinScreen() {
     localStorage.setItem('miniaoe-name', name);
     send({ t: 'join', name });
     btn.disabled = true;
-    btn.textContent = 'Warte auf die Lobby …';
+    btn.textContent = 'Beitritt läuft …';
     sound.click();
   };
   btn.onclick = doJoin;

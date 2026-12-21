@@ -40,7 +40,9 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Host-Kontrolle**: Partie mit 🏁 beenden oder mit ↻ neu in die Lobby starten
 - **Screen Wake Lock mit HTTP-Fallback** gegen automatisches Abschalten: native API oder lokales Canvas-Video/Audio, mit 🔆/📹/🔈-Status und erneuter Aktivierung nach Tab-Wechsel
 - Touch-Steuerung für iPhone/iPad, mobiles Command-Raster, ➕-Mehrfachauswahl und Kontrollgruppen
-- Wiederbeitritt mit gleichem Namen innerhalb von 2 Minuten
+- **Automatischer Spielstand**: atomares JSON-Speichern alle 5 Sekunden und beim Beenden, automatisches Laden beim Serverstart; Docker mit persistentem `miniaoe-data`-Volume
+- **Wiederbeitritt und Late Join**: gleicher Name nimmt den gespeicherten Platz wieder ein; neue Spieler können während einer laufenden Partie mit eigener Basis, 3 Dorfbewohnern und Normal-Startvorräten nachrücken
+- Bei einem normalen Verbindungsverlust während des Spiels gelten weiterhin 2 Minuten Gnadenfrist; ein Serverneustart lässt diese Frist nicht ablaufen
 
 ## Schnellstart
 
@@ -75,7 +77,7 @@ In Portainer **Stacks → Add stack → Repository** wählen:
 - Reference: `refs/heads/main`
 - Compose-Pfad: `docker-compose.yml`
 
-Die Compose-Datei baut das Image lokal. Nach einer neuen Version **Pull and redeploy** ausführen und die Spiel-Tabs auf allen Geräten vollständig schließen und neu öffnen.
+Die Compose-Datei baut das Image lokal und mountet das benannte Volume **`miniaoe-data`** unter `/data`. Nach einer neuen Version **Pull and redeploy** ausführen und die Spiel-Tabs auf allen Geräten vollständig schließen und neu öffnen. **Das Volume nicht löschen** und den Stack nicht mit „Volumes entfernen“ neu erstellen, sonst wird der gespeicherte Spielstand gelöscht.
 
 ### Web-Editor
 
@@ -87,7 +89,16 @@ cd miniaoe
 docker build -t mini-aoe:latest .
 ```
 
-Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den Stack deployen. Bei „pull access denied“ fehlt das lokale Image auf genau diesem Host.
+Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den Stack deployen. Auch diese Variante verwendet das Volume **`miniaoe-data`** für `/data`. Bei „pull access denied“ fehlt das lokale Image auf genau diesem Host.
+
+## Spielstand und nachträglicher Beitritt
+
+- Der Server speichert die aktuell laufende Partie **alle 5 Sekunden** sowie beim sauberen Beenden. Geschrieben wird zuerst in eine temporäre Datei; erst das anschließende Umbenennen ersetzt den bisherigen Stand atomar. Beim nächsten Serverstart wird die Datei automatisch geladen.
+- Ohne Docker liegt der Stand standardmäßig unter **`data/miniaoe-save.json`**; das Verzeichnis wird automatisch angelegt und ist von Git ausgeschlossen. **`DATA_DIR`** ändert das Verzeichnis, **`SAVE_FILE`** den vollständigen Dateipfad und **`SAVE_INTERVAL_MS`** das Speicherintervall.
+- Beide mitgelieferten Compose-Dateien setzen **`DATA_DIR=/data`** und verwenden das benannte Volume **`miniaoe-data:/data`**. „Pull and redeploy“ erhält den Stand; das Volume darf beim Update nicht entfernt werden.
+- Nach einem Serverneustart sind alle gespeicherten Spieler zunächst offline, aber **nicht ausgeschieden**. Mit dem bisherigen Namen erhält jeder seinen alten Platz, seine Rohstoffe, Einheiten, Gebäude, Entwicklung und Erkundung zurück. Die normale 2-Minuten-Gnadenfrist bei einem Verbindungsverlust während des laufenden Serverbetriebs bleibt unverändert.
+- Ein **neuer Name** kann während `playing` beitreten, solange einer der maximal 6 gespeicherten Spielerplätze frei ist und ein freier Startplatz gefunden wird. Offline oder ausgeschiedene Spieler belegen ihren Platz weiterhin; ein bereits verbundener Name erzeugt niemals eine zweite Basis. Der Neuling startet in der konfigurierten Startstufe mit **200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen**, einer fertigen Basis, 3 Dorfbewohnern und dem üblichen nahen Ressourcenlayout. Bestehende Basen, Einheiten und Ressourcen werden bei der Platzsuche berücksichtigt. Nur kleine Bäume oder Büsche im unmittelbaren Startumkreis dürfen ohne Rohstoffgutschrift abgeräumt werden; dichte Wälder, Gold, Stein, Eisen und fremde Felder bleiben geschützt und blockieren den Platz.
+- Tritt jemand in einen Solo-Test ein, wird dieser zur normalen Mehrspielerpartie. Bündniseinladungen bleiben wie bisher auf die Lobby beschränkt; im freundlichen Modus ist der Neuling automatisch mit allen verbunden. Es gibt weiterhin nur **einen automatischen Stand pro Server**, keine mehreren Speicherplätze, Cloud-Synchronisation oder Replays.
 
 ## Steuerung
 
@@ -330,7 +341,7 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, sichtbarer Bau-Rasterbereich, Einzelzellen-Vorschau und stufenabhängige Gebäudeböden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem 40er-Raster mit gemischten Footprints, direkter Nachbarschaft und Fehlausrichtung, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, sichtbarer Bau-Rasterbereich, Einzelzellen-Vorschau und stufenabhängige Gebäudeböden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem 40er-Raster mit gemischten Footprints, direkter Nachbarschaft und Fehlausrichtung, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
 
 ## Bewusste Vereinfachungen
 
@@ -338,9 +349,9 @@ Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Mo
 - Gebäude und blockierender dichter Wald werden über ein 40er-Raster umlaufen. Wege erhalten dabei niedrigere Zeitkosten; die Suche vergleicht Umweg und Direktroute. Das bleibt bewusst ein vereinfachtes Raster statt feinem Pfadfinding für jede Einheit in Echtzeit.
 - Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; eine separate zwei-Klick-Richtungsauswahl gibt es nicht.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
-- Eine Partie pro Server; Verbindungsverlust hat 2 Minuten Gnadenfrist.
+- Eine automatisch gespeicherte Partie pro Server; ein normaler Verbindungsverlust hat 2 Minuten Gnadenfrist, ein Serverneustart setzt diese Frist zurück.
 - Grafik besteht aus leichtgewichtigen Canvas-Vektoren, nicht aus externen Sprites.
 
 ## Weitere Planung
 
-Die umgesetzten Dorf-Funktionen und die nächsten optionalen Ideen stehen im [Backlog](BACKLOG.md). Nach dem Komfort- und Ausbau-Update stehen **Spielprobe und Balance** im Vordergrund. Markt/Handel bleiben ausgeschlossen; weitere Änderungen am Solo-/Mehrspieler-Komfort sind außer dem umgesetzten freundlichen Modus nicht geplant.
+Die umgesetzten Dorf-Funktionen und die nächsten optionalen Ideen stehen im [Backlog](BACKLOG.md). Nach dem Komfort- und Ausbau-Update stehen **Spielprobe und Balance** im Vordergrund. Markt/Handel bleiben ausgeschlossen; weitere Komfortfunktionen werden nur nach erneuter Bewertung ergänzt.

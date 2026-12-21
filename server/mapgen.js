@@ -104,21 +104,24 @@ function ensureResourceMinimum(game, type, minCount, spawns) {
   }
 }
 
+function generateBaseResources(game, spawn) {
+  const c = game.mapSize / 2;
+  const angle = Math.atan2(c - spawn.y, c - spawn.x);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (const item of BASE_LAYOUT) {
+    const x = spawn.x + item.x * cos - item.y * sin;
+    const y = spawn.y + item.x * sin + item.y * cos;
+    tryPlaceNode(game, item.type, x, y, 6);
+  }
+}
+
 function generateResources(game, spawns) {
   const c = game.mapSize / 2;
   const areaScale = (game.mapSize / 2800) ** 2;
   const randomTarget = Math.round(140 * areaScale);
   const randomTries = Math.round(2400 * areaScale);
-  for (const s of spawns) {
-    const angle = Math.atan2(c - s.y, c - s.x);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    for (const item of BASE_LAYOUT) {
-      const x = s.x + item.x * cos - item.y * sin;
-      const y = s.y + item.x * sin + item.y * cos;
-      tryPlaceNode(game, item.type, x, y, 6);
-    }
-  }
+  for (const spawn of spawns) generateBaseResources(game, spawn);
   const ringCount = Math.round(96 * areaScale);
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2 + rand(game) * 0.25;
@@ -227,4 +230,4 @@ function generateForests(game, spawns) {
   }
 }
 
-module.exports = { getSpawnPoints, generateResources };
+module.exports = { getSpawnPoints, generateResources, generateBaseResources };
