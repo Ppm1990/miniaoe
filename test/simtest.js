@@ -529,12 +529,13 @@ test('Turm: Dorfbewohner bauen ihn in Stufe 2 mit den hinterlegten Kosten', () =
   const villager = Game.createUnit(game, p1.id, 'villager', 500, 620);
   p1.wood = 100;
   p1.stone = 80;
-  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'tower', x: 500, y: 500 });
+  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'tower', x: 520, y: 520 });
   assert.strictEqual(err, null);
   assert.strictEqual(p1.wood, 0);
   assert.strictEqual(p1.stone, 0);
   const tower = [...game.buildings.values()].find((b) => b.type === 'tower');
   assert(tower && !tower.complete, 'Turm-Baustelle fehlt');
+  assert.strictEqual(tower.gridSize, 1, 'Turm-Baustelle ist nicht 1×1');
   run(game, 15);
   assert(tower.complete, 'Turm wurde nicht fertig gebaut');
   assert.strictEqual(tower.hp, 650);
@@ -2276,6 +2277,12 @@ test('Bauraster: 40er-Ausrichtung, volle Footprints, Bienenstock und direkte Nac
   const apiaries = [...game.buildings.values()].filter((b) => b.type === 'apiary');
   assert.strictEqual(apiaries.length, 2);
   assert(apiaries.every((b) => b.gridSize === 1), 'Bienenstock-Footprint ist nicht 1×1');
+  for (const [type, x, y, gridSize] of [['tower', 1000, 2600, 1], ['watchtower', 1140, 2620, 2], ['field', 1260, 2620, 2]]) {
+    const err = Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: type, x, y, grid: true });
+    assert.strictEqual(err, null, type + ': ' + err);
+    const building = [...game.buildings.values()].find((b) => b.type === type && b.x === x && b.y === y);
+    assert(building && building.gridSize === gridSize, type + ' hat nicht den vorgesehenen Footprint');
+  }
   const collisionHouse = Game.createBuilding(game, p1.id, 'house', 2500, 2500, true, 2);
   const inside = Game.createUnit(game, p1.id, 'villager', 2500, 2500);
   Game.tick(game, 0.1);

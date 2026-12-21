@@ -219,7 +219,7 @@ const BUILDING_UPGRADE_DEFS = {
   flowerbed: { name: 'Bunte Blumenpracht', description: '+20 % statt +10 % Bienenstock-Ertrag im Umkreis.', stage: 2, cost: { wood: 40, food: 40 }, effect: { apiaryBonus: 0.2 } },
 };
 const BUILDING_GRID_SIZES = {
-  base: 3, barracks: 2, wall: 1, stable: 2, workshop: 2, gate: 1, silo: 2, tower: 2,
+  base: 3, barracks: 2, wall: 1, stable: 2, workshop: 2, gate: 1, silo: 2, tower: 1,
   field: 2, windmill: 2, house: 2, road: 1, well: 2, apiary: 1, watchtower: 2, plaza: 2,
   smithy: 2, sawmill: 2, mine: 2, monument: 2, pasture: 3, vegetablebed: 1, flowerbed: 1,
 };
@@ -3152,16 +3152,18 @@ function drawField(b, def, color, view) {
   ctx.strokeStyle = shade(color, -15);
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, def.w, def.h);
-  for (let row = 0; row < 4; row++) {
-    const ry = y + 7 + row * 11;
+  const rows = Math.max(2, Math.round(def.h / 12));
+  const cols = Math.max(2, Math.round(def.w / 10));
+  for (let row = 0; row < rows; row++) {
+    const ry = y + 8 + row * ((def.h - 16) / (rows - 1));
     ctx.strokeStyle = '#5d4037';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x + 5, ry + 4);
     ctx.lineTo(x + def.w - 5, ry + 4);
     ctx.stroke();
-    for (let col = 0; col < 7; col++) {
-      const px = x + 8 + col * 9;
+    for (let col = 0; col < cols; col++) {
+      const px = x + 8 + col * ((def.w - 16) / (cols - 1));
       const height = 3 + frac * 7;
       ctx.strokeStyle = frac > 0.75 ? '#ffd54a' : frac > 0.35 ? '#69f0ae' : '#2e7d32';
       ctx.lineWidth = 2;

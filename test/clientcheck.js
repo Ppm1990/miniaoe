@@ -76,6 +76,9 @@ try {
     if (key === 'watchtower') assert.strictEqual(client.sightRange, def.sightRange, 'Sichtweite unterscheidet sich: ' + key);
   }
   assert.deepStrictEqual(defs.BUILDING_GRID_SIZES, CONFIG.buildingGridSizes, 'Bauraster-Größen unterscheiden sich zwischen Client und Server');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.tower, 1, 'Normaler Turm ist nicht 1×1');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.watchtower, 2, 'Aussichtsturm ist nicht 2×2');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.field, 2, 'Feld ist nicht 2×2');
   assert.deepStrictEqual(defs.BUILDING_UPGRADE_DEFS, CONFIG.buildingUpgrades, 'Gebäude-Ausbauten unterscheiden sich zwischen Client und Server');
   assert.deepStrictEqual(Object.keys(defs.BUILDING_UPGRADE_DEFS).sort(), Object.keys(CONFIG.buildingTypes).sort(), 'Nicht jedes Gebäude hat genau einen Ausbau');
   for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
@@ -225,6 +228,33 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Dorf- und Weggrafiken: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawField');
+  const end = jsSource.indexOf('function drawWindmill');
+  const moves = [];
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Feldkoordinate');
+        if (property === 'moveTo') moves.push(args);
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const drawField = new Function('ctx', 'shade', jsSource.slice(start, end) + '\nreturn drawField;')(ctx, () => '#000000');
+  drawField({ id: 1, x: 500, y: 500 }, { w: 80, h: 80 }, '#e74c3c', { resources: new Map([[1, { amount: 80, maxAmount: 80 }]]) });
+  assert(moves.length >= 60, 'Getreide füllt nicht die volle 2×2-Feldfläche');
+  assert(Math.max(...moves.map((point) => point[1])) >= 530, 'Getreide reicht nicht bis in den unteren Feldbereich');
+  console.log('  ok - Getreide verteilt sich über die volle 2×2-Feldfläche');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Feldgrafik: ' + e.message);
 }
 
 try {

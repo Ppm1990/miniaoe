@@ -524,7 +524,7 @@ const CONFIG = {
     workshop: 2,
     gate: 1,
     silo: 2,
-    tower: 2,
+    tower: 1,
     field: 2,
     windmill: 2,
     house: 2,
