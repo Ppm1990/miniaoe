@@ -88,6 +88,14 @@
 
 - **Gebäude, Einheiten und Umgebung** sollen mit freundlichen Farben, liebevollen Details und kleinen Animationen noch schöner und verspielter wirken. Raster, Footprints, Bedienung und Spielbalance bleiben dabei unverändert.
 
+### Feld und Getreide im Raster
+
+- **Grafik und Feldfläche abstimmen:** Das Feld belegt **2×2** (80×80), die Getreidegrafik aktuell nur **1×2** (40×80). Getreide und tatsächliche Feldfläche sollen zusammenpassen.
+
+### Mehr Häuser
+
+- **Weitere Hausoptionen:** zusätzliche Varianten mit unterschiedlicher Deko und jeweils einer klar verständlichen Funktion; bestehende Rohstoffe und die schlanke Bedienung bleiben maßgeblich.
+
 ### Weitere Dekoelemente mit Funktion
 
 - **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
