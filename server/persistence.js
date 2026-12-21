@@ -51,7 +51,8 @@ function migrateResources(game, resources, buildings, mapSize) {
   for (const r of resources.values()) {
     const previous = { x: r.x, y: r.y };
     const linked = buildings.get(r.id);
-    if (linked && r.type === 'field') {
+    const linkedDef = linked && game.config.buildingTypes[linked.type];
+    if (linkedDef && linkedDef.foodField) {
       r.x = linked.x;
       r.y = linked.y;
       if (r.x !== previous.x || r.y !== previous.y) changed = true;

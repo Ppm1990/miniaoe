@@ -128,6 +128,7 @@ test('Spielstil Defensive: mehr Lebensenergie, weniger Schaden und Verbesserung 
 test('Spielstil Angriff: mehr Schaden bei weniger Lebensenergie', () => {
   const game = makeGame(2, { startingStage: 2, fogEnabled: false });
   Game.startGame(game);
+  game.resources.clear();
   const [p1, p2] = players(game);
   fillResources(p1);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'specialize', key: 'attack' }), null);
@@ -529,12 +530,13 @@ test('Turm: Dorfbewohner bauen ihn in Stufe 2 mit den hinterlegten Kosten', () =
   const villager = Game.createUnit(game, p1.id, 'villager', 500, 620);
   p1.wood = 100;
   p1.stone = 80;
-  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'tower', x: 500, y: 500 });
+  const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'tower', x: 520, y: 520 });
   assert.strictEqual(err, null);
   assert.strictEqual(p1.wood, 0);
   assert.strictEqual(p1.stone, 0);
   const tower = [...game.buildings.values()].find((b) => b.type === 'tower');
   assert(tower && !tower.complete, 'Turm-Baustelle fehlt');
+  assert.strictEqual(tower.gridSize, 1, 'Turm-Baustelle ist nicht 1×1');
   run(game, 15);
   assert(tower.complete, 'Turm wurde nicht fertig gebaut');
   assert.strictEqual(tower.hp, 650);
@@ -1630,6 +1632,55 @@ test('Feld: dauerhafte Nahrung, Besitzer-Schutz und Abriss', () => {
   assert(p1.wood > 0, 'Feld-Abriss hat keine Rückerstattung gegeben');
 });
 
+test('Obstbaum: erneuerbare Äpfel, Ernte, Ablieferung, Ausbau und Abriss', () => {
+  const { game, p1, p2 } = comfortGame();
+  p1.stage = 1;
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  const woodBefore = p1.wood;
+  const foodBefore = p1.food;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids: [builder.id], buildingType: 'appletree', x: 1000, y: 1000 }), null);
+  assert.strictEqual(p1.wood, woodBefore - 20);
+  assert.strictEqual(p1.food, foodBefore - 20);
+  const tree = [...game.buildings.values()].find((b) => b.type === 'appletree');
+  assert(tree && !tree.complete && tree.gridSize === 1, 'Obstbaum-Baustelle oder 1×1-Footprint fehlt');
+  assert(!game.resources.has(tree.id), 'Unfertiger Obstbaum trägt bereits Äpfel');
+  run(game, 10);
+  assert(tree.complete, 'Obstbaum wurde nicht fertig gebaut');
+  const node = game.resources.get(tree.id);
+  assert(node && node.type === 'apples' && node.owner === p1.id && node.amount === 60, 'Apfelvorrat fehlt oder ist falsch');
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === tree.id)[2], 23);
+  assert.strictEqual(snapshot.resources.find((r) => r[0] === tree.id)[1], 7);
+  const enemy = Game.createUnit(game, p2.id, 'villager', 2400, 2400);
+  assert(Game.handleCommand(game, p2.id, { t: 'gather', ids: [enemy.id], resourceId: tree.id }).includes('anderen Spieler'));
+  const villager = Game.createUnit(game, p1.id, 'villager', 1040, 1000);
+  p1.food = 0;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: tree.id }), null);
+  run(game, 45);
+  assert(p1.food > 0, 'Äpfel wurden nicht als Nahrung abgeliefert');
+  assert(game.resources.has(tree.id) && node.amount > 0 && node.amount <= node.maxAmount, 'Apfelvorrat erneuert sich nicht');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: tree.id }), null);
+  assert(!game.resources.has(tree.id), 'Abriss hat den Apfelvorrat nicht entfernt');
+
+  const harvest = (upgraded, withWindmill = false) => {
+    const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };
+    const { game: harvestGame, p1: owner } = comfortGame({ unitTypes });
+    const appleTree = Game.createBuilding(harvestGame, owner.id, 'appletree', 1000, 1000, true, 1);
+    if (withWindmill) Game.createBuilding(harvestGame, owner.id, 'windmill', 1100, 1000, true, 2);
+    if (upgraded) {
+      fillResources(owner);
+      assert.strictEqual(Game.handleCommand(harvestGame, owner.id, { t: 'upgradeBuilding', buildingId: appleTree.id }), null);
+    }
+    const worker = Game.createUnit(harvestGame, owner.id, 'villager', 1040, 1000);
+    worker.order = { type: 'gather', resourceId: appleTree.id, phase: 'gather', yieldsType: 'food' };
+    run(harvestGame, 5);
+    return 60 - harvestGame.resources.get(appleTree.id).amount;
+  };
+  assert(Math.abs(harvest(false) - 30) < 0.001, 'Normale Apfelernte ist falsch');
+  assert(Math.abs(harvest(true) - 37.5) < 0.001, 'Obstbaum-Ausbau steigert die Apfelernte nicht um 25 %');
+  assert(Math.abs(harvest(false, true) - 30) < 0.001, 'Windmühle verstärkt fälschlich die Apfelernte');
+});
+
 test('Windmühle: +50 % Feldernte im Umkreis ohne Stapelung', () => {
   const harvest = (windmills) => {
     const unitTypes = { ...CONFIG.unitTypes, villager: { ...CONFIG.unitTypes.villager, carryCapacity: 1000 } };
@@ -2276,6 +2327,12 @@ test('Bauraster: 40er-Ausrichtung, volle Footprints, Bienenstock und direkte Nac
   const apiaries = [...game.buildings.values()].filter((b) => b.type === 'apiary');
   assert.strictEqual(apiaries.length, 2);
   assert(apiaries.every((b) => b.gridSize === 1), 'Bienenstock-Footprint ist nicht 1×1');
+  for (const [type, x, y, gridSize] of [['tower', 1000, 2600, 1], ['watchtower', 1140, 2620, 2], ['field', 1260, 2620, 2]]) {
+    const err = Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: type, x, y, grid: true });
+    assert.strictEqual(err, null, type + ': ' + err);
+    const building = [...game.buildings.values()].find((b) => b.type === type && b.x === x && b.y === y);
+    assert(building && building.gridSize === gridSize, type + ' hat nicht den vorgesehenen Footprint');
+  }
   const collisionHouse = Game.createBuilding(game, p1.id, 'house', 2500, 2500, true, 2);
   const inside = Game.createUnit(game, p1.id, 'villager', 2500, 2500);
   Game.tick(game, 0.1);

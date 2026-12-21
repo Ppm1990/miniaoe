@@ -57,6 +57,7 @@ try {
     assert.strictEqual(!!client.walkable, !!def.walkable, 'Begehbarkeit unterscheidet sich: ' + key);
     assert.strictEqual(!!client.dropOff, !!def.dropOff, 'Ablage-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(!!client.foodField, !!def.foodField, 'Feld-Funktion unterscheidet sich: ' + key);
+    assert.strictEqual(client.resourceType || null, def.resourceType || null, 'Verknüpfter Ressourcentyp unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldRange || 0, def.fieldRange || 0, 'Windmühlen-Umkreis unterscheidet sich: ' + key);
     assert.strictEqual(client.fieldBonus || 0, def.fieldBonus || 0, 'Windmühlen-Bonus unterscheidet sich: ' + key);
     assert.strictEqual(client.unitCapBonus || 0, def.unitCapBonus || 0, 'Gebäude-Limit unterscheidet sich: ' + key);
@@ -76,6 +77,9 @@ try {
     if (key === 'watchtower') assert.strictEqual(client.sightRange, def.sightRange, 'Sichtweite unterscheidet sich: ' + key);
   }
   assert.deepStrictEqual(defs.BUILDING_GRID_SIZES, CONFIG.buildingGridSizes, 'Bauraster-Größen unterscheiden sich zwischen Client und Server');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.tower, 1, 'Normaler Turm ist nicht 1×1');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.watchtower, 2, 'Aussichtsturm ist nicht 2×2');
+  assert.strictEqual(defs.BUILDING_GRID_SIZES.field, 2, 'Feld ist nicht 2×2');
   assert.deepStrictEqual(defs.BUILDING_UPGRADE_DEFS, CONFIG.buildingUpgrades, 'Gebäude-Ausbauten unterscheiden sich zwischen Client und Server');
   assert.deepStrictEqual(Object.keys(defs.BUILDING_UPGRADE_DEFS).sort(), Object.keys(CONFIG.buildingTypes).sort(), 'Nicht jedes Gebäude hat genau einen Ausbau');
   for (const [key, def] of Object.entries(CONFIG.resourceTypes)) {
@@ -295,6 +299,98 @@ try {
 }
 
 try {
+  const start = jsSource.indexOf('function drawField');
+  const end = jsSource.indexOf('function drawWindmill');
+  const moves = [];
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Feldkoordinate');
+        if (property === 'moveTo') moves.push(args);
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const drawField = new Function('ctx', 'shade', jsSource.slice(start, end) + '\nreturn drawField;')(ctx, () => '#000000');
+  drawField({ id: 1, x: 500, y: 500 }, { w: 80, h: 80 }, '#e74c3c', { resources: new Map([[1, { amount: 80, maxAmount: 80 }]]) });
+  assert(moves.length >= 60, 'Getreide füllt nicht die volle 2×2-Feldfläche');
+  assert(Math.max(...moves.map((point) => point[1])) >= 530, 'Getreide reicht nicht bis in den unteren Feldbereich');
+  console.log('  ok - Getreide verteilt sich über die volle 2×2-Feldfläche');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Feldgrafik: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawAppleTree');
+  const end = jsSource.indexOf('function drawWindmill');
+  const apples = [];
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Obstbaum-Koordinate');
+        if (property === 'arc' && target.fillStyle === '#e53935') apples.push(args);
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const drawAppleTree = new Function('ctx', 'nodeRand', jsSource.slice(start, end) + '\nreturn drawAppleTree;')(ctx, (id, i) => ((id * 13 + i * 17) % 97) / 97);
+  const view = (amount) => ({ resources: new Map([[2, { amount, maxAmount: 60 }]]) });
+  drawAppleTree({ id: 2, x: 500, y: 500 }, { w: 40, h: 40 }, '#e74c3c', view(60));
+  assert.strictEqual(apples.length, 8, 'Voller Obstbaum zeigt nicht alle Äpfel');
+  apples.length = 0;
+  drawAppleTree({ id: 2, x: 500, y: 500 }, { w: 40, h: 40 }, '#e74c3c', view(0));
+  assert.strictEqual(apples.length, 0, 'Geenterter Obstbaum zeigt noch Äpfel');
+  const resourceSource = jsSource.slice(jsSource.indexOf('function drawResources'), jsSource.indexOf('function drawBuildings'));
+  assert(resourceSource.includes('BUILDING_DEFS[linked.type].foodField'), 'Verknüpfte Apfelvorräte werden doppelt gezeichnet');
+  console.log('  ok - Obstbaum-Grafik zeigt die aktuelle Apfelmenge ohne ungültige Koordinaten');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Obstbaum-Grafik: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawHouseDetails');
+  const end = jsSource.indexOf('function drawTower');
+  const rotations = [];
+  let calls = 0;
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        calls++;
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Hausdetail-Koordinate');
+        if (property === 'rotate') rotations.push(args[0]);
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const drawHouseDetails = new Function('ctx', jsSource.slice(start, end) + '\nreturn drawHouseDetails;')(ctx);
+  const house = { id: 3, x: 500, y: 500 };
+  drawHouseDetails(house, { w: 80, h: 80 }, 1000);
+  assert(calls > 40, 'Hausdetails werden nicht vollständig gezeichnet');
+  assert.strictEqual(rotations.length, 1, 'Haus hat mehr als eine rotierende Wetterfahne');
+  drawHouseDetails(house, { w: 80, h: 80 }, 2400);
+  assert.strictEqual(rotations.length, 2);
+  assert.notStrictEqual(rotations[0], rotations[1], 'Wetterfahne bewegt sich nicht');
+  console.log('  ok - Hausdetails sind vollständig und nutzen genau eine leichte Wetterfahnen-Animation');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Hausdetails: ' + e.message);
+}
+
+try {
   const start = jsSource.indexOf('function drawBuildGrid');
   const end = jsSource.indexOf('function drawPlacementGhost');
   const moves = [];
@@ -423,8 +519,9 @@ if (fnStart < 0 || fnEnd < 0) {
         [12, 1, 2, 600, 600, 350, 350, -1, [], null],
         [13, 1, 6, 700, 700, 500, 500, -1, [], null],
         [14, 1, 7, 800, 800, 650, 650, -1, [], null],
+        [15, 1, 23, 900, 900, 160, 160, -1, [], null, 0, 1],
       ],
-      resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300]],
+      resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300], [24, 7, 900, 900, 60, 60]],
       fog: { cell: 70, cols: 2, rows: 2, data: [2, 1, 0, 2] },
     };
     const snap = decodeSnapshot(sample);
@@ -468,6 +565,9 @@ if (fnStart < 0 || fnEnd < 0) {
     }
     if (snap.buildings.get(14).type !== 7 || snap.buildings.get(14).maxHp !== 650) {
       throw new Error('Turm-Dekodierung fehlerhaft');
+    }
+    if (snap.buildings.get(15).type !== 23 || snap.resources.get(24).type !== 7) {
+      throw new Error('Obstbaum-/Apfel-Dekodierung fehlerhaft');
     }
     if (snap.units.get(2).maxHp !== 220 || snap.units.get(2).armorLevel !== 3 || snap.units.get(2).damageLevel !== 2) {
       throw new Error('Einzelupgrade-Dekodierung fehlerhaft');
@@ -591,7 +691,7 @@ try {
     'sound',
     'myId',
     'deployMode',
-    jsSource.slice(start, end) + '\nreturn issueRightClick;'
+    jsSource.slice(jsSource.indexOf('const UNIT_DEFS'), jsSource.indexOf('const INTERP_DELAY')) + jsSource.slice(start, end) + '\nreturn issueRightClick;'
   );
   const sent = [];
   const issue = factory(
@@ -626,7 +726,7 @@ try {
 try {
   const start = jsSource.indexOf('function issueRightClick');
   const end = jsSource.indexOf('function anyVillagerSelected');
-  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(start, end) + '\nreturn issueRightClick;');
+  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(jsSource.indexOf('const UNIT_DEFS'), jsSource.indexOf('const INTERP_DELAY')) + jsSource.slice(start, end) + '\nreturn issueRightClick;');
   const sent = [];
   let cleared = 'nicht aufgerufen';
   const issue = factory(
@@ -662,16 +762,18 @@ try {
 try {
   const start = jsSource.indexOf('function issueRightClick');
   const end = jsSource.indexOf('function anyVillagerSelected');
-  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(start, end) + '\nreturn issueRightClick;');
+  const factory = new Function('curSnap', 'gameScreen', 'me', 'selectedUnits', 'selectedBuilding', 'hitTest', 'formationMode', 'setFormationMode', 'barrageMode', 'setBarrageMode', 'send', 'pingAt', 'sound', 'myId', 'deployMode', jsSource.slice(jsSource.indexOf('const UNIT_DEFS'), jsSource.indexOf('const INTERP_DELAY')) + jsSource.slice(start, end) + '\nreturn issueRightClick;');
   const sent = [];
   const field = { id: 99, owner: 1, type: 8, complete: true, progress: -1 };
+  const appletree = { id: 100, owner: 1, type: 23, complete: true, progress: -1 };
+  let target = field;
   const issue = factory(
     { units: new Map([[1, { id: 1, owner: 1, type: 0 }], [2, { id: 2, owner: 1, type: 1 }]]), buildings: new Map() },
     'playing',
     () => ({ alive: true }),
     new Set([1, 2]),
     null,
-    () => ({ kind: 'building', entity: field }),
+    () => ({ kind: 'building', entity: target }),
     null,
     () => {},
     false,
@@ -687,7 +789,13 @@ try {
   assert.strictEqual(sent[0].c.t, 'gather');
   assert.strictEqual(sent[0].c.resourceId, 99);
   assert.deepStrictEqual(sent[0].c.ids, [1], 'Feld-Befehl muss nur Dorfbewohner schicken');
-  console.log('  ok - Rechtsklick auf ein Feld schickt nur Dorfbewohner zur Ernte');
+  target = appletree;
+  issue({ x: 500, y: 600 });
+  assert.strictEqual(sent.length, 2);
+  assert.strictEqual(sent[1].c.t, 'gather');
+  assert.strictEqual(sent[1].c.resourceId, 100);
+  assert.deepStrictEqual(sent[1].c.ids, [1], 'Obstbaum-Befehl muss nur Dorfbewohner schicken');
+  console.log('  ok - Rechtsklick auf Feld und Obstbaum schickt nur Dorfbewohner zur Ernte');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Feld-Befehl: ' + e.message);
@@ -863,15 +971,16 @@ try {
     () => {}
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 22);
-  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Gemüsebeet', 'Blumenbeet', 'Denkmal']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 23);
+  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Gemüsebeet', 'Blumenbeet', 'Obstbaum', 'Denkmal']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
   assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('dauerhafte Nahrung'), 'Feld-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+50 % Feld-Ernte'), 'Windmühlen-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+5 Einheitenlimit'), 'Haus-Funktion fehlt im Baumenü');
-  console.log('  ok - Gebäude-Menü enthält alle 22 Bauoptionen inklusive Funktionsgebäude, Beeten und Denkmal');
+  assert(overlay.innerHTML.includes('erneuerbare Äpfel'), 'Obstbaum-Funktion fehlt im Baumenü');
+  console.log('  ok - Gebäude-Menü enthält alle 23 Bauoptionen inklusive Funktionsgebäude, Beeten, Obstbaum und Denkmal');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -1202,7 +1311,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", "key: 'appletree'", 'function drawAppleTree', "resourceType: 'apples'", 'function drawHouseDetails', 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);

@@ -42,7 +42,7 @@
 - **Zoomen während des Streckenbaus:** Mausrad, Mittelklick und Zwei-Finger-Zoom bleiben aktiv; eine begonnene Strecke bleibt beim Touch-Zoom erhalten.
 - **Kleine Hindernisse:** Bäume und Beerenbüsche werden nach erfolgreicher Gesamtprüfung abgeräumt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin atomar.
 - **Direkt weiterbauen:** Nach jeder Strecke kann sofort die nächste gezogen werden, ohne das Gebäude erneut auszuwählen. Esc beendet den Modus.
-- **Ausbau für jedes Gebäude:** 23 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
+- **Ausbau für jedes Gebäude:** 24 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
 - **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gesamte Karte ohne Nebel und ohne Sichtlimits bei Befehlen, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
 
 ### Spielstand und Late Join
@@ -67,6 +67,12 @@
 - **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
 - **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
 
+### Raster-, Feld- und Grafik-Release
+
+- **Turm- und Feldraster:** Normale Türme nutzen 1×1, Aussichtstürme und Felder 2×2. Das Getreide verteilt sich über die volle 2×2-Feldfläche; bestehende Speicherstände migrieren die Footprints kollisionsfrei.
+- **Obstbaum:** Stufe 1, 20 Holz + 20 Nahrung, 6 s, 160 HP und 1×1. Nach der Fertigstellung liefert er erneuerbare 60 Äpfel pro Zyklus; Dorfbewohner ernten sie als Nahrung und liefern sie an die üblichen Lager ab. Der Ausbau „Reiche Apfelernte“ steigert die Ernte um 25 %.
+- **Detaillierte, leichte Hausgrafik:** Dachziegel, Fachwerk und Blumenkästen als statische Vektoren sowie genau eine langsam rotierende Wetterfahne pro Haus. Keine aufwendigen Effekte oder externen Grafikressourcen.
+
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
@@ -79,9 +85,16 @@
 
 ## Optionale nächste Ideen
 
+### Weitere Grafikvertiefung
+
+- **Zusätzliche Details für weitere Gebäude, Einheiten und Umgebung** können später mit freundlichen Farben und liebevollen Details folgen. Wie bei der Wetterfahne sollen Animationen sparsam bleiben und auf allen Geräten flüssig laufen.
+
+### Weitere Gebäudetypen
+
+- **Obstbaum ist umgesetzt.** Weitere Gebäudetypen mit unterschiedlicher Deko und jeweils einer klar verständlichen Funktion können später folgen. Laternenpfahl, Spielplatz und Vogelscheuche bleiben spätere Ideen.
+
 ### Weitere Dekoelemente mit Funktion
 
-- **Obstbaum:** erneuerbare Äpfel, die Dorfbewohner wie andere Ressourcen ernten und abliefern.
 - **Laternenpfahl:** +160 Sicht ohne Angriff.
 - **Spielplatz mit Schaukel:** wartende Dorfbewohner regenerieren außerhalb von Kämpfen +1 LP/s im kleinen, sichtbaren Umkreis.
 - **Vogelscheuche:** +10 % Feld-Ernte im Umkreis, ohne Stapelung.

@@ -5,8 +5,8 @@ const { getSpawnPoints, generateResources, generateBaseResources } = require('./
 const { GRID_CELL_SIZE, gridSizeForType, snapGridCoordinate, gridCoordinateValid, snapSpawnPoint } = require('./grid');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22 };
-const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22, appletree: 23 };
+const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6, apples: 7 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
 function createGame(config) {
@@ -628,10 +628,11 @@ function createUnit(game, owner, type, x, y) {
 
 function createFieldResource(game, building) {
   if (!building.complete || game.resources.has(building.id)) return;
-  const def = game.config.resourceTypes.field;
+  const resourceType = game.config.buildingTypes[building.type].resourceType || 'field';
+  const def = game.config.resourceTypes[resourceType];
   game.resources.set(building.id, {
     id: building.id,
-    type: 'field',
+    type: resourceType,
     owner: building.owner,
     x: building.x,
     y: building.y,
@@ -1555,6 +1556,10 @@ function workMultiplier(game, u) {
 }
 
 function resourceYieldMultiplier(game, node, ownerId) {
+  if (node.type === 'apples') {
+    const tree = game.buildings.get(node.id);
+    return tree && tree.owner === ownerId ? buildingEffectValue(game, tree, 'harvestMultiplier', 1) : 1;
+  }
   let bonus = 0;
   let ownFieldBonus = 0;
   for (const b of game.buildings.values()) {

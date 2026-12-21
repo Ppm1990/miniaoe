@@ -173,6 +173,8 @@ async function main() {
       const p1 = [...game.players.values()][0];
       const first = Game.createBuilding(game, p1.id, 'house', 1000.25, 1000.25, true, 0);
       const second = Game.createBuilding(game, p1.id, 'house', 1000.25, 1000.25, true, 0);
+      const tower = Game.createBuilding(game, p1.id, 'tower', 1000.25, 1000.25, true, 2);
+      const appletree = Game.createBuilding(game, p1.id, 'appletree', 1000.25, 1000.25, true, 0);
       const treeDef = CONFIG.resourceTypes.tree;
       const tree = { id: game.nextId++, type: 'tree', x: 1000.4, y: 1000.4, radius: treeDef.radius, amount: 240, maxAmount: 240, yields: 'wood' };
       game.resources.set(tree.id, tree);
@@ -184,6 +186,13 @@ async function main() {
       assert.strictEqual(restored.buildings.size, counts.buildings);
       assert.strictEqual(restored.resources.size, counts.resources);
       const buildings = [...restored.buildings.values()];
+      assert.strictEqual(restored.buildings.get(tower.id).gridSize, 1, 'Alter 2×2-Turm wurde nicht auf 1×1 migriert');
+      const restoredTree = restored.buildings.get(appletree.id);
+      const restoredApples = restored.resources.get(appletree.id);
+      assert.strictEqual(restoredTree.gridSize, 1);
+      assert(restoredApples && restoredApples.type === 'apples', 'Apfelvorrat ging beim Laden verloren');
+      assert.strictEqual(restoredApples.x, restoredTree.x);
+      assert.strictEqual(restoredApples.y, restoredTree.y);
       for (const b of buildings) {
         assert(b.gridSize > 0, 'Gebäude blieb ohne Raster-Footprint: ' + b.type);
         assert(gridCoordinateValid(b.x, b.gridSize), 'Gebäude-X ist nicht rastergerecht: ' + b.type);
@@ -196,7 +205,8 @@ async function main() {
       }
       for (const r of restored.resources.values()) {
         const linked = restored.buildings.get(r.id);
-        if (linked && r.type === 'field') {
+        const linkedDef = linked && CONFIG.buildingTypes[linked.type];
+        if (linkedDef && linkedDef.foodField) {
           assert.strictEqual(r.x, linked.x);
           assert.strictEqual(r.y, linked.y);
           continue;
