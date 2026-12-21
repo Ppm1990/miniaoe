@@ -158,6 +158,73 @@ try {
 }
 
 try {
+  const start = jsSource.indexOf('function drawUnitLegs');
+  const end = jsSource.indexOf('function drawFx');
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) {
+          if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Canvas-Koordinate in Einheitsgrafik');
+        }
+        calls.push({ method: property, fillStyle: target.fillStyle, strokeStyle: target.strokeStyle });
+      };
+    },
+    set(target, property, value) {
+      target[property] = value;
+      return true;
+    },
+  });
+  const draw = new Function(
+    'ctx',
+    'UNIT_DEFS',
+    'UNIT_UPGRADE_DEFS',
+    'selectedUnits',
+    'shade',
+    'CARRY_COLORS',
+    'drawBar',
+    'drawWheel',
+    jsSource.slice(start, end) + '\nreturn drawUnits;'
+  )(
+    ctx,
+    { 1: { radius: 9, maxHp: 90 }, 3: { radius: 10, maxHp: 120 }, 6: { radius: 10, maxHp: 90 } },
+    { maxLevel: 3 },
+    new Set(),
+    (color) => color,
+    [],
+    () => {},
+    () => {}
+  );
+  const render = (type, armorLevel, color) => {
+    const maxHp = type === 3 ? 120 : type === 6 ? 90 : 90;
+    ctx.fillStyle = '#000000';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1;
+    calls.length = 0;
+    draw({
+      units: new Map([[1, { id: 1, owner: 1, type, x: 100, y: 100, hp: maxHp, maxHp, state: 0, armorLevel, carryType: -1, carryAmt: 0 }]]),
+      players: new Map([[1, { color }]]),
+    }, 1000);
+    return calls.slice();
+  };
+  for (const [type, color] of [[3, '#e74c3c'], [6, '#3498db']]) {
+    const golden = render(type, 3, color);
+    assert(golden.some((call) => call.method === 'fill' && call.fillStyle === '#ffd54a'), 'Goldene Pferdepanzerung fehlt für Typ ' + type);
+    assert(golden.some((call) => call.fillStyle === color && (call.method === 'fill' || call.method === 'fillRect')), 'Spielerfarbe fehlt für Typ ' + type);
+    assert(!golden.some((call) => call.method === 'ellipse' && call.strokeStyle === '#ffd54a'), 'Goldener Außenkreis bleibt für Typ ' + type + ' bestehen');
+    const lower = render(type, 2, color);
+    assert(!lower.some((call) => call.fillStyle === '#ffd54a'), 'Goldene Panzerung erscheint vor Stufe III für Typ ' + type);
+  }
+  const control = render(1, 3, '#e74c3c');
+  assert(control.some((call) => call.method === 'ellipse' && call.strokeStyle === '#ffd54a'), 'Übrige Einheiten verlieren ihre bisherige Goldenanzeige');
+  console.log('  ok - Pferde mit Stufe III tragen goldene Panzerung ohne Außenkreis und behalten ihre Spielerfarbe');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Goldene Pferdepanzerung: ' + e.message);
+}
+
+try {
   const defsStart = jsSource.indexOf('const UNIT_DEFS');
   const defsEnd = jsSource.indexOf('const INTERP_DELAY');
   const start = jsSource.indexOf('function roadStyleForStage');
