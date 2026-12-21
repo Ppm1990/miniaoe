@@ -25,9 +25,9 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Ein Ausbau für jedes Gebäude** mit genau einer verständlichen Zusatzfunktion, goldenem Stern und Kosten direkt am ausgewählten Gebäude
 - **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
 - **Wege mit 75 % Tempo-Plus** und automatischer Routenwahl; der Ausbau „Fester Fahrweg“ steigert einzelne Segmente auf +125 %. Die Optik wächst rein kosmetisch mit: Erdweg in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3
-- **Optionales 40er-Bauraster** über ▦ oben: 1×1-, 2×2- und 3×3-Grundflächen, sichtbares Gesamtraster während des Bauens, einzelne grüne/rote Zellvorschau mit hellem Rand und direkte Nachbarschaft; freies Platzieren bleibt per Toggle erhalten und die Einstellung wird lokal gespeichert
-- **Klare Gebäudegrenzen:** dezenter, abgerundeter Gebäudeboden mit Besitzerfarbe und stufenabhängiger Erd-, Schotter- oder Pflasteroptik passend zu den Wegen; größere Rastergebäude zeigen ihren vollen reservierten Footprint
-- **Freundlicher Koop-Modus** auf Host-Wunsch: alle Spieler bauen mit gemeinsamer Sicht zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde
+- **Verbindliches 40er-Bauraster**: immer sichtbar, ohne Freiraum-Modus; Gebäude, Startbasen, Bäume, Steine, Erze und Wälder sind am Raster ausgerichtet, direkte Nachbarschaft bleibt erlaubt
+- **Rahmenlose Gebäudeböden:** deckende Erd-, Schotter- oder Pflasterflächen wie bei den Wegen, exakt bis zum Footprint-Rand und ohne Besitzerrahmen
+- **Freundlicher Koop-Modus** auf Host-Wunsch: gesamte Karte ohne Nebel, keine Angriffe, kein Beschuss und keine automatische Siegesrunde
 - **Ninjas ab Stufe 3**: freie Platzierung nach der Ausbildung, bei Bewegung sichtbar und im Stillstand für Gegner unsichtbar
 - **Verschiebbares Befehlsfeld**: einklappbar, per Griff verschiebbar und bei einer Auswahl automatisch wieder geöffnet
 - **Sichtbare Ernte**: ein kurzer Ring bestätigt das Sammeln; blockierender Wald wird bei der Wegfindung umlaufen
@@ -114,7 +114,6 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
 | Q / E / R / T / Y / U / I / O / P / K / N | Aktionsbuttons auslösen; N = Weg |
 | G | Großes Menü mit allen 22 Gebäudeoptionen und Kosten |
-| ▦ oben | Optionales 40er-Bauraster ein-/ausschalten; Einstellung bleibt lokal erhalten |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -186,9 +185,9 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 
 **Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
 
-**Optionales Bauraster:** Oben ▦ schaltet zwischen freiem Platzieren und dem 40er-Raster um; die Wahl wird im Browser gespeichert und ist standardmäßig aus. Im Raster besitzen Häuser und die meisten Gebäude 2×2-Kästchen, die Schafweide 3×3 und Wege, Mauern, Tore, Bienenstöcke sowie Beete 1×1. Während des Bauens erscheint das gesamte sichtbare Raster. Der Footprint wird unter dem Finger zentriert und jede Zelle einzeln mit Abstand und hellem Rand grün oder rot markiert. Client und Server prüfen dieselbe Ausrichtung und dieselben Footprints; direkte Nachbarschaft ist erlaubt, Überlappungen nicht. Auch Streckenbau kann das Raster verwenden.
+**Verbindliches Bauraster:** Das 40er-Raster ist immer aktiv und auch außerhalb des Baumodus sichtbar; es gibt keinen Schalter und keinen Freiraum-Modus mehr. Häuser und die meisten Gebäude nutzen 2×2-Kästchen, Startbasen und die Schafweide 3×3, Wege, Mauern, Tore, Bienenstöcke sowie Beete 1×1. Client und Server erzwingen dieselbe Ausrichtung und dieselben Footprints, auch wenn ein alter Client `grid=false` sendet. Bäume, Beeren, Gold, Stein, Eisen und dichte Wälder werden auf 40er-Zentren erzeugt; dichte Wälder dürfen dabei direkte Nachbarn bilden. Bestehende Speicherstände werden beim Laden kollisionsfrei auf freie Rasterplätze migriert, ohne Gebäude oder Ressourcen zu löschen. Die Vorschau zeigt volle Zellen, und Fertiggrafik, Auswahl, Kollision, Wegfindung sowie Ausbildungs-Spawns verwenden denselben Footprint. Direkte Nachbarschaft ist erlaubt, Überlappungen nicht.
 
-**Gebäudeböden:** Fertige Gebäude und Baustellen (außer Mauern, Toren und Wegen) erhalten einen dezenten, abgerundeten Boden mit einer Kante in der Besitzerfarbe. Bei Rastergebäuden entspricht er genau dem reservierten Footprint, bei freier Platzierung liegt ein schmaler Rand um das Gebäude. Wie bei den Wegen wechselt die Optik mit der Besitzerstufe von Erde über Schotter zu Pflaster. Das ist nur eine visuelle Orientierung; Kollision, Wegfindung und Gebäudefunktionen bleiben unverändert.
+**Gebäudeböden:** Fertige Gebäude und Baustellen (außer Mauern, Toren und Wegen) erhalten eine deckende, vollständig rahmenlose Bodenfläche exakt bis zum Footprint-Rand. Die Optik entspricht den Wegen: Erde in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3. Es gibt weder rote Besitzerrahmen noch eine neutrale Außenkontur; auch Brunnen, Schafweide, Dorfplatz, Bienenstock, Beete und Pflasterwege verwenden natürliche Materialkanten.
 
 ### Gebäude-Ausbauten
 
@@ -237,7 +236,7 @@ Ab Entwicklungsstufe 2 wählst du in deiner fertigen Basis **einmal kostenlos** 
 ### Freundlicher Koop-Modus
 
 - Der Host schaltet **„🤝 Freundlicher Modus“** in der Lobby ein oder aus; die Einstellung bleibt nach einem Neustart erhalten.
-- Alle Spieler sind unabhängig von einzelnen Bündnissen miteinander freundschaftlich verbunden und teilen die Sicht.
+- Alle Spieler sind unabhängig von einzelnen Bündnissen miteinander freundschaftlich verbunden. Die gesamte Karte ist ohne Nebel sichtbar; auch Sammel-, Bau- und Platzierungsbefehle haben keine Sichtbereichsbeschränkung mehr.
 - Angriffe, automatische Zielsuche, Turmschaden und Katapult-Beschuss verursachen keinen Schaden. Es gibt keine automatische Siegesrunde; der Host beendet oder startet die gemeinsame Bauphase neu.
 
 ### Stufen- und Upgrade-Kosten
@@ -341,11 +340,11 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, sichtbarer Bau-Rasterbereich, Einzelzellen-Vorschau und stufenabhängige Gebäudeböden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem 40er-Raster mit gemischten Footprints, direkter Nachbarschaft und Fehlausrichtung, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
+Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, dauerhaft sichtbarer 40er-Bereich, verbindliche Rasterplatzierung und deckende, rahmenlose Weg-Böden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 23 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem exakte Client/Server-Koordinaten, verbindliche 40er-Footprints, rastergerechte Ressourcen und Startbasen, kollisionsfreie Save-Migration, Bienenstock-Nachbarschaft sowie der Friendly-Modus ohne Nebel und ohne Sichtlimits bei Befehlen, Gemüsebeet-Erträge sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 22 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
 
 ## Bewusste Vereinfachungen
 
-- Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte.
+- Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte. Im freundlichen Modus entfällt der Nebel vollständig.
 - Gebäude und blockierender dichter Wald werden über ein 40er-Raster umlaufen. Wege erhalten dabei niedrigere Zeitkosten; die Suche vergleicht Umweg und Direktroute. Das bleibt bewusst ein vereinfachtes Raster statt feinem Pfadfinding für jede Einheit in Echtzeit.
 - Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; eine separate zwei-Klick-Richtungsauswahl gibt es nicht.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
