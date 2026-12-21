@@ -53,9 +53,8 @@
 - **Nachträglich beitreten:** Neue Namen erhalten während einer laufenden Partie bei freiem Slot und ausreichend entferntem Startplatz eine fertige Basis, 3 Dorfbewohner, Normal-Startvorräte und nahe Ressourcen. Nur kleine Bäume/Büsche im unmittelbaren Startumkreis werden ohne Gutschrift abgeräumt; dichte Wälder, Mineralvorkommen und fremde Felder bleiben geschützt. Ein Solo-Test wird dadurch zur Mehrspielerpartie; im freundlichen Modus ist der Neuling automatisch verbunden.
 - **Weiterhin schlank:** keine mehreren Speicherplätze, Cloud-Synchronisation, Replays, Bots, Chat, Matchmaking oder Ranglisten.
 
-### Grafik- und Lager-Update
+### Lager-Update
 
-- **Neuer Brunnen-Vektorstil:** Steinring mit einzelnen Steinen, animiertem Wasserglanz, Holzpfosten, Ziegeldach, Seil, Eimer und Besitzerfarbe. Heilfunktion und Radius bleiben unverändert.
 - **Windmühle als Nahrungslager:** Dorfbewohner geben Nahrung an der nächstgelegenen passenden Windmühle ab. Sägewerk und Mine behalten ihre vorhandenen Holz- beziehungsweise Stein-/Eisen-Ablagen; Basis und Silo nehmen weiterhin alles an.
 
 ### Wege-Optik, Bauraster und Dorfdekor
@@ -73,18 +72,23 @@
 - **Obstbaum:** Stufe 1, 20 Holz + 20 Nahrung, 6 s, 160 HP und 1×1. Nach der Fertigstellung liefert er erneuerbare 60 Äpfel pro Zyklus; Dorfbewohner ernten sie als Nahrung und liefern sie an die üblichen Lager ab. Der Ausbau „Reiche Apfelernte“ steigert die Ernte um 25 %.
 - **Detaillierte, leichte Hausgrafik:** Dachziegel, Fachwerk und Blumenkästen als statische Vektoren sowie genau eine langsam rotierende Wetterfahne pro Haus. Keine aufwendigen Effekte oder externen Grafikressourcen.
 
-### Obstbaum-, Grafik- und Ton-Polish
+### Obstbaum- und Ton-Polish
 
 - **Obstbäume direkt nebeneinander:** Der verknüpfte Apfelvorrat blockiert die 1×1-Nachbarschaft nicht mehr zusätzlich. Client und Server prüfen weiterhin den Gebäude-Footprint; echte Überlappungen bleiben verboten.
-- **Verspieltere Hausgrafik:** Abgerundete Fassade, geschwungenes Dach und Ziegelreihen, Bogen-Tür und runde Fenster lösen das strikte Dreieck-auf-Viereck-Muster ab. Fachwerk, Blumenkästen und genau eine sparsame Wetterfahnen-Animation bleiben erhalten.
 - **Sammel-Ton deaktiviert:** Rohstoffzuwächse lösen keinen Münz-Ton mehr aus, auch nicht bei vielen Dorfbewohnern. UI-Klicks sowie Ausbildungs- und Ereignis-Töne bleiben erhalten; die allgemeine Stummschaltung funktioniert weiter.
+
+### Brunnen-, Haus- und Mauer-Grafik
+
+- **Hausgrafik zurückgesetzt:** Das zuletzt kritisierte runde Redesign ist vollständig entfernt. Die vorherige Grafik mit Dachziegeln, Fachwerk, Blumenkästen und genau einer sparsamen Wetterfahne ist wiederhergestellt.
+- **Heller, ruhiger Brunnen:** Heller Steinring, blaues Wasser mit dezentem Glanz, warmes Dach mit Holzpfosten, kleiner Eimer, zwei Blumen und ein Besitzerfähnchen ersetzen die dunkle, unruhige Variante. Heilfunktion und Radius bleiben unverändert.
+- **Schlanke Mauern als Verbinder:** Fertige Mauern und Tore werden automatisch verbunden. Die sichtbaren Strecken sind 8 Pixel schlank; 14 Pixel breite Pfosten gibt es nur an freien Enden, Richtungswechseln und Verzweigungen. Der spielerische 1×1-Footprint, Kollision, Wegfindung und Bauraster bleiben unverändert.
 
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
-- Den neuen Brunnenstil in der späteren Spielprobe beurteilen und beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
+- Den helleren Brunnen und die schlanken Mauerverbinder in der späteren Spielprobe beurteilen; besonders Ecken, freie Enden und Tore auf Touch-Geräten prüfen. Dabei beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
 - Prüfen, ob das dauerhaft sichtbare Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
 - In einer Familienpartie Server neu starten, mit denselben Namen wiederbeitreten und einen zusätzlichen Spieler während des Spiels aufnehmen; dabei prüfen, ob Volume, Startplatz und die kurzen Hinweise verständlich sind.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
