@@ -60,8 +60,8 @@
 ### Wege-Optik, Bauraster und Dorfdekor
 
 - **Wege nach Entwicklungsstufe:** Stufe 1 Erdweg, Stufe 2 Schotter, ab Stufe 3 Pflaster. Bestehende Wege verwenden die aktuelle Besitzerstufe; Tempo, Routing und Kosten bleiben unverändert.
-- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server mit exakt denselben ungerundeten Positionen geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Wie in `mylittlefarm` erscheint während des Bauens das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede volle Zelle einzeln markiert. Fertiggrafik, Auswahl, Kollision, Wegfindung und Ausbildungs-Spawns verwenden denselben Footprint.
-- **Gebäudeböden und Grenzen:** Dezenter abgerundeter Naturboden mit schwacher neutraler Kante statt rotem Besitzerrahmen unter fertigen Gebäuden und Baustellen (außer Mauern, Toren und Wegen). Rastergebäude zeigen und belegen den vollen Footprint, freie Gebäude einen schmalen Rand. Die Bodenoptik folgt wie die Wege der Besitzerstufe (Erde, Schotter, Pflaster). Auch Schafweide, Dorfplatz, Bienenstock und Beete verwenden dezente Holz-, Stein- und Pflanzenkanten.
+- **Verbindliches 40er-Bauraster:** Immer aktiv und auch außerhalb des Baumodus sichtbar, ohne Schalter oder Freiraum-Modus. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server mit exakt denselben ungerundeten Positionen erzwungen; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Startbasen, Bäume, Beeren, Gold, Stein, Eisen und Wälder sind rastergerecht. Bestehende Speicherstände werden kollisionsfrei auf freie Rasterplätze migriert. Fertiggrafik, Auswahl, Kollision, Wegfindung und Ausbildungs-Spawns verwenden denselben Footprint.
+- **Deckende Gebäudeböden ohne Rahmen:** Erde, Schotter oder Pflaster wie bei den Wegen füllen den Footprint vollständig bis zum Rand. Es gibt keine roten Besitzerrahmen und keine neutrale Außenkontur; auch Brunnen, Schafweide, Dorfplatz, Bienenstock, Beete und Pflasterwege verwenden natürliche Materialkanten.
 - **Neue Grafik:** Schafweide mit Zaun, Tor, Unterstand und animierten Schafen; Bienenstock mit Holzbeute, Dach, Flugloch, Landebrett und Bienen; Dorfplatz mit Pflaster, Flagge, Bänken und Blumen. Alle bisherigen Funktionen bleiben erhalten.
 - **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
 - **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
@@ -72,7 +72,7 @@
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
 - Den neuen Brunnenstil in der späteren Spielprobe beurteilen und beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
-- Prüfen, ob die Wegstile, das optionale Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
+- Prüfen, ob das dauerhaft sichtbare Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
 - In einer Familienpartie Server neu starten, mit denselben Namen wiederbeitreten und einen zusätzlichen Spieler während des Spiels aufnehmen; dabei prüfen, ob Volume, Startplatz und die kurzen Hinweise verständlich sind.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
 

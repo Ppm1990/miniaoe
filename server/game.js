@@ -2,6 +2,7 @@
 
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
 const { getSpawnPoints, generateResources, generateBaseResources } = require('./mapgen');
+const { GRID_CELL_SIZE, gridSizeForType, snapGridCoordinate, gridCoordinateValid, snapSpawnPoint } = require('./grid');
 
 const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
 const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22 };
@@ -211,7 +212,7 @@ function clearableLateSpawnResource(game, resource) {
 }
 
 function validLateSpawn(game, spawn) {
-  if (validatePlacement(game, 'base', spawn.x, spawn.y, { clearSmall: true })) return false;
+  if (validatePlacement(game, 'base', spawn.x, spawn.y, { clearSmall: true, gridCells: gridSizeForType(game, 'base') })) return false;
   if (closestBaseDistance(game, spawn.x, spawn.y) < 500) return false;
   for (const r of game.resources.values()) {
     const clearance = 120 + r.radius;
@@ -239,7 +240,7 @@ function findLateSpawn(game) {
   const candidates = getSpawnPoints(game, Math.min(game.config.maxPlayers, game.players.size));
   const step = game.mapSize / 12;
   for (let x = 1; x < 12; x++) {
-    for (let y = 1; y < 12; y++) candidates.push({ x: x * step, y: y * step });
+    for (let y = 1; y < 12; y++) candidates.push(snapSpawnPoint(game, x * step, y * step));
   }
   let best = null;
   let bestDistance = -1;
@@ -266,7 +267,7 @@ function initializeLateJoin(game, player) {
   player.disconnectedAt = null;
   player.explored = null;
   player.fogCache = null;
-  const base = createBuilding(game, player.id, 'base', spawn.x, spawn.y, true);
+  const base = createBuilding(game, player.id, 'base', spawn.x, spawn.y, true, gridSizeForType(game, 'base'));
   player.baseId = base.id;
   for (let v = 0; v < game.config.startingVillagers; v++) {
     const a = (v / game.config.startingVillagers) * Math.PI * 2;
@@ -538,7 +539,7 @@ function startGame(game, options = {}) {
   const spawns = getSpawnPoints(game, players.length);
   players.forEach((p, i) => {
     const s = spawns[i];
-    const base = createBuilding(game, p.id, 'base', s.x, s.y, true);
+    const base = createBuilding(game, p.id, 'base', s.x, s.y, true, gridSizeForType(game, 'base'));
     p.baseId = base.id;
     for (let v = 0; v < game.config.startingVillagers; v++) {
       const a = (v / game.config.startingVillagers) * Math.PI * 2;
@@ -831,25 +832,6 @@ function cmdGather(game, p, c) {
   return null;
 }
 
-const GRID_CELL_SIZE = 40;
-
-function gridSizeForType(game, type) {
-  return (game.config.buildingGridSizes && game.config.buildingGridSizes[type]) || 1;
-}
-
-function gridCoordinateOffset(gridSize) {
-  return gridSize % 2 === 0 ? GRID_CELL_SIZE / 2 : 0;
-}
-
-function snapGridCoordinate(value, gridSize) {
-  const offset = gridCoordinateOffset(gridSize);
-  return Math.round((value - offset) / GRID_CELL_SIZE) * GRID_CELL_SIZE + offset;
-}
-
-function gridCoordinateValid(value, gridSize) {
-  return Number.isFinite(value) && snapGridCoordinate(value, gridSize) === value;
-}
-
 function placementRect(game, type, x, y, gridSize = 0, includePadding = true) {
   const def = game.config.buildingTypes[type];
   const w = gridSize > 0 ? gridSize * GRID_CELL_SIZE : def.w;
@@ -941,7 +923,7 @@ function cmdBuild(game, p, c) {
   if (costErr) return costErr;
   const x = Number(c.x);
   const y = Number(c.y);
-  const gridSize = c.grid === true ? gridSizeForType(game, type) : 0;
+  const gridSize = gridSizeForType(game, type);
   const posErr = validatePlacement(game, type, x, y, { gridCells: gridSize });
   if (posErr) return posErr;
   payCost(p, def.cost);
@@ -965,7 +947,7 @@ function cmdBuildMany(game, p, c) {
   const points = [];
   const planned = [];
   const cleared = new Map();
-  const gridSize = c.grid === true ? gridSizeForType(game, type) : 0;
+  const gridSize = gridSizeForType(game, type);
   for (const raw of c.points) {
     const rawX = Number(raw && raw.x);
     const rawY = Number(raw && raw.y);
@@ -1045,9 +1027,10 @@ function cmdDemolish(game, p, c) {
   addFx(game, 2, b.x, b.y, b.x, b.y);
   for (const u of game.units.values()) {
     if (u.owner !== p.id) continue;
+    const order = finalOrder(u);
     u.buildQueue = u.buildQueue.filter((id) => id !== b.id);
-    if (u.order.type === 'build' && u.order.siteId === b.id) advanceBuildQueue(game, u);
-    if (u.order.type === 'repair' && u.order.buildingId === b.id) {
+    if (order.type === 'build' && order.siteId === b.id) advanceBuildQueue(game, u);
+    if (order.type === 'repair' && order.buildingId === b.id) {
       u.order = { type: 'idle' };
       u.state = 0;
     }

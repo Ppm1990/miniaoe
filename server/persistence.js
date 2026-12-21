@@ -2,6 +2,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { circleRectDist, rectsOverlap, dist2 } = require('./util');
+const { GRID_CELL_SIZE, gridSizeForType, nearestGridPoint } = require('./grid');
 
 const SAVE_VERSION = 1;
 const PHASES = new Set(['lobby', 'playing', 'gameover']);
@@ -15,6 +17,66 @@ function entityMap(entities, label) {
     result.set(entity.id, entity);
   }
   return result;
+}
+
+function buildingRect(b) {
+  const w = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.w;
+  const h = b.gridSize > 0 ? b.gridSize * GRID_CELL_SIZE : b.h;
+  return { x: b.x - w / 2, y: b.y - h / 2, w, h };
+}
+
+function migrateBuildings(game, buildings, mapSize) {
+  const placed = [];
+  let changed = false;
+  for (const b of buildings.values()) {
+    const previous = { x: b.x, y: b.y, gridSize: b.gridSize || 0 };
+    const gridSize = gridSizeForType(game, b.type);
+    const half = gridSize * GRID_CELL_SIZE / 2;
+    b.gridSize = gridSize;
+    const point = nearestGridPoint(b.x, b.y, gridSize, mapSize, (x, y) => {
+      const rect = { x: x - half, y: y - half, w: half * 2, h: half * 2 };
+      return !placed.some((other) => rectsOverlap(rect, buildingRect(other)));
+    });
+    b.x = point.x;
+    b.y = point.y;
+    if (b.x !== previous.x || b.y !== previous.y || b.gridSize !== previous.gridSize) changed = true;
+    placed.push(b);
+  }
+  return changed;
+}
+
+function migrateResources(game, resources, buildings, mapSize) {
+  const placed = [];
+  let changed = false;
+  for (const r of resources.values()) {
+    const previous = { x: r.x, y: r.y };
+    const linked = buildings.get(r.id);
+    if (linked && r.type === 'field') {
+      r.x = linked.x;
+      r.y = linked.y;
+      if (r.x !== previous.x || r.y !== previous.y) changed = true;
+      continue;
+    }
+    const def = game.config.resourceTypes[r.type];
+    const radius = Number(r.radius) || def.radius;
+    const point = nearestGridPoint(r.x, r.y, 1, mapSize, (x, y) => {
+      if (x < 40 || y < 40 || x > mapSize - 40 || y > mapSize - 40) return false;
+      for (const b of buildings.values()) {
+        if (circleRectDist(x, y, buildingRect(b)) < radius + 4) return false;
+      }
+      for (const other of placed) {
+        const otherRadius = Number(other.radius) || game.config.resourceTypes[other.type].radius;
+        const minDistance = r.type === 'forest' && other.type === 'forest' ? GRID_CELL_SIZE : radius + otherRadius;
+        if (dist2(x, y, other.x, other.y) < minDistance * minDistance) return false;
+      }
+      return true;
+    });
+    r.x = point.x;
+    r.y = point.y;
+    if (r.x !== previous.x || r.y !== previous.y) changed = true;
+    placed.push(r);
+  }
+  return changed;
 }
 
 function serializeGame(game) {
@@ -107,6 +169,8 @@ function loadGame(game, file) {
     b.gridSize = b.gridSize || 0;
   }
 
+  const resources = entityMap(data.resources, 'resources');
+
   Object.assign(game, {
     phase: data.phase,
     mapSize: Number(data.mapSize) || game.mapSize,
@@ -124,10 +188,13 @@ function loadGame(game, file) {
     players,
     units,
     buildings,
-    resources: entityMap(data.resources, 'resources'),
+    resources,
     fx: Array.isArray(data.fx) ? data.fx : [],
     events: Array.isArray(data.events) ? data.events : [],
   });
+  const buildingsChanged = migrateBuildings(game, buildings, game.mapSize);
+  const resourcesChanged = migrateResources(game, resources, buildings, game.mapSize);
+  if (buildingsChanged || resourcesChanged) game.roadVersion = (game.roadVersion || 0) + 1;
   return true;
 }
 

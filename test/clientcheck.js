@@ -199,9 +199,16 @@ try {
   assert.strictEqual(api.buildingDrawDef({ gridSize: 0 }, api.BUILDING_DEFS[10]).w, 60);
   const groundSource = jsSource.slice(jsSource.indexOf('function drawBuildingGround'), jsSource.indexOf('function drawRoad'));
   assert(!groundSource.includes('hexA(color'), 'Gebäudeboden hat wieder eine Besitzerfarben-Kontur');
-  assert(groundSource.includes('rgba(74,64,47,0.20)'), 'Natürliche, dezente Bodenkante fehlt');
+  assert(groundSource.includes("style === 'dirt' ? '#8d6e63'"), 'Deckender Weg-Boden fehlt');
+  assert(groundSource.includes('ctx.fillRect(rect.x, rect.y, rect.w, rect.h)'), 'Boden füllt nicht den vollen Footprint');
+  assert(!groundSource.includes('rgba(74,64,47,0.20)'), 'Alter Außenrahmen ist noch vorhanden');
+  assert(!groundSource.includes('ctx.strokeRect'), 'Gebäudeboden hat noch eine Außenkontur');
+  const wellSource = jsSource.slice(jsSource.indexOf('function drawWell'), jsSource.indexOf('function roadStyleForStage'));
+  assert(!wellSource.includes('ctx.strokeStyle = color'), 'Brunnen hat noch eine Besitzerfarben-Kante');
+  const roadSource = jsSource.slice(jsSource.indexOf('function drawRoad'), jsSource.indexOf('function drawPasture'));
+  assert(!roadSource.includes('hexA(color'), 'Pflasterweg hat noch eine Besitzerfarben-Kante');
   assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 2 }, api.BUILDING_DEFS[10]), { x: 460, y: 460, w: 80, h: 80 });
-  assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 0 }, api.BUILDING_DEFS[10]), { x: 464, y: 469, w: 72, h: 62 });
+  assert.deepStrictEqual(api.buildingGroundRect({ x: 500, y: 500, gridSize: 0 }, api.BUILDING_DEFS[10]), { x: 470, y: 475, w: 60, h: 50 });
   const view = (stage) => ({ players: new Map([[1, { id: 1, stage, color: '#e74c3c' }]]) });
   for (const stage of [1, 2, 3]) {
     api.drawRoad({ id: 30, owner: 1, type: 11, x: 500, y: 500 }, api.BUILDING_DEFS[11], '#e74c3c', 1000, view(stage));
@@ -244,10 +251,10 @@ try {
   drawBuildGrid({ mapSize: 2800 });
   assert(ctx.calls > 20 && moves.some((args) => args[0] === 580), 'Sichtbarer Bau-Rasterbereich fehlt oder ist falsch ausgerichtet');
   const before = ctx.calls;
-  mode.grid = false;
-  drawBuildGrid({ mapSize: 2800 });
-  assert.strictEqual(ctx.calls, before, 'Raster wird im freien Platzierungsmodus angezeigt');
-  console.log('  ok - Bau-Raster erscheint nur im Rastermodus über dem sichtbaren Kartenbereich');
+  const drawWithoutPlacement = factory(ctx, null, { x: 1000, y: 1000, zoom: 1 }, 800, 600);
+  drawWithoutPlacement({ mapSize: 2800 });
+  assert(ctx.calls > before, 'Raster fehlt außerhalb des Baumodus');
+  console.log('  ok - 40er-Raster ist im Bau- und Normalmodus über dem sichtbaren Kartenbereich sichtbar');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Sichtbarer Bau-Rasterbereich: ' + e.message);
@@ -311,11 +318,10 @@ try {
   fills.length = 0;
   strokes.length = 0;
   drawPlacementGhost();
-  assert.strictEqual(fills.length, 1, 'Freie Vorschau wurde verändert');
-  assert.strictEqual(strokes.length, 1, 'Freier Vorschau-Rand wurde verändert');
-  assert.strictEqual(fills[0][2], 60);
-  assert.strictEqual(fills[0][3], 50);
-  console.log('  ok - Volle 40er-Vorschau für 1×1, 2×2 und 3×3 inklusive Bienenstock; freie Vorschau unverändert');
+  assert.strictEqual(fills.length, 4, 'Alter Freiraum-Modus umgeht die Rasterpflicht');
+  assert.strictEqual(strokes.length, 5, 'Rastervorschau fehlt bei altem grid=false');
+  assert(fills.every((args) => args[2] === 40 && args[3] === 40));
+  console.log('  ok - Volle 40er-Vorschau für 1×1, 2×2 und 3×3 inklusive Bienenstock; kein Freiraum-Modus mehr');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Raster-Vorschau: ' + e.message);
@@ -838,7 +844,10 @@ try {
   assert.deepStrictEqual(api.placementFootprint(20, true), { w: 120, h: 120 });
   assert.strictEqual(api.placementValid(1020, 1020, 10, false, true), true);
   assert.strictEqual(api.placementValid(1000, 1020, 10, false, true), false, 'Fehlausrichtung wurde clientseitig akzeptiert');
-  assert.strictEqual(api.placementValid(1000, 1000, 10, false, false), true, 'Freie Platzierung wurde unnötig eingeschränkt');
+  assert.deepStrictEqual(api.snapPlacementPoint({ x: 1000, y: 1000 }, 10, false), { x: 1020, y: 1020 });
+  assert.deepStrictEqual(api.placementFootprint(10, false), { w: 80, h: 80 });
+  assert.strictEqual(api.placementValid(1020, 1020, 10, false, false), true, 'Rasterpflicht hängt noch am alten grid-Flag');
+  assert.strictEqual(api.placementValid(1000, 1000, 10, false, false), false, 'Freiraum-Modus ist noch aktiv');
   const occupied = factory({ mapSize: 2800, buildings: new Map([[1, { type: 10, x: 1020, y: 1020, gridSize: 2 }]]), resources: new Map() });
   assert.strictEqual(occupied.placementValid(1100, 1020, 10, false, true), true, 'Bündige Raster-Nachbarschaft wurde abgelehnt');
   assert.strictEqual(occupied.placementValid(1060, 1020, 10, false, true), false, 'Raster-Überlappung wurde akzeptiert');
@@ -908,10 +917,10 @@ try {
   scope.placementMode = { type: 10, drag: null, grid: false };
   tryPlaceAt({ x: 1003, y: 1003 });
   assert.strictEqual(sent.length, 2);
-  assert.strictEqual(sent[1].c.x, 1000);
-  assert.strictEqual(sent[1].c.y, 1000);
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(sent[1].c, 'grid'), false);
-  console.log('  ok - Client sendet eingerastete Raster-Bauaufträge und freie Aufträge ohne grid-Flag');
+  assert.strictEqual(sent[1].c.x, 1020);
+  assert.strictEqual(sent[1].c.y, 1020);
+  assert.strictEqual(sent[1].c.grid, true);
+  console.log('  ok - Client sendet immer eingerastete Raster-Bauaufträge, auch bei altem grid=false');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Client-Bauauftrag: ' + e.message);
@@ -1126,10 +1135,16 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function roundedRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'btnGridPlacement', 'miniaoe-grid-placement', 'BUILDING_GRID_SIZES', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'gespeicherter Platz bleibt erhalten', 'während einer laufenden Partie beitreten', 'Beitritt läuft …']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'gespeicherter Platz bleibt erhalten', 'während einer laufenden Partie beitreten', 'Beitritt läuft …']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
+  }
+}
+for (const removed of ['btnGridPlacement', 'miniaoe-grid-placement', 'toggleGridPlacement']) {
+  if (jsSource.includes(removed)) {
+    failed = true;
+    console.error('  FAIL - Alter Freiraum-Schalter ist noch vorhanden: ' + removed);
   }
 }
 if (!failed) console.log('  ok - Wake Lock/Fallback, Gebäude, Bauraster, Zivilisation, Bündnisse, Spielstand- und Late-Join-Hinweise sind verdrahtet');

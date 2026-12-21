@@ -1,6 +1,7 @@
 'use strict';
 
 const { clamp, rand, dist2 } = require('./util');
+const { GRID_CELL_SIZE, snapGridCoordinate, snapSpawnPoint } = require('./grid');
 
 const SPAWNS = {
   1: [[1400, 1400]],
@@ -43,21 +44,22 @@ const BASE_LAYOUT = [
 function getSpawnPoints(game, count) {
   const mapSize = game.mapSize;
   const center = mapSize / 2;
-  if (count === 1) return [{ x: center, y: center }];
+  if (count === 1) return [snapSpawnPoint(game, center, center)];
   if (game.config.randomSpawns === false) {
     const table = SPAWNS[count] || SPAWNS[6];
     const scale = mapSize / 2800;
-    return table.slice(0, count).map(([x, y]) => ({ x: x * scale, y: y * scale }));
+    return table.slice(0, count).map(([x, y]) => snapSpawnPoint(game, x * scale, y * scale));
   }
   const offset = rand(game) * Math.PI * 2;
   const points = [];
   for (let i = 0; i < count; i++) {
     const angle = offset + (i / count) * Math.PI * 2 + (rand(game) - 0.5) * 0.16;
     const radius = mapSize * (0.34 + (rand(game) - 0.5) * 0.06);
-    points.push({
-      x: clamp(center + Math.cos(angle) * radius, mapSize * 0.12, mapSize * 0.88),
-      y: clamp(center + Math.sin(angle) * radius, mapSize * 0.12, mapSize * 0.88),
-    });
+    points.push(snapSpawnPoint(
+      game,
+      clamp(center + Math.cos(angle) * radius, mapSize * 0.12, mapSize * 0.88),
+      clamp(center + Math.sin(angle) * radius, mapSize * 0.12, mapSize * 0.88)
+    ));
   }
   return points;
 }
@@ -65,14 +67,18 @@ function getSpawnPoints(game, count) {
 function tryPlaceNode(game, type, x, y, gap) {
   const def = game.config.resourceTypes[type];
   const size = game.mapSize;
+  x = snapGridCoordinate(x, 1);
+  y = snapGridCoordinate(y, 1);
   if (x < 40 || y < 40 || x > size - 40 || y > size - 40) return false;
   for (const r of game.resources.values()) {
-    const minD = r.radius + def.radius + gap;
+    const minD = type === 'forest' && r.type === 'forest' ? GRID_CELL_SIZE + gap : r.radius + def.radius + gap;
     if (dist2(r.x, r.y, x, y) < minD * minD) return false;
   }
   for (const b of game.buildings.values()) {
-    const cx = clamp(x, b.x - b.w / 2, b.x + b.w / 2);
-    const cy = clamp(y, b.y - b.h / 2, b.y + b.h / 2);
+    const w = b.gridSize > 0 ? b.gridSize * 40 : b.w;
+    const h = b.gridSize > 0 ? b.gridSize * 40 : b.h;
+    const cx = clamp(x, b.x - w / 2, b.x + w / 2);
+    const cy = clamp(y, b.y - h / 2, b.y + h / 2);
     const minD = def.radius + 26;
     if (dist2(cx, cy, x, y) < minD * minD) return false;
   }

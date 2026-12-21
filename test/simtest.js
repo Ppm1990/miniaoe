@@ -63,6 +63,10 @@ test('Lobby: 3 Spieler beitreten und Host startet', () => {
     assert.strictEqual(p.iron, 0);
     assert.strictEqual(p.stage, 1);
     assert.strictEqual(p.upgrades.weapons, false);
+    const base = game.buildings.get(p.baseId);
+    assert.strictEqual(base.gridSize, 3, 'Startbasis nutzt nicht den 3×3-Footprint');
+    assert.strictEqual(base.x % 40, 0, 'Startbasis ist nicht am Raster ausgerichtet');
+    assert.strictEqual(base.y % 40, 0, 'Startbasis ist nicht am Raster ausgerichtet');
     assert.strictEqual(unitsOf(game, p.id).length, 3);
   }
   assert(game.resources.size > 40, 'zu wenige Ressourcen: ' + game.resources.size);
@@ -485,8 +489,8 @@ test('Bauen: Kaserne entsteht und bildet Soldaten aus', () => {
   const villager = unitsOf(game, p1.id)[0];
   const base = game.buildings.get(p1.baseId);
   let placed = false;
-  for (let dx = 130; dx <= 500 && !placed; dx += 40) {
-    for (const dy of [0, 130, -130, 220, -220]) {
+  for (let dx = 140; dx <= 500 && !placed; dx += 40) {
+    for (const dy of [20, 60, -20, 100, -100]) {
       const err = Game.handleCommand(game, p1.id, {
         t: 'build',
         ids: [villager.id],
@@ -671,6 +675,9 @@ test('Late Join: neuer Spieler bekommt Basis, Startvorraete und nahe Ressourcen'
   assert.deepStrictEqual([p.wood, p.food, p.gold, p.stone, p.iron], [200, 200, 100, 100, 0]);
   const base = game.buildings.get(p.baseId);
   assert(base && base.type === 'base' && base.complete && base.owner === p.id, 'eigene fertige Basis fehlt');
+  assert.strictEqual(base.gridSize, 3);
+  assert.strictEqual(base.x % 40, 0);
+  assert.strictEqual(base.y % 40, 0);
   assert.strictEqual(unitsOf(game, p.id).length, game.config.startingVillagers);
   for (const other of players(game)) {
     if (other.id === p.id) continue;
@@ -686,13 +693,13 @@ test('Late Join: neuer Spieler bekommt Basis, Startvorraete und nahe Ressourcen'
 
 test('Late Join: dichte Zufallskarte raeumt nur kleine Baeume und Buesche', () => {
   const game = makeGame(2, { mapSize: 4200, randomSpawns: true });
-  game.rngState = 23;
+  game.rngState = 9;
   Game.startGame(game);
   const before = new Map(game.resources);
   const res = Game.joinGame(game, 'Clara');
   assert(!res.error, res.error);
   const removed = [...before].filter(([id]) => !game.resources.has(id));
-  assert(removed.length > 0, 'Regression-Seed 23 hat keinen kleinen Baum im Startumkreis abgeraeumt');
+  assert(removed.length > 0, 'Regression-Seed 9 hat keine kleinen Bäume oder Büsche im Startumkreis abgeraeumt');
   for (const [id, resource] of before) {
     const clearable = !!game.config.resourceTypes[resource.type].clearOnLineBuild;
     if (clearable) continue;
@@ -778,7 +785,7 @@ test('Neustart: resetToLobby raeumt auf', () => {
 
 function buildWallAt(game, p, villager, base) {
   for (let dx = 200; dx <= 500; dx += 40) {
-    for (const dy of [0, 60, -60]) {
+    for (const dy of [0, 40, -40]) {
       const err = Game.handleCommand(game, p.id, { t: 'build', ids: [villager.id], buildingType: 'wall', x: base.x + dx, y: base.y + dy });
       if (!err) return { x: base.x + dx, y: base.y + dy };
     }
@@ -939,7 +946,7 @@ test('Tor: bündige Platzierung an einer Mauer ist erlaubt', () => {
   const p1 = players(game)[0];
   const villager = unitsOf(game, p1.id)[0];
   const wall = Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
-  const overlap = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'gate', x: 1430, y: 1400 });
+  const overlap = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'gate', x: 1400, y: 1400 });
   assert(overlap && overlap.includes('Gebäude'), 'überlappendes Tor wurde nicht abgelehnt');
   const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'gate', x: 1440, y: 1400 });
   assert.strictEqual(err, null);
@@ -963,8 +970,8 @@ test('Stall und Werkstatt: bauen, Reiter, berittene Bogenschützen und Katapulte
   const villager = unitsOf(game, p1.id)[0];
   const base = game.buildings.get(p1.baseId);
   const place = (type) => {
-    for (const dy of [150, 230, -150, -230]) {
-      for (let d = 200; d <= 600; d += 60) {
+    for (const dy of [20, 100, -20, -100]) {
+      for (let d = 220; d <= 600; d += 40) {
         const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: type, x: base.x + d, y: base.y + dy });
         if (!err) return true;
       }
@@ -1332,7 +1339,7 @@ test('Abriss: Bauabbruch erstattet voll, fertige Gebäude zu 25 Prozent', () => 
   const p1 = players(game)[0];
   const villager = unitsOf(game, p1.id)[0];
   const sites = [];
-  for (const dy of [0, 60, -60, 120, -120]) {
+  for (const dy of [0, 40, -40, 80, -80]) {
     for (let dx = 200; dx <= 500 && sites.length < 2; dx += 40) {
       const before = new Set(game.buildings.keys());
       const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: 'wall', x: 400 + dx, y: 400 + dy });
@@ -1343,7 +1350,9 @@ test('Abriss: Bauabbruch erstattet voll, fertige Gebäude zu 25 Prozent', () => 
   assert.strictEqual(p1.stone, 80);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: sites[0] }), null);
   assert.strictEqual(p1.stone, 90);
-  assert.strictEqual(villager.order.siteId, sites[1], 'Bau-Warteschlange wurde beim Abbruch nicht fortgesetzt');
+  let activeOrder = villager.order;
+  while (activeOrder.then) activeOrder = activeOrder.then;
+  assert.strictEqual(activeOrder.siteId, sites[1], 'Bau-Warteschlange wurde beim Abbruch nicht fortgesetzt');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'demolish', buildingId: sites[1] }), null);
   assert.strictEqual(p1.stone, 100);
   const wall = Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
@@ -1465,6 +1474,11 @@ test('Karten: 1 bis 6 Spieler haben sichtbare Basis, Eisen und sehr viel Wald', 
     assert(game.resources.size > 500, 'Karte ist nicht dicht genug: ' + game.resources.size);
     assert([...game.resources.values()].filter((r) => r.type === 'forest').length > 240, 'zu wenig dichter Wald');
     assert([...game.resources.values()].filter((r) => r.type === 'gold').length > 25, 'zu wenig Gold');
+    for (const resource of game.resources.values()) {
+      if (resource.type === 'field') continue;
+      assert.strictEqual(resource.x % 40, 0, 'Ressource ist nicht am 40er-Raster: ' + resource.type);
+      assert.strictEqual(resource.y % 40, 0, 'Ressource ist nicht am 40er-Raster: ' + resource.type);
+    }
     for (const gap of [0.34, 0.67]) {
       const gx = (0.12 + 0.76 * gap) * game.mapSize;
       const gy = 0.5 * game.mapSize;
@@ -2018,8 +2032,8 @@ test('Streckenbau: kleine Hindernisse werden erst nach erfolgreicher Prüfung ab
   assert(error, 'Gebäudekollision wurde akzeptiert');
   assert(game.resources.has(blockedBerry), 'Hindernis wurde trotz ungültiger Gesamtstrecke entfernt');
   assert.strictEqual(p1.food, foodBeforeInvalid, 'Ungültige Strecke hat Rohstoffe gutgeschrieben');
-  const forest = putComfortResource(game, 'forest', 1300, 1300, 600);
-  assert(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'road', points: [{ x: 1300, y: 1300 }] }).includes('Ressourcen'));
+  const forest = putComfortResource(game, 'forest', 1280, 1280, 600);
+  assert(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'road', points: [{ x: 1280, y: 1280 }] }).includes('Ressourcen'));
   assert(game.resources.has(forest), 'Dichter Wald wurde fälschlich abgeräumt');
 });
 
@@ -2222,12 +2236,13 @@ test('Bauraster: 40er-Ausrichtung, volle Footprints, Bienenstock und direkte Nac
   assert(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1000, y: 1400, grid: true }).includes('Bauraster'), 'Fehlausrichtung wurde akzeptiert');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'pasture', x: 1000, y: 1400, grid: true }), null);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1100, y: 1420, grid: true }), null, '3×3 und 2×2 konnten nicht bündig Nachbarschaft bilden');
-  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1500, y: 1500 }), null, 'Freie Platzierung wurde durch das Raster ersetzt');
-  const free = [...game.buildings.values()].find((b) => b.type === 'house' && b.x === 1500);
-  assert.strictEqual(free.gridSize, 0);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1500, y: 1500 }), null, 'Rasterbau ohne grid-Flag wurde abgelehnt');
+  const withoutFlag = [...game.buildings.values()].find((b) => b.type === 'house' && b.x === 1500);
+  assert.strictEqual(withoutFlag.gridSize, 2, 'Bau ohne grid-Flag umging die Rasterpflicht');
+  assert(Game.handleCommand(game, p1.id, { t: 'build', ids, buildingType: 'house', x: 1510, y: 1500 }).includes('Bauraster'), 'Fehlausrichtung ohne grid-Flag wurde akzeptiert');
   const snapshot = Game.buildSnapshot(game, p1.id);
   assert.strictEqual(snapshot.buildings.find((b) => b[0] === houses[0].id)[11], 2);
-  assert.strictEqual(snapshot.buildings.find((b) => b[0] === free.id)[11], 0);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === withoutFlag.id)[11], 2);
   const roadError = Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 2000, y: 2000 }, { x: 2010, y: 2000 }], grid: true });
   assert(roadError && roadError.includes('Bauraster'), 'Nicht ausgerichtete Strecke wurde im Raster akzeptiert');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids, buildingType: 'road', points: [{ x: 2000, y: 2000 }, { x: 2040, y: 2000 }], grid: true }), null);
@@ -2257,7 +2272,7 @@ test('Beete: Baubefehle ab Stufe 1 mit exakten Kosten', () => {
   assert.strictEqual(p1.food, foodBefore - 20);
   const beds = [...game.buildings.values()].filter((b) => b.type === 'vegetablebed' || b.type === 'flowerbed');
   assert.strictEqual(beds.length, 2);
-  assert(beds.every((b) => !b.complete && b.gridSize === 0));
+  assert(beds.every((b) => !b.complete && b.gridSize === 1));
 });
 
 test('Gemüsebeet: passiver Ertrag, Ausbau und Snapshot-Typ', () => {
