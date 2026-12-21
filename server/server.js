@@ -11,6 +11,7 @@ const Persistence = require('./persistence');
 function createApp(options = {}) {
   const { saveFile = null, ...overrides } = options;
   const config = { ...CONFIG, ...overrides };
+  if (overrides.persistentWorld === undefined) config.persistentWorld = Boolean(saveFile);
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'));
   const game = Game.createGame(config);
   if (saveFile && Persistence.loadGame(game, saveFile)) {
@@ -59,8 +60,9 @@ function createApp(options = {}) {
   }
 
   function hostId() {
-    const first = game.players.values().next().value;
-    return first ? first.id : null;
+    const players = [...game.players.values()];
+    const host = players.find((p) => p.connected) || players[0];
+    return host ? host.id : null;
   }
 
   function lobbyState() {

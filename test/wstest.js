@@ -261,6 +261,31 @@ async function main() {
     app.close();
   }
 
+  const hostApp = createApp({ minPlayers: 2, tickMs: 50, heartbeatMs: 60000, persistentWorld: true });
+  await new Promise((resolve) => hostApp.server.listen(0, '127.0.0.1', resolve));
+  const hostPort = hostApp.server.address().port;
+  const originalHost = new TestClient(hostPort);
+  const nextHost = new TestClient(hostPort);
+  try {
+    await Promise.all([originalHost.open, nextHost.open]);
+    originalHost.send({ t: 'join', name: 'Anna' });
+    nextHost.send({ t: 'join', name: 'Ben' });
+    const hostLobby = await nextHost.waitFor((m) => m.t === 'lobby' && m.players.length === 2);
+    const annaId = hostLobby.players.find((p) => p.name === 'Anna').id;
+    originalHost.send({ t: 'start' });
+    await nextHost.waitFor((m) => m.t === 'state' && m.phase === 'playing');
+    originalHost.close();
+    await nextHost.waitFor((m) => m.t === 'state' && m.players.some((p) => p.id === annaId && !p.connected));
+    nextHost.send({ t: 'end' });
+    const migratedEnd = await nextHost.waitFor((m) => m.t === 'state' && m.phase === 'gameover');
+    assert(migratedEnd.endReason.includes('Ben'), 'Verbundener Spieler übernahm die Host-Rechte nicht');
+    console.log('  ok - Host-Rechte wechseln bei offline bleibendem Ursprungshost zum verbundenen Spieler');
+  } finally {
+    originalHost.close();
+    nextHost.close();
+    hostApp.close();
+  }
+
   const soloApp = createApp({ minPlayers: 2, tickMs: 50, heartbeatMs: 60000 });
   await new Promise((resolve) => soloApp.server.listen(0, '127.0.0.1', resolve));
   const soloClient = new TestClient(soloApp.server.address().port);

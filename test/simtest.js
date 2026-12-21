@@ -749,6 +749,29 @@ test('Nach Ablauf der Gnadenfrist scheidet der Spieler aus', () => {
   assert.strictEqual(game.phase, 'playing');
 });
 
+test('Persistenter Spielstand: lange Offline-Zeit loescht weder Platz noch Welt', () => {
+  const game = makeGame(3, { persistentWorld: true });
+  Game.startGame(game);
+  const p2 = players(game)[1];
+  const house = Game.createBuilding(game, p2.id, 'house', 1200, 1200, true, 2);
+  p2.wood = 777;
+  Game.playerDisconnected(game, p2.id);
+  p2.disconnectedAt = Date.now() - 999999;
+  run(game, 1);
+  assert.strictEqual(p2.alive, true, 'Persistenter Spieler wurde nach Offline-Zeit ausgeschieden');
+  assert.strictEqual(unitsOf(game, p2.id).length, 3, 'Einheiten gingen während der Offline-Zeit verloren');
+  assert.strictEqual(game.buildings.get(house.id).owner, p2.id, 'Gebäude gingen während der Offline-Zeit verloren');
+  assert.strictEqual(game.phase, 'playing', 'Offline-Zeit beendete die persistente Welt');
+  assert(game.events.some((e) => String(e[2]).includes('jederzeit')), 'Persistenter Offline-Hinweis fehlt');
+  const rejoin = Game.joinGame(game, 'p2');
+  assert(!rejoin.error, rejoin.error);
+  assert.strictEqual(rejoin.rejoin, true);
+  assert.strictEqual(rejoin.player.id, p2.id);
+  assert.strictEqual(rejoin.player.wood, 777);
+  assert.strictEqual(rejoin.player.connected, true);
+  assert.strictEqual(game.players.size, 3, 'Rejoin erzeugte einen zusätzlichen Spieler');
+});
+
 test('Neustart mitten im Spiel setzt auf Lobby zurueck', () => {
   const game = makeGame(2);
   Game.startGame(game);

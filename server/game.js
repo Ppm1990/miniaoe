@@ -356,8 +356,12 @@ function playerDisconnected(game, playerId) {
   p.connected = false;
   if (game.phase === 'playing' && p.alive) {
     p.disconnectedAt = Date.now();
-    const grace = Math.round((game.config.rejoinGraceMs || 120000) / 1000);
-    addEvent(game, 0, `📴 ${p.name} ist offline – ${grace} s Zeit zum Wiederbeitritt (Seite neu laden, gleicher Name).`, p.id);
+    if (game.config.persistentWorld) {
+      addEvent(game, 0, `📴 ${p.name} ist offline – Welt und Platz bleiben gespeichert. Mit dem gleichen Namen jederzeit wiederbeitreten.`, p.id);
+    } else {
+      const grace = Math.round((game.config.rejoinGraceMs || 120000) / 1000);
+      addEvent(game, 0, `📴 ${p.name} ist offline – ${grace} s Zeit zum Wiederbeitritt (Seite neu laden, gleicher Name).`, p.id);
+    }
   } else if (game.phase === 'lobby') {
     clearAllianceReferences(game, playerId);
     game.players.delete(playerId);
@@ -2292,6 +2296,7 @@ function spawnTrainedUnit(game, b, type, item) {
 }
 
 function checkDisconnected(game) {
+  if (game.config.persistentWorld) return;
   const now = Date.now();
   const grace = game.config.rejoinGraceMs || 120000;
   for (const p of game.players.values()) {
