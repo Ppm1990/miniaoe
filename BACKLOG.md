@@ -53,7 +53,8 @@
 ### Wege-Optik, Bauraster und Dorfdekor
 
 - **Wege nach Entwicklungsstufe:** Stufe 1 Erdweg, Stufe 2 Schotter, ab Stufe 3 Pflaster. Bestehende Wege verwenden die aktuelle Besitzerstufe; Tempo, Routing und Kosten bleiben unverändert.
-- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht.
+- **Optionales 40er-Bauraster:** ▦ oben schaltet zwischen freiem Platzieren und Raster um, standardmäßig aus und lokal gespeichert. 1×1-, 2×2- und 3×3-Footprints werden von Client und Server gleich geprüft; direkte Nachbarschaft ist erlaubt, Überlappungen und Fehlausrichtung nicht. Wie in `mylittlefarm` erscheint während des Bauens das gesamte sichtbare Raster; der Footprint wird unter dem Finger zentriert und jede Zelle einzeln mit Abstand und hellem Rand markiert.
+- **Gebäudeböden und Grenzen:** Dezenter abgerundeter Boden mit Besitzerkante unter fertigen Gebäuden und Baustellen (außer Mauern, Toren und Wegen). Rastergebäude zeigen den vollen Footprint, freie Gebäude einen schmalen Rand. Die Bodenoptik folgt wie die Wege der Besitzerstufe (Erde, Schotter, Pflaster) und verändert keine Spielregeln.
 - **Neue Grafik:** Schafweide mit Zaun, Tor, Unterstand und animierten Schafen; Bienenstock mit Holzbeute, Dach, Flugloch, Landebrett und Bienen; Dorfplatz mit Pflaster, Flagge, Bänken und Blumen. Alle bisherigen Funktionen bleiben erhalten.
 - **Gemüsebeet (Auswahl 1):** 20 Holz + 10 Nahrung, 5 s, 120 HP, passiv +4 Nahrung/min; Ausbau Kräuterbeet +6/min.
 - **Blumenbeet (Auswahl 6):** 25 Holz + 10 Nahrung, 5 s, 120 HP, +10 % Ertrag eigener fertiger Bienenstöcke im Radius 420, nicht stapelnd; Ausbau Bunte Blumenpracht +20 %.
