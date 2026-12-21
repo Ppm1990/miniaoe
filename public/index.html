@@ -4278,6 +4278,62 @@ function drawNinja(x, y, r, color, hidden) {
   }
 }
 
+function drawGoldenHorseArmor(x, y, r, color) {
+  ctx.fillStyle = '#d99a16';
+  ctx.strokeStyle = '#ffe082';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.5, y - r * 0.3);
+  ctx.lineTo(x + r * 0.82, y - r * 0.98);
+  ctx.lineTo(x + r * 1.08, y - r * 0.88);
+  ctx.lineTo(x + r * 0.88, y + r * 0.08);
+  ctx.lineTo(x + r * 0.6, y + r * 0.28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffd54a';
+  ctx.strokeStyle = '#a86f00';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 1.02, y - r * 0.05);
+  ctx.lineTo(x + r * 0.48, y - r * 0.05);
+  ctx.lineTo(x + r * 0.32, y + r * 0.42);
+  ctx.quadraticCurveTo(x - r * 0.28, y + r * 0.7, x - r * 0.88, y + r * 0.36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#fff3b0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.85, y + r * 0.12);
+  ctx.lineTo(x + r * 0.3, y + r * 0.12);
+  ctx.moveTo(x - r * 0.72, y + r * 0.3);
+  ctx.lineTo(x + r * 0.18, y + r * 0.3);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#ffe082';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.58, y - r * 0.08);
+  ctx.lineTo(x - r * 0.05, y - r * 0.08);
+  ctx.lineTo(x - r * 0.14, y + r * 0.46);
+  ctx.lineTo(x - r * 0.65, y + r * 0.34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffd54a';
+  ctx.fillRect(x - r * 0.45, y - r * 1.12, r * 0.55, r * 0.16);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.24, y - r * 1.72);
+  ctx.lineTo(x - r * 0.18, y - r * 2.02);
+  ctx.lineTo(x - r * 0.08, y - r * 1.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ffd54a';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(x - r * 0.18, y - r * 1.45, r * 0.37, Math.PI, Math.PI * 2);
+  ctx.stroke();
+}
+
 function drawUnits(view, now) {
   for (const u of view.units.values()) {
     ctx.save();
@@ -4286,6 +4342,7 @@ function drawUnits(view, now) {
     const owner = view.players.get(u.owner);
     const color = owner ? owner.color : '#999999';
     const r = def.radius;
+    const goldenHorseArmor = (u.type === 3 || u.type === 6) && u.armorLevel >= UNIT_UPGRADE_DEFS.maxLevel;
     const bob = u.state === 1 ? Math.sin(now / 90 + u.id) * 1.5 : 0;
     const x = u.x;
     const y = u.y + bob;
@@ -4432,6 +4489,7 @@ function drawUnits(view, now) {
       ctx.moveTo(x - r * 0.15, y - r * 0.45);
       ctx.lineTo(x + r * 0.25, y + r * 0.45);
       ctx.stroke();
+      if (goldenHorseArmor) drawGoldenHorseArmor(x, y, r, color);
       if (u.type === 6) {
         ctx.strokeStyle = '#8d6e63';
         ctx.lineWidth = 2.2;
@@ -4548,7 +4606,7 @@ function drawUnits(view, now) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    if (u.armorLevel > 0) {
+    if (u.armorLevel > 0 && !goldenHorseArmor) {
       const golden = u.armorLevel >= UNIT_UPGRADE_DEFS.maxLevel;
       ctx.fillStyle = golden ? 'rgba(255,213,74,0.16)' : 'rgba(207,216,220,0.08)';
       ctx.strokeStyle = golden ? '#ffd54a' : u.armorLevel === 2 ? '#cfd8dc' : '#b08d57';
