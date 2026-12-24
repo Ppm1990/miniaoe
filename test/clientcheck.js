@@ -232,28 +232,74 @@ try {
   const posts = (calls) => calls.filter((call) => call.fillStyle === '#c4bdb2');
   const straight = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 180, 100)]);
   assert.strictEqual(posts(straight).length, 0, 'Gerade Mauern haben unnötige dicke Pfosten');
-  assert(straight.some((call) => call.args[2] === 40 && call.args[3] === 8), 'Gerade Mauer ist nicht durchgehend schlank');
+  assert(straight.some((call) => call.args[2] === 40 && call.args[3] === 14), 'Gerade Mauer hat nicht die kräftige 14-Pixel-Strecke');
   const vertical = render(wall, [neighbor(1, 2, 140, 60), neighbor(3, 2, 140, 140)]);
   assert.strictEqual(posts(vertical).length, 0, 'Senkrechte Mauer hat unnötige dicke Pfosten');
-  assert(vertical.some((call) => call.args[2] === 8 && call.args[3] === 40), 'Senkrechte Mauer ist nicht durchgehend schlank');
+  assert(vertical.some((call) => call.args[2] === 14 && call.args[3] === 40), 'Senkrechte Mauer hat nicht die kräftige 14-Pixel-Strecke');
   const corner = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 140, 140)]);
   assert.strictEqual(posts(corner).length, 1, 'Mauer-Ecke hat nicht genau einen kräftigen Verbinder');
-  assert.deepStrictEqual(posts(corner)[0].args.slice(0, 2), [133, 93], 'Eckverbinder sitzt nicht in der Mauermitte');
-  assert(corner.some((call) => call.args[2] === 20 && call.args[3] === 8), 'Horizontale Eckverbindung fehlt');
-  assert(corner.some((call) => call.args[2] === 8 && call.args[3] === 20), 'Vertikale Eckverbindung fehlt');
+  assert.deepStrictEqual(posts(corner)[0].args.slice(0, 2), [131, 91], 'Eckverbinder sitzt nicht in der Mauermitte');
+  assert.strictEqual(posts(corner)[0].args[2], 18);
+  assert.strictEqual(posts(corner)[0].args[3], 18);
+  assert(corner.some((call) => call.args[2] === 20 && call.args[3] === 14), 'Horizontale Eckverbindung fehlt');
+  assert(corner.some((call) => call.args[2] === 14 && call.args[3] === 20), 'Vertikale Eckverbindung fehlt');
   const junction = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 180, 100), neighbor(4, 2, 140, 140)]);
   assert.strictEqual(posts(junction).length, 1, 'Mauer-Verzweigung hat nicht genau einen Verbinder');
   assert.strictEqual(posts(render(wall, [])).length, 2, 'Einzelne Mauer hat nicht zwei Endpfosten');
   const gate = render(wall, [neighbor(3, 5, 180, 100)]);
-  assert.strictEqual(posts(gate).length, 1, 'Mauer verbindet nicht schlank mit einem Tor');
-  assert(gate.some((call) => call.args[2] === 40 && call.args[3] === 8), 'Torverbindung ist unterbrochen');
+  assert.strictEqual(posts(gate).length, 1, 'Mauer verbindet nicht kräftig mit einem Tor');
+  assert(gate.some((call) => call.args[2] === 40 && call.args[3] === 14), 'Torverbindung ist unterbrochen oder zu dünn');
   assert.strictEqual(posts(render(wall, [neighbor(3, 2, 180, 100, 50)])).length, 2, 'Baustelle wird fälschlich als fertiger Verbinder gezählt');
   const buildingsSource = jsSource.slice(jsSource.indexOf('function drawBuildings'), jsSource.indexOf('function drawUnits'));
   assert(buildingsSource.includes('drawWall(b, def, color, view)'), 'Mauern verwenden die neue Verbindungsgrafik nicht');
-  console.log('  ok - Schlanke Mauern verbinden sich mit Toren und haben dicke Pfosten nur an Enden und Ecken');
+  console.log('  ok - Kräftige 14-Pixel-Mauern verbinden sich mit Toren und haben 18-Pixel-Pfosten nur an Enden und Ecken');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Mauer-Grafik: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawBuildings');
+  const end = jsSource.indexOf('function drawUnitLegs');
+  const renderGate = (policy) => {
+    const calls = [];
+    const ctx = new Proxy({}, {
+      get(target, property) {
+        if (property in target) return target[property];
+        return (...args) => {
+          for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Tor-Koordinate');
+          if (property === 'fillRect' || property === 'arc') calls.push({ method: property, args, fillStyle: target.fillStyle });
+        };
+      },
+      set(target, property, value) {
+        target[property] = value;
+        return true;
+      },
+    });
+    const drawBuildings = new Function('ctx', 'BUILDING_DEFS', 'buildingDrawDef', 'drawBuildingGround', 'hexA', 'drawBar', 'shade', 'selectedBuilding', jsSource.slice(start, end) + '\nreturn drawBuildings;')(
+      ctx,
+      { 5: { key: 'gate', w: 40, h: 40, maxHp: 500 } },
+      (b, def) => def,
+      () => {},
+      () => '#ffffff',
+      () => {},
+      (color) => color,
+      null
+    );
+    const gate = { id: 5, owner: 1, type: 5, x: 1000, y: 1000, hp: 500, maxHp: 500, progress: -1, queue: [], upgraded: 0, gridSize: 1 };
+    drawBuildings({ buildings: new Map([[5, gate]]), players: new Map([[1, { gatePolicy: policy }]]) }, 1000);
+    return calls;
+  };
+  const open = renderGate('open');
+  const closed = renderGate('closed');
+  assert(open.some((call) => call.fillStyle === 'rgba(105,240,174,0.10)'), 'Offenes Tor zeigt keinen freien Durchgang');
+  assert(open.some((call) => call.method === 'arc' && call.fillStyle === '#69f0ae'), 'Offenes Tor fehlt die grüne Markierung');
+  assert(closed.some((call) => call.method === 'fillRect' && call.fillStyle === '#8d6e63' && call.args[2] === 24), 'Geschlossenes Tor zeigt keine durchgehende Tür');
+  assert(closed.some((call) => call.method === 'arc' && call.fillStyle === '#ff5252'), 'Geschlossenes Tor fehlt die rote Markierung');
+  console.log('  ok - Tor-Grafik zeigt offenen Durchgang oder geschlossene Flügel mit passender Markierung');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Tor-Grafik: ' + e.message);
 }
 
 try {
@@ -1493,7 +1539,7 @@ try {
   const start = jsSource.indexOf('function addModeButtons');
   const end = jsSource.indexOf('function updateButtons');
   const sent = [];
-  const player = { alive: true, gatePolicy: 'auto' };
+  const player = { alive: true, gatePolicy: 'closed' };
   const snap = { friendly: true, friendlyMode: true, attackMode: false, fogLifted: false, modeVote: null };
   const factory = new Function('me', 'curSnap', 'myId', 'document', 'send', 'sound', jsSource.slice(start, end) + '\nreturn addModeButtons;');
   const addModeButtons = factory(() => player, snap, 2, { createElement: () => ({ dataset: {} }) }, (msg) => sent.push(msg), { click() {} });
@@ -1517,6 +1563,9 @@ try {
   no.onclick();
   assert.strictEqual(sent[2].c.action, 'attack');
   assert.strictEqual(sent[2].c.approve, false);
+  player.gatePolicy = 'open';
+  gate.onclick();
+  assert.strictEqual(sent[3].c.policy, 'closed', 'Tor-Button schließt ein geöffnetes Tor nicht wieder');
   console.log('  ok - Tor-Richtlinie und Modus-Abstimmungen senden die richtigen Befehle');
 } catch (e) {
   failed = true;

@@ -163,7 +163,7 @@ function loadGame(game, file) {
     p.allianceId = p.allianceId || null;
     p.allianceInviteFrom = p.allianceInviteFrom || null;
     p.allianceRequestTo = p.allianceRequestTo || null;
-    p.gatePolicy = ['auto', 'open', 'closed'].includes(p.gatePolicy) ? p.gatePolicy : 'auto';
+    p.gatePolicy = ['open', 'closed'].includes(p.gatePolicy) ? p.gatePolicy : 'closed';
     p.baseId = p.baseId || null;
   }
 

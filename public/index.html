@@ -1110,7 +1110,7 @@ function toggleHelp() {
       <li>▦ <b>Strukturiert bauen:</b> Das 40er-Raster ist immer aktiv und sichtbar. Häuser nutzen 2×2, die Schafweide 3×3, Wege, Mauern, Beete und Bienenstöcke 1×1. Die Vorschau zeigt volle belegte Kästchen; Fertiggrafik, Auswahl, Kollision und Wegfindung verwenden denselben Footprint. Gebäudeböden füllen die Fläche deckend wie Erde, Schotter oder Pflaster – ganz ohne roten oder anderen Außenrahmen.</li>
       <li>⭐ <b>Gebäude ausbauen:</b> Ein fertiges eigenes Gebäude auswählen und unten den goldenen Ausbau kaufen. Jedes Gebäude hat genau eine verständliche Verbesserung, zum Beispiel „Härterer Stahl“ in der Schmiede oder „Blütenpracht“ im Bienenstock.</li>
       <li>🤝 <b>Freundlicher Modus:</b> Start mit Nebel und ohne PvP. Unten könnt ihr Nebel aufheben/zurückholen, den Angriffsmodus oder die Rückkehr abstimmen. Alle verbundenen Spieler müssen Ja sagen; ein Nein oder Disconnect bricht ab. Beim Angriff kehrt der Nebel zurück.</li>
-      <li>🚪 <b>Tore einstellen:</b> Der 🚪-Button wechselt Auto/Offen/Geschlossen. Auto lässt eigene Einheiten immer und Verbündete nur in Friendly durch; Offen lässt Freunde durch; Geschlossen hält alle Freunde auf. Gegner passieren nie.</li>
+      <li>🚪 <b>Tore einstellen:</b> Standard ist <b>Geschlossen für alle</b>. Der 🚪-Button öffnet eigene Tore nur ausdrücklich für eigene und verbündete Einheiten oder schließt sie wieder. Gegner passieren nie. Rot = geschlossen, grün = offen.</li>
       <li>💎 <b>Schätze:</b> Erst eigene oder verbündete Einheiten in der Nähe machen eine Truhe sichtbar – auch ohne Nebel. Mit einer eigenen Einheit dabei rechtsklicken. Normale Schätze geben Rohstoffe und erscheinen nach 10 Minuten neu; Deko-Schätze bauen einmalig einen Blumenbogen.</li>
       <li>🔁 <b>Klein mehrfach bauen:</b> Feld, Brunnen, Bienenstock, Schafweide, Beete, Obstbaum, Hecke und Blumenbogen bleiben nach dem Bau ausgewählt. Esc oder denselben Bau-Befehl nochmal beendet den 🔁-Modus. Große Gebäude bleiben Einzelbauten.</li>
       <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock, Schafweide und Gemüsebeet liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Blumenbeet steigert eigene Bienenstöcke im gleichen großen Radius, ohne zu stapeln. Das Denkmal gibt dauerhaft +10 Einheitenlimit. Am Obstbaum ernten Dorfbewohner erneuerbare Äpfel als Nahrung.</li>
@@ -1125,7 +1125,7 @@ function toggleHelp() {
       <li>🔔 <b>Glocke:</b> Der Button oben holt alle eigenen Dorfbewohner zur Basis und bricht deren aktuelle Sammel- oder Bauaufträge ab.</li>
       <li>↔️ <b>Formationen:</b> Normale Gruppenbefehle stellen Nahkämpfer vorn und Bogenschützen hinten auf. Für eine eigene Formation „Linie“ oder „Block“ wählen und einen freien Zielpunkt antippen; die Richtung ergibt sich aus Gruppenmittelpunkt → Ziel.</li>
       <li>🎯 <b>Katapulte:</b> Der aktive Flächenbeschuss zeigt dauerhaft einen dezenten Zielkreis. ⏹ oder ein neuer Befehl entfernt ihn.</li>
-      <li>🧱 <b>Mauern und Gartenverbinder:</b> Mauern und Tore verbinden sich als schlanke Strecken mit Pfosten an Enden und Ecken. Hecken blockieren als grüne Verbinder; Blumenbögen sind begehbar und haben zwei Blumenranken mit freiem Durchgang. Beide lassen sich wie Mauern ziehen. Die Tor-Richtlinie unten steuert den Durchlass.</li>
+      <li>🧱 <b>Mauern und Gartenverbinder:</b> Mauern und Tore verbinden sich als kräftige 14-Pixel-Strecken mit 18-Pixel-Pfosten an Enden und Ecken. Hecken blockieren als grüne Verbinder; Blumenbögen sind begehbar und haben zwei Blumenranken mit freiem Durchgang. Beide lassen sich wie Mauern ziehen. Die Tor-Richtlinie unten steuert den Durchlass.</li>
       <li>🌲 <b>Dichter Wald</b> blockiert und wird durch Holzsammeln gerodet. Die Karte ist jetzt 4200×4200 groß; Multiplayer-Startplätze werden pro Partie neu ausgewürfelt.</li>
       <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%.</li>
       <li>💾 <b>Kontrollgruppen:</b> Einheiten auswählen, Strg+Zahl drücken und später mit der Zahl abrufen. Auf Touch 💾 und dann die Zahl antippen.</li>
@@ -1302,7 +1302,7 @@ function buttonSignature() {
   const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(','), formationMode || '', barrageMode ? 1 : 0];
   if (curSnap) parts.push(curSnap.friendly ? 1 : 0, curSnap.friendlyMode ? 1 : 0, curSnap.attackMode ? 1 : 0, curSnap.fogLifted ? 1 : 0, JSON.stringify(curSnap.modeVote || null));
   if (p) {
-    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.specialization || '', p.specializationLevel || 0, p.allianceId || 0, p.gatePolicy || 'auto');
+    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.specialization || '', p.specializationLevel || 0, p.allianceId || 0, p.gatePolicy || 'closed');
     for (const key of Object.keys(UPGRADE_DEFS)) parts.push(p.upgrades && p.upgrades[key] ? 1 : 0);
   }
   if (selectedBuilding && curSnap) {
@@ -1708,15 +1708,15 @@ function addBarrageButton(bar) {
 function addModeButtons(bar) {
   const p = me();
   if (!p || !p.alive || !curSnap) return;
-  const gateLabels = { auto: 'Auto', open: 'Offen', closed: 'Geschlossen' };
+  const gateLabels = { open: 'Offen', closed: 'Geschlossen' };
   const gate = document.createElement('button');
   gate.className = 'cmdbtn';
-  gate.dataset.gatePolicy = p.gatePolicy || 'auto';
-  gate.innerHTML = `<b>🚪 Tore: ${gateLabels[p.gatePolicy] || 'Auto'}</b><span style="font-size:11px;opacity:.85">Antippen wechselt Auto → Offen → Geschlossen</span>`;
-  gate.title = 'Auto: eigene Einheiten passieren immer, Verbündete nur im freundlichen Modus. Offen: alle Freunde passieren. Geschlossen: auch eigene Einheiten werden aufgehalten. Gegner passieren nie.';
+  gate.dataset.gatePolicy = p.gatePolicy || 'closed';
+  gate.innerHTML = `<b>🚪 Tore: ${gateLabels[p.gatePolicy] || 'Geschlossen'}</b><span style="font-size:11px;opacity:.85">Antippen öffnet oder schließt eigene Tore</span>`;
+  gate.title = 'Geschlossen: Alle Einheiten werden aufgehalten. Offen: Eigene und verbündete Einheiten passieren. Gegner passieren niemals. Standard ist geschlossen.';
   gate.onclick = () => {
-    const current = p.gatePolicy || 'auto';
-    const policy = current === 'auto' ? 'open' : current === 'open' ? 'closed' : 'auto';
+    const current = p.gatePolicy || 'closed';
+    const policy = current === 'open' ? 'closed' : 'open';
     send({ t: 'cmd', c: { t: 'gatePolicy', policy } });
     sound.click();
   };
@@ -3764,8 +3764,8 @@ function drawWall(b, def, color, view) {
       else if (Math.abs(dx) < 2 && Math.abs(Math.abs(dy) - def.h) < 2) directions.add(dy < 0 ? 'up' : 'down');
     }
   }
-  const thin = Math.max(6, def.w * 0.2);
-  const post = Math.max(10, def.w * 0.35);
+  const thin = Math.max(10, def.w * 0.35);
+  const post = Math.max(14, def.w * 0.45);
   const horizontal = (rx, ry, rw) => {
     ctx.fillStyle = '#aaa39a';
     ctx.fillRect(rx, ry - thin / 2, rw, thin);
@@ -4420,17 +4420,31 @@ function drawBuildings(view, now) {
         ctx.stroke();
       }
     } else if (b.type === 5) {
+      const gateOwner = view && view.players ? view.players.get(b.owner) : null;
+      const gateOpen = !!gateOwner && gateOwner.gatePolicy === 'open';
       ctx.fillStyle = '#757575';
       ctx.fillRect(x, y, 9, def.h);
       ctx.fillRect(x + def.w - 9, y, 9, def.h);
-      ctx.fillStyle = '#8d6e63';
-      ctx.fillRect(x + 8, y + 4, def.w - 16, def.h - 8);
-      ctx.strokeStyle = '#4e342e';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 8, y + 4, def.w - 16, def.h - 8);
-      ctx.fillStyle = '#5d4037';
-      ctx.fillRect(x + 10, y + 6, def.w / 2 - 12, def.h - 12);
-      ctx.fillRect(x + def.w / 2 + 2, y + 6, def.w / 2 - 12, def.h - 12);
+      if (gateOpen) {
+        ctx.fillStyle = 'rgba(105,240,174,0.10)';
+        ctx.fillRect(x + 9, y + 4, def.w - 18, def.h - 8);
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(x + 9, y + 6, 6, def.h - 12);
+        ctx.fillRect(x + def.w - 15, y + 6, 6, def.h - 12);
+        ctx.strokeStyle = '#8d6e63';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 9, y + 6, 6, def.h - 12);
+        ctx.strokeRect(x + def.w - 15, y + 6, 6, def.h - 12);
+      } else {
+        ctx.fillStyle = '#8d6e63';
+        ctx.fillRect(x + 8, y + 4, def.w - 16, def.h - 8);
+        ctx.strokeStyle = '#4e342e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 8, y + 4, def.w - 16, def.h - 8);
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(x + 10, y + 6, def.w / 2 - 12, def.h - 12);
+        ctx.fillRect(x + def.w / 2 + 2, y + 6, def.w / 2 - 12, def.h - 12);
+      }
       ctx.fillStyle = '#ffd54a';
       for (const dx of [15, def.w - 15]) {
         for (const dy of [13, def.h - 13]) {
@@ -4441,6 +4455,10 @@ function drawBuildings(view, now) {
       }
       ctx.fillStyle = shade(color, -10);
       ctx.fillRect(x + 3, y + 2, def.w - 6, 5);
+      ctx.fillStyle = gateOpen ? '#69f0ae' : '#ff5252';
+      ctx.beginPath();
+      ctx.arc(b.x, y + 4, 3, 0, 7);
+      ctx.fill();
     } else if (b.type === 7) {
       drawTower(b, def, color, now);
     } else if (b.type === 8) {

@@ -171,9 +171,11 @@ async function main() {
       const game = makeGame(2);
       Game.startGame(game);
       const p1 = [...game.players.values()][0];
+      const p2 = [...game.players.values()][1];
       const unit = [...game.units.values()].find((u) => u.owner === p1.id);
       unit.shieldLevel = 1;
       p1.gatePolicy = 'closed';
+      p2.gatePolicy = 'open';
       game.friendly = true;
       game.attackMode = false;
       game.fogLifted = true;
@@ -187,6 +189,7 @@ async function main() {
       assert.strictEqual(Persistence.loadGame(restored, file), true);
       assert.strictEqual(restored.units.get(unit.id).shieldLevel, 1);
       assert.strictEqual(restored.players.get(p1.id).gatePolicy, 'closed');
+      assert.strictEqual(restored.players.get(p2.id).gatePolicy, 'open');
       assert.strictEqual(restored.attackMode, false);
       assert.strictEqual(restored.fogLifted, true);
       assert.strictEqual(restored.modeVote.action, 'fogRestore');
@@ -202,12 +205,14 @@ async function main() {
       delete raw.treasureRespawns;
       delete raw.treasureHistory;
       delete raw.players.find((p) => p.id === p1.id).gatePolicy;
+      raw.players.find((p) => p.id === p2.id).gatePolicy = 'auto';
       delete raw.units.find((u) => u.id === unit.id).shieldLevel;
       fs.writeFileSync(file, JSON.stringify(raw), 'utf8');
       const legacy = Game.createGame(testConfig());
       assert.strictEqual(Persistence.loadGame(legacy, file), true);
       assert.strictEqual(legacy.units.get(unit.id).shieldLevel, 0);
-      assert.strictEqual(legacy.players.get(p1.id).gatePolicy, 'auto');
+      assert.strictEqual(legacy.players.get(p1.id).gatePolicy, 'closed');
+      assert.strictEqual(legacy.players.get(p2.id).gatePolicy, 'closed', 'Alter Auto-Durchlass wurde nicht sicher geschlossen');
       assert.strictEqual(legacy.attackMode, false);
       assert.strictEqual(legacy.fogLifted, false);
       assert.strictEqual(legacy.modeVote, null);

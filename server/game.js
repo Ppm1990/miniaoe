@@ -149,10 +149,8 @@ function isFriendly(game, ownerA, ownerB) {
 function gatePassable(game, unitOwner, gateOwner) {
   if (!isFriendly(game, unitOwner, gateOwner)) return false;
   const owner = game.players.get(gateOwner);
-  const policy = owner && owner.gatePolicy ? owner.gatePolicy : 'auto';
-  if (policy === 'closed') return false;
-  if (policy === 'open' || unitOwner === gateOwner) return true;
-  return isFriendlyMode(game);
+  const policy = owner && owner.gatePolicy ? owner.gatePolicy : 'closed';
+  return policy === 'open';
 }
 
 function isHiddenFrom(game, viewerId, entity) {
@@ -354,7 +352,7 @@ function joinGame(game, rawName) {
     allianceId: null,
     allianceInviteFrom: null,
     allianceRequestTo: null,
-    gatePolicy: 'auto',
+    gatePolicy: 'closed',
     alive: game.phase === 'lobby',
     connected: true,
     baseId: null,
@@ -547,10 +545,10 @@ function cmdModeVote(game, p, c) {
 
 function cmdGatePolicy(game, p, c) {
   const policy = c.policy;
-  if (!['auto', 'open', 'closed'].includes(policy)) return 'Unbekannte Tor-Einstellung.';
+  if (!['open', 'closed'].includes(policy)) return 'Unbekannte Tor-Einstellung.';
   p.gatePolicy = policy;
   game.roadVersion = (game.roadVersion || 0) + 1;
-  addEvent(game, 0, `🚪 ${p.name}: eigene Tore ${policy === 'auto' ? 'auf Automatik' : policy === 'open' ? 'für Freunde geöffnet' : 'für Freunde geschlossen'}.`, p.id);
+  addEvent(game, 0, `🚪 ${p.name}: eigene Tore ${policy === 'open' ? 'für Freunde geöffnet' : 'für alle Einheiten geschlossen'}.`, p.id);
   return null;
 }
 
@@ -2702,7 +2700,7 @@ function buildSnapshot(game, viewerId) {
         unitCap: maxUnitsForPlayer(game, p),
         alive: p.alive,
         connected: p.connected,
-        gatePolicy: p.gatePolicy || 'auto',
+        gatePolicy: p.gatePolicy || 'closed',
         upgrades: p.upgrades || {},
       };
     }),

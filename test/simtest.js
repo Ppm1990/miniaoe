@@ -919,17 +919,21 @@ test('Bewegungsbefehl bricht die Bau-Warteschlange ab', () => {
   assert.strictEqual(villager.order.type, 'move');
 });
 
-test('Tor: eigene Einheiten passieren direkt', () => {
+test('Tor: eigene Einheiten passieren nur bei ausdrücklich geöffnetem Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
   const p1 = players(game)[0];
-  Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
+  const gate = Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  assert.strictEqual(p1.gatePolicy, 'closed');
+  assert.strictEqual(Game.gatePassable(game, own.owner, gate.owner), false, 'Standard-Tor lässt eigene Einheiten durch');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
+  assert.strictEqual(Game.gatePassable(game, own.owner, gate.owner), true);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
   run(game, 8);
-  assert(own.y > 1420, 'eigene Einheit kam nicht durchs Tor: y=' + own.y.toFixed(1));
+  assert(own.y > 1420, 'eigene Einheit kam nicht durchs geöffnete Tor: y=' + own.y.toFixed(1));
 });
 
 test('Tor: Gegner umlaufen das geschlossene Tor', () => {
@@ -945,7 +949,7 @@ test('Tor: Gegner umlaufen das geschlossene Tor', () => {
   assert(enemy.x < 1380, 'Gegner ist nicht um das Tor herumgelaufen: x=' + enemy.x.toFixed(1));
 });
 
-test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
+test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe geöffnete Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
@@ -954,6 +958,7 @@ test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
   Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
   Game.createBuilding(game, p1.id, 'wall', 1440, 1400, true);
   Game.createBuilding(game, p1.id, 'gate', 1480, 1400, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
@@ -2530,16 +2535,19 @@ test('Schilder: einmalig, nur für Nahkämpfer, sichtbar und mit 20 % Schadenred
   assert.strictEqual(enemy.hp, enemy.maxHp - 10);
 });
 
-test('Tore: Auto, Offen und Geschlossen steuern auch verbündete Einheiten', () => {
+test('Tore: standardmäßig geschlossen, nur Öffnen erlaubt Freunden den Durchlass', () => {
   const game = makeGame(3, { fogEnabled: false, treasureCount: 0 });
   const [p1, p2, p3] = players(game);
   Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
   Game.handleAllianceCommand(game, p2.id, { action: 'accept' });
   Game.startGame(game);
+  assert.strictEqual(p1.gatePolicy, 'closed');
   assert.strictEqual(Game.gatePassable(game, p2.id, p1.id), false);
-  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), true);
+  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), false);
+  assert(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'auto' }).includes('Unbekannte'));
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
   assert.strictEqual(Game.gatePassable(game, p2.id, p1.id), true);
+  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), true);
   assert.strictEqual(Game.gatePassable(game, p3.id, p1.id), false);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'closed' }), null);
   assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), false);
@@ -2557,6 +2565,8 @@ test('Tore: Auto, Offen und Geschlossen steuern auch verbündete Einheiten', () 
   Game.setFriendlyMode(friendly, true);
   Game.startGame(friendly);
   const [friend1, friend2] = players(friendly);
+  assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), false);
+  assert.strictEqual(Game.handleCommand(friendly, friend1.id, { t: 'gatePolicy', policy: 'open' }), null);
   assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), true);
   assert.strictEqual(Game.handleCommand(friendly, friend1.id, { t: 'gatePolicy', policy: 'closed' }), null);
   assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), false);

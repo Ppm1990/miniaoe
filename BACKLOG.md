@@ -81,7 +81,7 @@
 
 - **Hausgrafik zurückgesetzt:** Das zuletzt kritisierte runde Redesign ist vollständig entfernt. Die vorherige Grafik mit Dachziegeln, Fachwerk, Blumenkästen und genau einer sparsamen Wetterfahne ist wiederhergestellt.
 - **Heller, ruhiger Brunnen:** Heller Steinring, blaues Wasser mit dezentem Glanz, warmes Dach mit Holzpfosten, kleiner Eimer, zwei Blumen und ein Besitzerfähnchen ersetzen die dunkle, unruhige Variante. Heilfunktion und Radius bleiben unverändert.
-- **Schlanke Mauern als Verbinder:** Fertige Mauern und Tore werden automatisch verbunden. Die sichtbaren Strecken sind 8 Pixel schlank; 14 Pixel breite Pfosten gibt es nur an freien Enden, Richtungswechseln und Verzweigungen. Der spielerische 1×1-Footprint, Kollision, Wegfindung und Bauraster bleiben unverändert.
+- **Kräftige Mauern als Verbinder:** Fertige Mauern und Tore werden automatisch verbunden. Die sichtbaren Strecken sind 14 Pixel kräftig; 18 Pixel breite Pfosten gibt es nur an freien Enden, Richtungswechseln und Verzweigungen. Der spielerische 1×1-Footprint, Kollision, Wegfindung und Bauraster bleiben unverändert.
 
 ### Familien-Release: Komfort, Armee, Modi und Schätze
 
@@ -90,7 +90,7 @@
 - **Schilder:** Schwertkämpfer und Lanzenträger kaufen direkt an der Einheit ein einmaliges goldenes Schild für 30 Gold. Es reduziert direkten, Flächen- und Turmschaden um 20 % und bleibt zusätzlich zur dreistufigen Rüstung erhalten.
 - **Neue Armee-Verteilung:** Die Bogenschützenhalle ab Stufe 2 (160 Holz + 40 Stein) übernimmt Bogenschützen und berittene Bogenschützen. Die Kaserne erhält den Zweihänder ab Stufe 3, der Stall den Ritter ab Stufe 3. Der normale Bogenschütze kostet jetzt 55 Nahrung + 45 Holz statt 40 + 35 und ist damit teurer als der Schwertkämpfer.
 - **Einstimmige Modi:** Friendly startet mit Nebel. Verbundene lebende Spieler stimmen über Nebel aufheben/zurückholen, Angriff und Rückkehr ab. Nein, Disconnect, Ausscheiden oder Spielerwechsel bricht die laufende Abstimmung ab; Offline-Spieler blockieren einen Neustart nicht. Angriff löst Friendly-Bündnisse, aktiviert PvP/Sieg und holt den Nebel zurück.
-- **Konfigurierbare Tore:** Pro Spieler Auto/Offen/Geschlossen. Auto lässt eigene Einheiten immer und Verbündete nur in Friendly durch; Offen lässt Freunde durch; Geschlossen hält auch eigene auf. Gegner passieren nie. Routing, Kollision und Spielstand verwenden dieselbe Einstellung.
+- **Konfigurierbare Tore mit sicherem Standard:** Pro Spieler Geschlossen/Offen, standardmäßig **Geschlossen für alle Einheiten**. Nur Offen lässt eigene und verbündete Einheiten durch; Gegner passieren nie. Routing, Kollision, Tor-Grafik und Spielstand verwenden dieselbe Einstellung. Der frühere Auto-Durchlass wird beim Laden auf Geschlossen migriert.
 - **Versteckte Schätze:** Standardmäßig 8 Truhen, jeder vierte ein Deko-Schatz. Erst eigene/verbündete Einheiten im Radius 60 entdecken ihn pro Spieler, auch ohne Nebel. Rechtsklick mit eigener Einheit im Radius 75 hebt ihn. Normale Schätze geben zufällig 120 Holz, 120 Nahrung, 80 Gold, 80 Stein oder 30 Eisen und respawnen nach 10 Minuten an einem neuen geeigneten Ort. Deko-Schätze bauen einmalig einen Blumenbogen (ersatzweise 40 Holz bei keinem freien Platz). Entdeckungen, Warteschlange und Chronik werden gespeichert.
 - **Mittelalterliche Verbinder:** Hecke (5 Holz, blockierend) und Blumenbogen (15 Holz, begehbar) sind per Drag als Strecke baubar und verbinden sich grafisch. Andere moderne Deko-Ideen wurden ausdrücklich verworfen und sind nicht Teil dieses Releases.
 - **Abwärtskompatible Persistenz und Tests:** Neue IDs wurden angehängt. Alte Speicherstände erhalten Standardwerte; neue Schild-, Modus-, Tor- und Schatzdaten werden gesichert. Simulation, Client und Persistenz prüfen die neuen Regeln; WebSocket-Tests sichern Transport und Bestandsfunktionen.
@@ -102,7 +102,7 @@
 - 🔁-Baumodus und Zuletzt-verwendet-Liste auf Touch prüfen; anschließend einstimmige Modi, alle Torstellungen sowie Schatzfund, Respawn und Save/Restore in einer Familienrunde durchspielen.
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
-- Den helleren Brunnen und die schlanken Mauerverbinder in der späteren Spielprobe beurteilen; besonders Ecken, freie Enden und Tore auf Touch-Geräten prüfen. Dabei beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
+- Den helleren Brunnen und die kräftigen Mauerverbinder in der späteren Spielprobe beurteilen; besonders Ecken, freie Enden und Tore auf Touch-Geräten prüfen. Dabei beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
 - Prüfen, ob das dauerhaft sichtbare Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
 - In einer Familienpartie Server neu starten, mit denselben Namen wiederbeitreten und einen zusätzlichen Spieler während des Spiels aufnehmen; dabei prüfen, ob Volume, Startplatz und die kurzen Hinweise verständlich sind.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
