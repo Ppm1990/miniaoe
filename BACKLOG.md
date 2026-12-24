@@ -42,8 +42,8 @@
 - **Zoomen während des Streckenbaus:** Mausrad, Mittelklick und Zwei-Finger-Zoom bleiben aktiv; eine begonnene Strecke bleibt beim Touch-Zoom erhalten.
 - **Kleine Hindernisse:** Bäume und Beerenbüsche werden nach erfolgreicher Gesamtprüfung abgeräumt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin atomar.
 - **Direkt weiterbauen:** Nach jeder Strecke kann sofort die nächste gezogen werden, ohne das Gebäude erneut auszuwählen. Esc beendet den Modus.
-- **Ausbau für jedes Gebäude:** 24 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
-- **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, gesamte Karte ohne Nebel und ohne Sichtlimits bei Befehlen, kein Beschuss/PvP und keine automatische Siegesrunde. Die Einstellung bleibt nach einem Neustart erhalten.
+- **Ausbau für jedes Gebäude:** 27 Gebäude haben jeweils genau einen kaufenbaren Ausbau mit sichtbarer Wirkung und goldenem Stern. „Härterer Stahl“ steigert das Schmiede-Reparaturtempo um 10 %, „Blütenpracht“ den Bienenstock von 6 auf 9 Nahrung/min.
+- **Freundlicher Koop-Modus:** Host-Schalter in der Lobby, Start mit Nebel und ohne Beschuss/PvP sowie ohne automatische Siegesrunde. Nebel und Moduswechsel werden einstimmig abgestimmt. Die Einstellung bleibt nach einem Neustart erhalten.
 
 ### Spielstand und Late Join
 
@@ -81,14 +81,28 @@
 
 - **Hausgrafik zurückgesetzt:** Das zuletzt kritisierte runde Redesign ist vollständig entfernt. Die vorherige Grafik mit Dachziegeln, Fachwerk, Blumenkästen und genau einer sparsamen Wetterfahne ist wiederhergestellt.
 - **Heller, ruhiger Brunnen:** Heller Steinring, blaues Wasser mit dezentem Glanz, warmes Dach mit Holzpfosten, kleiner Eimer, zwei Blumen und ein Besitzerfähnchen ersetzen die dunkle, unruhige Variante. Heilfunktion und Radius bleiben unverändert.
-- **Schlanke Mauern als Verbinder:** Fertige Mauern und Tore werden automatisch verbunden. Die sichtbaren Strecken sind 8 Pixel schlank; 14 Pixel breite Pfosten gibt es nur an freien Enden, Richtungswechseln und Verzweigungen. Der spielerische 1×1-Footprint, Kollision, Wegfindung und Bauraster bleiben unverändert.
+- **Kräftige Mauern als Verbinder:** Fertige Mauern und Tore werden automatisch verbunden. Die sichtbaren Strecken sind 14 Pixel kräftig; 18 Pixel breite Pfosten gibt es nur an freien Enden, Richtungswechseln und Verzweigungen. Der spielerische 1×1-Footprint, Kollision, Wegfindung und Bauraster bleiben unverändert.
+
+### Familien-Release: Komfort, Armee, Modi und Schätze
+
+- **Wiederhol-Baumodus:** Felder, Brunnen, Bienenstöcke, Schafweiden, Gemüse-/Blumenbeete, Obstbäume, Hecken und Blumenbögen bleiben nach dem Bau ausgewählt. Esc oder denselben Bau-Befehl erneut antippen beendet den sichtbaren 🔁-Modus. Große Gebäude bleiben Einzelplatzierungen. Die letzten acht verwendeten Typen stehen lokal im Browser vorn im Menü mit 26 Optionen.
+- **Automatische Gruppenformation:** Normale Gruppen-Bewegungs- und Angriffsbefehle stellen Schwertkämpfer, Lanzenträger, Zweihänder, Reiter und Ritter vorn sowie Bogenschützen und berittene Bogenschützen hinten auf. Einzelbefehle und explizite Linie/Block bleiben erhalten.
+- **Schilder:** Schwertkämpfer und Lanzenträger kaufen direkt an der Einheit ein einmaliges goldenes Schild für 30 Gold. Es reduziert direkten, Flächen- und Turmschaden um 20 % und bleibt zusätzlich zur dreistufigen Rüstung erhalten.
+- **Neue Armee-Verteilung:** Die Bogenschützenhalle ab Stufe 2 (160 Holz + 40 Stein) übernimmt Bogenschützen und berittene Bogenschützen. Die Kaserne erhält den Zweihänder ab Stufe 3, der Stall den Ritter ab Stufe 3. Der normale Bogenschütze kostet jetzt 55 Nahrung + 45 Holz statt 40 + 35 und ist damit teurer als der Schwertkämpfer.
+- **Einstimmige Modi:** Friendly startet mit Nebel. Verbundene lebende Spieler stimmen über Nebel aufheben/zurückholen, Angriff und Rückkehr ab. Nein, Disconnect, Ausscheiden oder Spielerwechsel bricht die laufende Abstimmung ab; Offline-Spieler blockieren einen Neustart nicht. Angriff löst Friendly-Bündnisse, aktiviert PvP/Sieg und holt den Nebel zurück.
+- **Konfigurierbare Tore mit sicherem Standard:** Pro Spieler Geschlossen/Offen, standardmäßig **Geschlossen für alle Einheiten**. Nur Offen lässt eigene und verbündete Einheiten durch; Gegner passieren nie. Routing, Kollision, Tor-Grafik und Spielstand verwenden dieselbe Einstellung. Der frühere Auto-Durchlass wird beim Laden auf Geschlossen migriert.
+- **Versteckte Schätze:** Standardmäßig 8 Truhen, jeder vierte ein Deko-Schatz. Erst eigene/verbündete Einheiten im Radius 60 entdecken ihn pro Spieler, auch ohne Nebel. Rechtsklick mit eigener Einheit im Radius 75 hebt ihn. Normale Schätze geben zufällig 120 Holz, 120 Nahrung, 80 Gold, 80 Stein oder 30 Eisen und respawnen nach 10 Minuten an einem neuen geeigneten Ort. Deko-Schätze bauen einmalig einen Blumenbogen (ersatzweise 40 Holz bei keinem freien Platz). Entdeckungen, Warteschlange und Chronik werden gespeichert.
+- **Mittelalterliche Verbinder:** Hecke (5 Holz, blockierend) und Blumenbogen (15 Holz, begehbar) sind per Drag als Strecke baubar und verbinden sich grafisch. Andere moderne Deko-Ideen wurden ausdrücklich verworfen und sind nicht Teil dieses Releases.
+- **Abwärtskompatible Persistenz und Tests:** Neue IDs wurden angehängt. Alte Speicherstände erhalten Standardwerte; neue Schild-, Modus-, Tor- und Schatzdaten werden gesichert. Simulation, Client und Persistenz prüfen die neuen Regeln; WebSocket-Tests sichern Transport und Bestandsfunktionen.
 
 ## Jetzt: Spielprobe und Balance
 
 - Mit den Kindern prüfen, ob die 420er-Radien groß genug sind und ob weniger zentrale Gebäude dadurch wirklich ausreichen.
+- Neue Armeeverteilung, automatische Formation, Schildstärke und Bogenschützenkosten in einer echten Partie prüfen. Dabei besonders kontrollieren, ob die Bogenschützenhalle und die Stufe-3-Einheiten verständlich freigeschaltet werden.
+- 🔁-Baumodus und Zuletzt-verwendet-Liste auf Touch prüfen; anschließend einstimmige Modi, alle Torstellungen sowie Schatzfund, Respawn und Save/Restore in einer Familienrunde durchspielen.
 - Passive Nahrung, Weg-Tempo, Reparaturkosten, Gebäude-Ausbauten und Denkmal-Bonus in echten Partien beobachten.
 - Prüfen, ob Touch-Zoom und direktes Weiterziehen auf iPhone/iPad angenehm funktionieren und ob der freundliche Modus für gemeinsames Bauen ausreicht.
-- Den helleren Brunnen und die schlanken Mauerverbinder in der späteren Spielprobe beurteilen; besonders Ecken, freie Enden und Tore auf Touch-Geräten prüfen. Dabei beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
+- Den helleren Brunnen und die kräftigen Mauerverbinder in der späteren Spielprobe beurteilen; besonders Ecken, freie Enden und Tore auf Touch-Geräten prüfen. Dabei beobachten, ob Windmühlen als Nahrungslager die Laufwege spürbar verkürzen.
 - Prüfen, ob das dauerhaft sichtbare Raster und die neuen Beete auf Touch-Geräten gut lesbar und einfach zu bedienen sind; passive Erträge und Blumenbeet-Boni in echten Partien beobachten.
 - In einer Familienpartie Server neu starten, mit denselben Namen wiederbeitreten und einen zusätzlichen Spieler während des Spiels aufnehmen; dabei prüfen, ob Volume, Startplatz und die kurzen Hinweise verständlich sind.
 - Erst danach über weitere Gebäude oder stärkere Boni entscheiden.
@@ -99,17 +113,10 @@
 
 - **Zusätzliche Details für weitere Gebäude, Einheiten und Umgebung** können später mit freundlichen Farben und liebevollen Details folgen. Wie bei der Wetterfahne sollen Animationen sparsam bleiben und auf allen Geräten flüssig laufen.
 
-### Weitere Gebäudetypen
+### Weitere Gebäudetypen und Deko
 
-- **Obstbaum ist umgesetzt.** Weitere Gebäudetypen mit unterschiedlicher Deko und jeweils einer klar verständlichen Funktion können später folgen. Laternenpfahl, Spielplatz und Vogelscheuche bleiben spätere Ideen.
-
-### Weitere Dekoelemente mit Funktion
-
-- **Laternenpfahl:** +160 Sicht ohne Angriff.
-- **Spielplatz mit Schaukel:** wartende Dorfbewohner regenerieren außerhalb von Kämpfen +1 LP/s im kleinen, sichtbaren Umkreis.
-- **Vogelscheuche:** +10 % Feld-Ernte im Umkreis, ohne Stapelung.
-- **Bereits ausgewählt und umgesetzt:** Gemüsebeet und Blumenbeet. Diese beiden Ideen nicht doppelt als offenes Backlog führen.
-- Neue Deko erst nach einer kurzen Spielprobe ergänzen; jede erhält genau eine verständliche Funktion und verwendet bestehende Rohstoffe ohne neue Verwaltung.
+- **Obstbaum, Bogenschützenhalle, Hecke und Blumenbogen sind umgesetzt.** Vor weiteren Typen steht die Spielprobe im Vordergrund.
+- **Moderne Deko ist ausdrücklich verworfen:** Laternenpfahl, Spielplatz, Vogelscheuche, Teiche, Enten, Picknickdecken, Gartenbänke und ähnliche nicht mittelalterliche Ideen werden nicht umgesetzt. Neue Deko nur nach erneuter ausdrücklicher Auswahl und mit klar verständlicher Funktion.
 
 ### Sichtbare Feld-Verbesserung
 

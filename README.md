@@ -11,36 +11,39 @@ Ein Browser-Echtzeit-Strategiespiel für **2–6 Spieler** im gleichen WLAN oder
 - **Single-File-Client** mit Canvas, ohne Build-Step und ohne externe Ressourcen
 - Fünf Rohstoffe: **Holz, Nahrung, Gold, Stein und Eisen**
 - **Dezentrale Rohstofflager**: Basis und Silo für alles, Sägewerk für Holz, Mine für Stein/Eisen und Windmühle für Nahrung; Dorfbewohner wählen automatisch das nächstgelegene passende Lager
-- Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Reiter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
-- Basis, Kaserne, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser, Obstbäume sowie zwölf Funktions- und Dorfgebäude
-- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, schlanke Mauern mit kräftigen Eckverbindern, Häuser mit Dachziegeln, Fachwerk, Blumenkästen und einer leichten Wetterfahne sowie helle Brunnen mit warmem Dach und blauem Wasser, Schafweide, Bienenstock, Dorfplatz, Gemüsebeet, Blumenbeet und Obstbaum mit eigenen Details und sparsamen Animationen
+- Dorfbewohner, Schwertkämpfer, Bogenschützen, Lanzenträger, Zweihänder, Reiter, Ritter, berittene Bogenschützen, Katapulte, Rammböcke und tarnbare Ninjas
+- Basis, Kaserne, Bogenschützenhalle, Stall, Werkstatt, Silo, Pfeil- und Aussichtstürme, Mauern, Tore, Felder, Windmühlen, Häuser, Obstbäume, Hecken, Blumenbögen sowie weitere Funktions- und Dorfgebäude
+- **Erkennbare Vektorgrafiken**: Pferde mit Reiter oder Bogenschütze, Lanzenträger mit langer Lanze, Katapult mit Wurfarm, Rammbock mit Metallspitze, Zinnen-Türme, kräftige Mauern mit betontem Eckverbinder, Häuser mit Dachziegeln, Fachwerk, Blumenkästen und einer leichten Wetterfahne sowie helle Brunnen mit warmem Dach und blauem Wasser, Schafweide, Bienenstock, Dorfplatz, Gemüsebeet, Blumenbeet und Obstbaum mit eigenen Details und sparsamen Animationen
 - **Pfeiltürme ab Stufe 2**: fertige Türme schießen automatisch auf nahe Gegner; beim Auswählen zeigt ein grüner Kreis die Reichweite
 - **4200×4200-Karten** mit zufälligen Multiplayer-Startplätzen, vielen Ressourcen, breiten Waldgürteln und kleinen Durchlässen; dichter Wald blockiert und wird durch Holzsammeln gerodet
-- **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; eigene und verbündete Tore sind passierbar, gegnerische Tore bleiben Hindernisse
+- **Wegfindung um fertige Gebäude** für Bewegung, Angriffe, Sammel- und Bauaufträge; Tore sind **standardmäßig für alle geschlossen** und können ausdrücklich für eigene/verbündete Einheiten geöffnet werden, Gegner passieren nie
 - **Nebel des Krieges**: unerforschtes Gelände schwarz, erkundetes abgedunkelt; verborgene Gegner werden serverseitig nicht übertragen
+- **Versteckte Schätze**: Erst eigene oder verbündete Einheiten in der Nähe machen eine Truhe sichtbar, auch ohne Nebel. Rohstoffschätze erscheinen nach 10 Minuten neu, einmalige Deko-Schätze bauen einen Blumenbogen
 - **Fünf Entwicklungsstufen** von der Kaserne bis zum Königreich mit globalen Benachrichtigungen und schrittweisen Freischaltungen
 - **Drei verständliche Spielstile ab Stufe 2**: Defensive, Angriff oder Masse – als große Pop-ups mit klarem Vorteil und Nachteil, einmalig kostenlos wählbar und in Stufe 4 automatisch verbessert
 - **Zivilisation zum Aufbauen**: Felder, Obstbäume, Windmühlen, Häuser, Brunnen, Bienenstock, Schafweide, Dorfplatz, Schmiede, Sägewerk, Mine, Denkmal, Gemüsebeet und Blumenbeet
 - **Gebäude reparieren** mit Dorfbewohnern, sichtbaren Kosten und Schmieden-Bonus
 - **Ein Ausbau für jedes Gebäude** mit genau einer verständlichen Zusatzfunktion, goldenem Stern und Kosten direkt am ausgewählten Gebäude
-- **Mauern und Wege per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
+- **Mauern, Wege, Hecken und Blumenbögen per Drag** als ganze Strecke mit Vorschau und Gesamtkosten; direktes Weiterziehen, Zoom während des Bauens und automatisches Abräumen kleiner Bäume/Büsche
+- **Wiederhol-Baumodus für kleine Bauten:** Felder, Brunnen, Bienenstöcke, Schafweiden, Beete, Obstbäume, Hecken und Blumenbögen bleiben nach dem Platzieren ausgewählt. **Esc** oder denselben Bau-Befehl erneut antippen beendet den Modus; große Gebäude bleiben Einzelplatzierungen. Die letzten acht verwendeten Typen stehen im Baumenü vorn
 - **Wege mit 75 % Tempo-Plus** und automatischer Routenwahl; der Ausbau „Fester Fahrweg“ steigert einzelne Segmente auf +125 %. Die Optik wächst rein kosmetisch mit: Erdweg in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3
 - **Verbindliches 40er-Bauraster**: immer sichtbar, ohne Freiraum-Modus; Gebäude, Startbasen, Bäume, Steine, Erze und Wälder sind am Raster ausgerichtet, direkte Nachbarschaft bleibt erlaubt
 - **Rahmenlose Gebäudeböden:** deckende Erd-, Schotter- oder Pflasterflächen wie bei den Wegen, exakt bis zum Footprint-Rand und ohne Besitzerrahmen
-- **Freundlicher Koop-Modus** auf Host-Wunsch: gesamte Karte ohne Nebel, keine Angriffe, kein Beschuss und keine automatische Siegesrunde
+- **Freundlicher Koop-Modus** auf Host-Wunsch: Start mit Nebel und ohne PvP. Alle verbundenen Spieler stimmen über Nebel aufheben/zurückholen, Angriffsmodus und Rückkehr zum freundlichen Modus ab; beim Angriff kehrt der Nebel zurück
 - **Ninjas ab Stufe 3**: freie Platzierung nach der Ausbildung, bei Bewegung sichtbar und im Stillstand für Gegner unsichtbar
 - **Verschiebbares Befehlsfeld**: einklappbar, per Griff verschiebbar und bei einer Auswahl automatisch wieder geöffnet
 - **Sichtbare Ernte ohne Dauergeräusch**: ein kurzer Ring bestätigt das Sammeln; Rohstoffzuwächse bleiben stumm, während Klicks sowie Ausbildungs- und Ereignis-Töne erhalten bleiben; blockierender Wald wird bei der Wegfindung umlaufen
-- **Bündnisse zu zweit**: gegenseitige Anfrage in der Lobby, gemeinsame Sicht, kein Friendly Fire, passierbare Tore und gemeinsamer Sieg; bleiben nach einem Neustart erhalten
+- **Bündnisse zu zweit**: gegenseitige Anfrage in der Lobby, gemeinsame Sicht, kein Friendly Fire und gemeinsamer Sieg; Tor-Durchlass hängt von der gewählten Tor-Richtlinie ab
 - **Einzelaufrüstungen in drei Stufen** für ausgewählte Kampfeinheiten oder Gruppen: Rüstung und Angriff gegen Gold, mit goldener Rüstung in Stufe III sowie Feuerbällen und besseren Pfeilspitzen
+- **Schilder für Schwertkämpfer und Lanzenträger:** einmalig 30 Gold pro Einheit, zusätzlich zur Rüstung und mit 20 % weniger Schaden aus direkten Treffern, Flächen und Türmen; als goldenes Schild sichtbar
 - **Dorf-Entwicklungen** für Tempo, Traglast, Kampfausbildung, Motivation, Waffen und Werkzeug
-- **Glockenruf** holt alle Dorfbewohner zur Basis; **Linien- und Blockformationen** richten sich nach der Zielrichtung
+- **Glockenruf** holt alle Dorfbewohner zur Basis; **automatische Gruppenformation** stellt Nahkämpfer vorn und Bogenschützen hinten auf. Explizite **Linien- und Blockformationen** bleiben erhalten
 - **Dauerhafter Katapult-Flächenbeschuss** mit Umkreiswirkung, dauerhaft sichtbarem Zielkreis, ohne Eigenbeschuss und mit explizitem Stopp
 - **Bauabbruch und Abriss**: Baustellen erstatten volle Kosten, fertige Gebäude 25 %
 - **Host-Kontrolle**: Partie mit 🏁 beenden oder mit ↻ neu in die Lobby starten
 - **Screen Wake Lock mit HTTP-Fallback** gegen automatisches Abschalten: native API oder lokales Canvas-Video/Audio, mit 🔆/📹/🔈-Status und erneuter Aktivierung nach Tab-Wechsel
 - Touch-Steuerung für iPhone/iPad, mobiles Command-Raster, ➕-Mehrfachauswahl und Kontrollgruppen
-- **Automatischer Spielstand**: atomares JSON-Speichern alle 5 Sekunden und beim Beenden, automatisches Laden beim Serverstart; Docker mit persistentem `miniaoe-data`-Volume
+- **Automatischer Spielstand**: atomares JSON-Speichern alle 5 Sekunden und beim Beenden, automatisches Laden beim Serverstart; Schildstände, Modi, Tor-Richtlinien, entdeckte Schätze, Respawn-Warteschlange und Schatzchronik bleiben erhalten. Alte Spielstände werden mit Standardwerten geladen; Docker mit persistentem `miniaoe-data`-Volume
 - **Wiederbeitritt und Late Join**: gleicher Name nimmt den gespeicherten Platz wieder ein; neue Spieler können während einer laufenden Partie mit eigener Basis, 3 Dorfbewohnern und Normal-Startvorräten nachrücken
 - **Dauerhafter Rejoin**: Offline-Spieler verlieren im Speichermodus weder Platz noch Gebäude; nach kurzer oder langer Pause einfach denselben Namen verwenden
 
@@ -108,14 +111,15 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 |---|---|
 | Linksklick / Tippen | Eigene Einheit oder eigenes Gebäude auswählen |
 | Drag | Mehrere Einheiten per Rechteck auswählen |
-| Rechtsklick / 👉 | Bewegen, sammeln, angreifen, Bauhilfe, Reparatur oder Sammelpunkt |
-| Drag bei Mauer/Weg | Ganze Baustrecke mit Vorschau und Gesamtkosten platzieren |
+| Rechtsklick / 👉 | Bewegen, sammeln, angreifen, Bauhilfe, Reparatur, Sammelpunkt oder entdeckten Schatz heben |
+| Drag bei Mauer/Weg/Hecke/Blumenbogen | Ganze Verbinder-Strecke mit Vorschau und Gesamtkosten platzieren |
 | ➕ | Mehrere Einheiten nacheinander zur Auswahl hinzufügen |
 | 🔔 | Alle eigenen Dorfbewohner zur Basis holen |
 | ↔️ / ▦ | Linie oder Block wählen, dann freien Zielpunkt für Formation und Richtung antippen |
-| 🛡️ / ⚔️ unten | Ausgewählte Kampfeinheiten einzeln oder gruppenweise gegen Gold aufrüsten |
+| 🛡️ / ⚔️ unten | Rüstung, Angriff und bei Schwertkämpfern/Lanzenträgern das einmalige Schild kaufen |
+| 🚪 / 🗳️ unten | Tor-Richtlinie wechseln beziehungsweise Nebel- und Modus-Abstimmung starten oder beantworten |
 | Q / E / R / T / Y / U / I / O / P / K / N | Aktionsbuttons auslösen; N = Weg |
-| G | Großes Menü mit allen 23 Gebäudeoptionen und Kosten |
+| G | Großes Menü mit allen 26 Gebäudeoptionen, Kosten und zuletzt Verwendetem vorn |
 | B | Kaserne platzieren |
 | F | Katapult-Dauerbeschuss aktivieren |
 | X | Aktuellen Auftrag und Dauerbeschuss stoppen |
@@ -123,7 +127,7 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 | Strg+1…9 / 1…9 | Kontrollgruppe speichern / abrufen |
 | Leertaste | Kamera zur eigenen Basis |
 | WASD / Pfeile / Mausrad | Kamera und Zoom |
-| Esc | Modus abbrechen / Auswahl aufheben |
+| Esc | Baumodus abbrechen / Auswahl aufheben |
 | H / M | Hilfe / Ton |
 | ↻ (Host) | Für alle neu in die Lobby starten |
 | 🏁 (Host) | Aktuelle Partie für alle beenden |
@@ -134,15 +138,26 @@ Danach den Inhalt von `portainer.yml` in Portainers Web-Editor einfügen und den
 
 1. Jeder startet in **Stufe 1** mit Basis, 3 Dorfbewohnern und 200 Holz / 200 Nahrung / 100 Gold / 100 Stein / 0 Eisen. Zusätzliche Ressourcen gibt es nur auf der Karte.
 2. Dorfbewohner sammeln, roden Wald, bauen und reparieren. Sie liefern bei der **nächstgelegenen passenden Ablage** ab: Basis/Silo für alles, Sägewerk für Holz, Mine für Stein und Eisen sowie Windmühle für Nahrung.
-3. **Stufe 1** bietet die Kaserne, Felder, Obstbäume, Häuser, Wege, Brunnen, Bienenstöcke, Gemüsebeete und Blumenbeete. Lanzenträger verursachen Bonusschaden gegen Berittene.
-4. **Stufe 2 – Gehöft** schaltet Stall, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei.
-5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
+3. **Stufe 1** bietet die Kaserne, Felder, Obstbäume, Häuser, Wege, Brunnen, Bienenstöcke, Gemüse- und Blumenbeete, Hecken und Blumenbögen. Lanzenträger verursachen Bonusschaden gegen Berittene.
+4. **Stufe 2 – Gehöft** schaltet Stall, Bogenschützenhalle, Silo, Pfeil- und Aussichtsturm, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, berittene Bogenschützen, Spielstil und Dorf-Upgrades frei. Die Bogenschützenhalle übernimmt Bogenschützen und berittene Bogenschützen.
+5. **Stufe 3 – Werkstadt** schaltet Werkstatt, Katapulte, Ninjas, Zweihänder in der Kaserne, Ritter im Stall, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstungen der Stufe II frei.
 6. **Stufe 4 – Burg** schaltet Rammböcke, Motivation, Waffen und die automatische Verbesserung des gewählten Spielstils frei.
 7. **Stufe 5 – Königreich** schaltet Einzelaufrüstungen der Stufe III und goldene Rüstungen frei.
 8. Stufenaufstiege und globale Upgrades werden in der Basis gekauft. Alle Spieler erhalten eine Meldung wie „🎉 Hans ist jetzt in Stufe 2 (Gehöft) weiterentwickelt!“.
 9. Stehende Einheiten und fertige Türme greifen Feinde in Reichweite automatisch an. Türme verschießen Pfeile; beim Auswählen erscheint ihr Reichweitenkreis. Katapulte feuern nach 🎯 **dauerhaft auf den Zielpunkt**, zeigen einen Zielkreis und feuern bis ⏹ oder ein neuer Befehl kommt.
 10. Wer seine Basis verliert, scheidet aus. Der letzte Spieler **oder das letzte Bündnis** mit einer Basis gewinnt; bei einem Bündnis gewinnt auch ein bereits ausgeschiedener Partner gemeinsam. Der Host kann die Partie jederzeit beenden.
 11. **Allein testen** startet mit genau einem Spieler in der Kartenmitte. Die Solo-Partie endet nicht sofort als Sieg; der Host kann sie wie jede andere Partie beenden oder neu starten.
+
+### Einheitengebäude und Gruppenformation
+
+| Gebäude | Ausgebildete Einheiten |
+|---|---|
+| Kaserne | Schwertkämpfer, Lanzenträger, Ninja; **Zweihänder ab Stufe 3** |
+| Bogenschützenhalle ab Stufe 2 | Bogenschütze und berittener Bogenschütze |
+| Stall | Reiter; **Ritter ab Stufe 3** |
+| Werkstatt | Katapult und Rammbock |
+
+Der normale Bogenschütze kostet jetzt **55 Nahrung + 45 Holz** und damit mehr als der Schwertkämpfer mit 50 Nahrung + 25 Gold. Bei normalen Gruppen-Bewegungs- und Angriffsbefehlen stehen Schwertkämpfer, Lanzenträger, Zweihänder, Reiter und Ritter vorn; Bogenschützen und berittene Bogenschützen halten sich dahinter beziehungsweise in größerem Abstand. Einzelbefehle und die ausdrücklich gewählten Linien-/Blockformationen bleiben unverändert.
 
 ### Startvorräte in der Lobby
 
@@ -182,19 +197,23 @@ Alle Funktionsradien sind bewusst groß: **420**. Gleiche Boni stapeln nicht. Da
 | 🐑 **Schafweide** | Stufe 2 · 80 Holz · 10 s · 350 HP | Automatisch +15 Nahrung pro Minute, ohne Tierjagd oder Mikro. |
 | 🥕 **Gemüsebeet** | Stufe 1 · 20 Holz + 10 Nahrung · 5 s · 120 HP | Automatisch +4 Nahrung pro Minute; Ausbau **Kräuterbeet** steigert auf +6. |
 | 🌸 **Blumenbeet** | Stufe 1 · 25 Holz + 10 Nahrung · 5 s · 120 HP | Eigene fertige Bienenstöcke im Umkreis von 420 liefern +10 % Nahrung; mehrere Beete stapeln nicht. Ausbau **Bunte Blumenpracht**: +20 %. |
+| 🌿 **Hecke** | Stufe 1 · 5 Holz pro Segment · 2 s · 160 HP · 1×1 | Blockierender mittelalterlicher Verbinder; Ziehen baut eine zusammenhängende Reihe. |
+| 🏵️ **Blumenbogen** | Stufe 1 · 15 Holz pro Segment · 4 s · 180 HP · 1×1 | Begehbarer Verbinder mit zwei Blumenranken und freiem Durchgang; Ziehen baut eine Reihe. |
 | 🗿 **Denkmal** | Stufe 3 · 200 Holz + 200 Stein + 100 Gold · 20 s · 1000 HP | **Dauerhaft +10 Einheitenlimit**, solange es steht. Nur ein Denkmal pro Spieler. |
 
 **Reparatur:** Eigene beschädigte Gebäude auswählen und „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Kosten werden entsprechend der tatsächlich reparierten HP aus den Baukosten berechnet. Der Button schickt den nächstgelegenen Dorfbewohner; mit ausgewählten Dorfbewohnern können auch mehrere reparieren.
 
-**Streckenbau:** Mauer oder Weg auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
+**Streckenbau:** Mauer, Weg, Hecke oder Blumenbogen auswählen, ziehen und loslassen. Danach bleibt der Baumodus aktiv, sodass direkt die nächste Strecke gezogen werden kann; **Esc** oder denselben Bau-Befehl erneut antippen beendet ihn. Mausrad, Mittelklick und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Bis zu 200 Segmente pro Auftrag sind möglich. Kleine Bäume und Beerenbüsche werden erst nach erfolgreicher Prüfung der gesamten Strecke entfernt und ihre restlichen Rohstoffe gutgeschrieben. Dichte Wälder, Felsen, Gold und Gebäude blockieren weiterhin; bei einer ungültigen Strecke wird nichts gebaut, entfernt oder bezahlt.
+
+**Wiederhol-Baumodus:** Felder, Brunnen, Bienenstöcke, Schafweiden, Gemüse-/Blumenbeete, Obstbäume, Hecken und Blumenbögen bleiben nach jedem gesendeten Bauauftrag ausgewählt. Der Hinweis 🔁 zeigt den aktiven Modus; **Esc** oder denselben Bau-Befehl erneut antippen beendet ihn. Kaserne, Haus, Stall, Werkstatt und andere große Gebäude werden weiterhin nach einem Auftrag abgeschlossen. Im Menü mit 26 Optionen stehen die letzten acht verwendeten Typen vorn; diese Merkliste liegt nur lokal im Browser.
 
 **Verbindliches Bauraster:** Das 40er-Raster ist immer aktiv und auch außerhalb des Baumodus sichtbar; es gibt keinen Schalter und keinen Freiraum-Modus mehr. Häuser, Aussichtstürme, Felder und die meisten Gebäude nutzen 2×2-Kästchen, Startbasen und die Schafweide 3×3. Normale Türme, Wege, Mauern, Tore, Bienenstöcke, Beete und Obstbäume nutzen 1×1. Client und Server erzwingen dieselbe Ausrichtung und dieselben Footprints, auch wenn ein alter Client `grid=false` sendet. Bäume, Beeren, Gold, Stein, Eisen und dichte Wälder werden auf 40er-Zentren erzeugt; dichte Wälder dürfen dabei direkte Nachbarn bilden. Bestehende Speicherstände werden beim Laden kollisionsfrei auf freie Rasterplätze migriert, ohne Gebäude oder Ressourcen zu löschen. Die Vorschau zeigt volle Zellen, und Fertiggrafik, Auswahl, Kollision, Wegfindung sowie Ausbildungs-Spawns verwenden denselben Footprint. Direkte Nachbarschaft ist erlaubt, Überlappungen nicht. Der verknüpfte Apfel- oder Feldvorrat wird bei der Bauplatzprüfung nicht ein zweites Mal als Hindernis gezählt, weil sein Gebäude-Footprint bereits geprüft wird.
 
-**Gebäudeböden:** Fertige Gebäude und Baustellen (außer Mauern, Toren und Wegen) erhalten eine deckende, vollständig rahmenlose Bodenfläche exakt bis zum Footprint-Rand. Die Optik entspricht den Wegen: Erde in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3. Es gibt weder rote Besitzerrahmen noch eine neutrale Außenkontur; auch Brunnen, Schafweide, Dorfplatz, Bienenstock, Beete und Pflasterwege verwenden natürliche Materialkanten.
+**Gebäudeböden:** Fertige Gebäude und Baustellen (außer Mauern, Toren, Wegen, Hecken und Blumenbögen) erhalten eine deckende, vollständig rahmenlose Bodenfläche exakt bis zum Footprint-Rand. Die Optik entspricht den Wegen: Erde in Stufe 1, Schotter in Stufe 2 und Pflaster ab Stufe 3. Es gibt weder rote Besitzerrahmen noch eine neutrale Außenkontur; auch Brunnen, Schafweide, Dorfplatz, Bienenstock, Beete und Pflasterwege verwenden natürliche Materialkanten.
 
 **Hausdetails:** Häuser haben Dachziegel, Fachwerk und Blumenkästen als statische Vektorgrafik. Genau eine langsam rotierende Wetterfahne pro Haus sorgt für eine kleine, ressourcenschonende Animation; aufwendige Effekte und externe Grafikdateien bleiben vermieden.
 
-**Brunnen und Mauern:** Der Brunnen hat einen hellen Steinring, klares blaues Wasser, ein warmes Dach mit Holzpfosten, einen kleinen Eimer, zwei Blumen und ein Besitzerfähnchen. Heilfunktion und Radius bleiben unverändert. Mauern werden als 8 Pixel schlanke Steinverbinder gezeichnet; 14 Pixel breite Pfosten erscheinen nur an freien Enden, Richtungswechseln und Verzweigungen. Angrenzende fertige Mauern und Tore werden automatisch verbunden. Die Optik ändert nicht den 1×1-Footprint: Kollision, Wegfindung, Auswahl und Bauraster bleiben unverändert.
+**Brunnen und Mauern:** Der Brunnen hat einen hellen Steinring, klares blaues Wasser, ein warmes Dach mit Holzpfosten, einen kleinen Eimer, zwei Blumen und ein Besitzerfähnchen. Heilfunktion und Radius bleiben unverändert. Mauern werden als **14 Pixel kräftige Steinverbinder** gezeichnet; **18 Pixel breite Pfosten** erscheinen nur an freien Enden, Richtungswechseln und Verzweigungen. Angrenzende fertige Mauern und Tore werden automatisch verbunden. Die Optik ändert nicht den 1×1-Footprint: Kollision, Wegfindung, Auswahl und Bauraster bleiben unverändert. Geschlossene Tore zeigen geschlossene Flügel und eine rote Markierung, geöffnete Tore einen freien Durchgang mit seitlichen Flügeln und grüner Markierung.
 
 **Sammel-Ton:** Das Sammeln und jeder sonstige Rohstoffzuwachs lösen keinen Münz-Ton mehr aus. Das ist auch bei vielen gleichzeitig sammelnden Dorfbewohnern ruhig. UI-Klicks sowie Ready- und Ereignis-Töne bleiben erhalten; **M** schaltet den gesamten Ton weiterhin stumm.
 
@@ -205,7 +224,7 @@ Jedes fertige eigene Gebäude kann genau einmal ausgebaut werden. Die Kosten und
 | Gebäude | Ausbau und Wirkung |
 |---|---|
 | Basis | **Schnelle Lehre:** neue Dorfbewohner 10 % schneller |
-| Kaserne, Stall, Werkstatt | **Trainingsplatz / Pferdegeschirr / Präzisionswerkzeug:** neue Aufträge 10 % schneller |
+| Kaserne, Bogenschützenhalle, Stall, Werkstatt | **Trainingsplatz / Schießstand / Pferdegeschirr / Präzisionswerkzeug:** neue Aufträge 10 % schneller |
 | Mauer, Tor | **Verstärkte Mauer / Verstärktes Tor:** +20 % maximale HP |
 | Silo | **Sortierregal:** +5 Traglast, gleiche Silos stapeln nicht |
 | Turm | **Schärfere Pfeile:** +10 % Schaden |
@@ -225,6 +244,8 @@ Jedes fertige eigene Gebäude kann genau einmal ausgebaut werden. Die Kosten und
 | Schafweide | **Kleeweide:** +21 statt +15 Nahrung/min |
 | Gemüsebeet | **Kräuterbeet:** +6 statt +4 Nahrung/min |
 | Blumenbeet | **Bunte Blumenpracht:** +20 % statt +10 % Bienenstock-Ertrag im Umkreis |
+| Hecke | **Dichte Hecke:** +25 % maximale HP |
+| Blumenbogen | **Blütenpracht:** +25 % maximale HP |
 
 ### Spielstile: Qualität oder Quantität
 
@@ -239,22 +260,23 @@ Ab Entwicklungsstufe 2 wählst du in deiner fertigen Basis **einmal kostenlos** 
 ### Bündnisse
 
 - In der Lobby fragst du einen freien Spieler an; **beide müssen zustimmen**. Ein Spieler kann nur ein Bündnis mit genau einem anderen Spieler haben. Zum Start wird mindestens ein Gegner oder ein anderes Bündnis benötigt.
-- Verbündete teilen ihre Sicht, können sich weder direkt noch automatisch oder durch Flächenschaden angreifen und können die Tore des Partners passieren.
+- Verbündete teilen ihre Sicht und können sich weder direkt noch automatisch oder durch Flächenschaden angreifen. Ob sie ein Tor passieren, hängt von der Tor-Richtlinie des Besitzers ab.
 - **Rohstoffe, Einheiten und Gebäude bleiben jeweils eigen.** Es gibt keine gemeinsame Steuerung oder Ressourcenkasse.
 - Das letzte überlebende Bündnis gewinnt gemeinsam. Bündnisse bleiben nach einem Neustart in der Lobby erhalten und können dort von jedem Partner über **„Bündnis lösen“** beendet werden; der Spielstil wird für die neue Partie zurückgesetzt.
 
-### Freundlicher Koop-Modus
+### Freundlicher Koop-Modus, Abstimmungen und Tore
 
-- Der Host schaltet **„🤝 Freundlicher Modus“** in der Lobby ein oder aus; die Einstellung bleibt nach einem Neustart erhalten.
-- Alle Spieler sind unabhängig von einzelnen Bündnissen miteinander freundschaftlich verbunden. Die gesamte Karte ist ohne Nebel sichtbar; auch Sammel-, Bau- und Platzierungsbefehle haben keine Sichtbereichsbeschränkung mehr.
-- Angriffe, automatische Zielsuche, Turmschaden und Katapult-Beschuss verursachen keinen Schaden. Es gibt keine automatische Siegesrunde; der Host beendet oder startet die gemeinsame Bauphase neu.
+- Der Host schaltet **„🤝 Freundlicher Modus“** in der Lobby ein oder aus; die Einstellung bleibt nach einem Neustart erhalten. Die Runde beginnt **mit Nebel** und ohne PvP. Alle Spieler teilen ihre Sicht und es gibt keine automatische Siegesrunde.
+- Unten erscheinen Abstimmungen für **Nebel aufheben/zurückholen**, **Angriffsmodus** und **Rückkehr zum freundlichen Modus**. Jeder verbundene, noch lebende Spieler muss mit **Ja** stimmen. Ein Nein, ein Disconnect, ein Ausscheiden oder eine Änderung der Spielerzahl bricht die laufende Abstimmung ab; danach kann neu abgestimmt werden. Offline-Spieler blockieren eine neue Abstimmung nicht.
+- Im freundlichen Modus verursachen Angriffe, automatische Zielsuche, Turmschaden und Katapult-Beschuss keinen Schaden. Beim einstimmigen Wechsel in den Angriffsmodus werden die bisherigen Friendly-Bündnisse gelöst, PvP und die normale Siegesrunde aktiviert und der **Nebel kehrt zurück**. Die Rückkehr in den freundlichen Modus startet wieder mit Nebel.
+- **Tore sind pro Spieler einstellbar und standardmäßig geschlossen:** **Geschlossen** hält eigene, verbündete und gegnerische Einheiten auf. **Offen** lässt nur eigene und verbündete Einheiten durch; Gegner passieren niemals. Die Änderung gilt für Routing, Kollision und Tor-Grafik sofort und wird gespeichert. Der frühere Auto-Durchlass wird beim Laden alter Spielstände sicher auf **Geschlossen** migriert.
 
 ### Stufen- und Upgrade-Kosten
 
 | Entwicklung | Kosten | Freischaltung/Wirkung |
 |---|---|---|
-| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Silo, Türme, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, Spielstil, Dorf-Upgrades |
-| Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung, Einzel-II |
+| Stufe 2 – Gehöft | 250 Nahrung + 200 Holz + 120 Gold + 80 Stein | Stall, Bogenschützenhalle, Silo, Türme, Windmühle, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, Spielstil, Dorf-Upgrades |
+| Stufe 3 – Werkstadt | 350 Nahrung + 300 Holz + 180 Gold + 140 Stein + 60 Eisen | Werkstatt, Katapulte, Ninjas, Zweihänder, Ritter, Denkmal, Mauern, Tore, Kampfausbildung, Einzel-II |
 | Stufe 4 – Burg | 500 Nahrung + 450 Holz + 300 Gold + 250 Stein + 140 Eisen | Rammböcke, Motivation, Waffen, verbesserter Spielstil |
 | Stufe 5 – Königreich | 700 Nahrung + 600 Holz + 450 Gold + 350 Stein + 220 Eisen | Einzel-III und goldene Rüstungen |
 | 🔧 Werkzeug | 250 Holz + 150 Stein + 100 Gold | +50 % Sammelrate, ab Stufe 2 |
@@ -270,13 +292,24 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 
 - **Rüstung:** +15 % max. HP pro Stufe; die Differenz wird auch auf die aktuellen HP addiert. Stufe III wird golden dargestellt.
 - **Angriff:** +20 % Schaden pro Stufe. Katapulte erhalten Feuerbälle, Bogenschützen und berittene Bogenschützen bessere Spitzen, andere Einheiten passendere Klingen oder Lanzen.
-- **Freischaltung:** Stufe I ab Entwicklungsstufe 1, Stufe II ab 3, Stufe III ab 5.
+- **Schild:** separate Einmal-Aufrüstung für Schwertkämpfer und Lanzenträger, 30 Gold pro Einheit ab Stufe 1. Sie reduziert eingehenden Schaden um 20 % und wirkt zusätzlich zur Rüstungsstufe bei direkten Treffern, Flächenschaden und Türmen.
+- **Freischaltung:** Rüstung/Angriff Stufe I ab Entwicklungsstufe 1, Stufe II ab 3, Stufe III ab 5.
 
 | Einheiten | Rüstung I / II / III | Angriff I / II / III |
 |---|---|---|
 | Schwertkämpfer, Bogenschütze, Lanzenträger | 20 / 40 / 80 Gold | 25 / 50 / 100 Gold |
 | Reiter, berittener Bogenschütze | 30 / 60 / 120 Gold | 38 / 75 / 150 Gold |
+| Zweihänder | 30 / 60 / 120 Gold | 38 / 75 / 150 Gold |
+| Ritter | 40 / 80 / 160 Gold | 50 / 100 / 200 Gold |
 | Katapult, Rammbock | 45 / 90 / 180 Gold | 56 / 113 / 225 Gold |
+
+### Versteckte Schätze
+
+- Eine Standardkarte enthält **8 Schätze**, jeder vierte ist ein einmaliger Deko-Schatz. Sie sind weder Rohstoffknoten noch Hindernisse und verändern die bisherigen Ressourcenanzahlen nicht.
+- Eine Truhe wird erst sichtbar, wenn eine eigene oder verbündete Einheit auf **60** heranreicht. Das gilt auch bei ausgeschaltetem Nebel und im freundlichen Modus; jeder Spieler entdeckt sie für sich. Mit einer ausgewählten eigenen Einheit im Umkreis von **75** wird sie per Rechtsklick gehoben.
+- Ein normaler Schatz gibt zufällig **120 Holz, 120 Nahrung, 80 Gold, 80 Stein oder 30 Eisen**. Nach **10 Minuten** erscheint ein neuer normaler Schatz an einem neuen geeigneten Ort.
+- Ein Deko-Schatz erscheint nicht wieder. Er baut beim Finder einen kostenlosen **Blumenbogen** auf einem nahegelegenen freien Rasterplatz; ist kein Platz, gibt es stattdessen 40 Holz.
+- Entdeckungsstände, aktive Schätze, die Respawn-Warteschlange und die Schatzchronik werden im automatischen Spielstand gespeichert. Alte Speicherstände ohne Schatzdaten bleiben ladbar.
 
 ## Balance-Übersicht
 
@@ -284,14 +317,17 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 |---|---|---|---|---|---|---|
 | Dorfbewohner | 50 Nahrung | 7 s | 50 | 2 | Nahkampf | 62 |
 | Schwertkämpfer | 50 Nahrung + 25 Gold | 9 s | 90 | 9 | Nahkampf | 78 |
-| Bogenschütze | 40 Nahrung + 35 Holz | 9 s | 60 | 6 | 150 | 72 |
+| Bogenschütze | 55 Nahrung + 45 Holz | 9 s | 60 | 6 | 150 | 72 |
 | Lanzenträger | 50 Nahrung + 40 Holz | 10 s | 80 | 7 / 21 gegen Berittene | 25 | 70 |
+| Zweihänder (ab Stufe 3) | 80 Nahrung + 20 Holz + 50 Gold | 14 s | 125 | 16 | 24 | 70 |
 | Reiter | 60 Nahrung + 40 Gold | 11 s | 120 | 12 | Nahkampf | 105 |
 | Berittener Bogenschütze (ab Stufe 2) | 70 Nahrung + 50 Holz + 60 Gold | 13 s | 90 | 7 | 165 | 110 |
+| Ritter (ab Stufe 3) | 100 Nahrung + 90 Gold | 16 s | 170 | 18 | 24 | 100 |
 | Katapult (ab Stufe 3) | 80 Holz + 60 Stein + 50 Gold + 30 Eisen | 16 s | 150 | 25 im Umkreis / 60 gegen Gebäude | 220 + 55 Umkreis | 40 |
 | Rammbock (ab Stufe 4) | 100 Holz + 40 Stein + 40 Gold + 60 Eisen | 20 s | 220 | 12 / 100 gegen Gebäude | Nahkampf | 32 |
 | Ninja (ab Stufe 3) | 60 Nahrung + 50 Gold | 11 s | 70 | 12 | Nahkampf | 96 |
 | Kaserne (Stufe 1) | 175 Holz | 12 s | 700 | – | – | – |
+| Bogenschützenhalle (ab Stufe 2) | 160 Holz + 40 Stein | 14 s | 750 | – | – | – |
 | Mauer (ab Stufe 3) | 10 Stein | 3 s | 350 | – | – | – |
 | Tor (ab Stufe 3) | 15 Stein + 10 Holz | 4 s | 500 | – | – | – |
 | Stall (ab Stufe 2) | 150 Holz + 50 Stein | 14 s | 800 | – | – | – |
@@ -314,6 +350,8 @@ Kampfeinheiten werden unten bei der Auswahl einzeln oder als Gruppe aufgewertet.
 | Schafweide (ab Stufe 2) | 80 Holz | 10 s | 350 | – | – | – |
 | Gemüsebeet (Stufe 1) | 20 Holz + 10 Nahrung | 5 s | 120 | – | – | +4 Nahrung/min |
 | Blumenbeet (Stufe 1) | 25 Holz + 10 Nahrung | 5 s | 120 | – | 420 Bienenstock-Umkreis | +10 % Bienenstock-Ertrag |
+| Hecke (Stufe 1) | 5 Holz pro Segment | 2 s | 160 | – | – | blockierender Verbinder |
+| Blumenbogen (Stufe 1) | 15 Holz pro Segment | 4 s | 180 | – | – | begehbarer Verbinder |
 
 - Sammelrate: 6/s, Traglast 20 pro Trip (+10 mit „Größere Körbe“)
 - Baum: 240 Holz · dichter Wald: 600 Holz · Beeren: 300 Nahrung · Gold: 300 · Stein: 300 · Eisen: 360 · Feld: erneuerbare 80 Nahrung pro Zyklus · Obstbaum: erneuerbare 60 Äpfel als Nahrung pro Zyklus
@@ -351,13 +389,13 @@ Das Spiel verwendet zuerst die standardisierte **Screen Wake Lock API** und ford
 npm test        # oder: node test/run.js
 ```
 
-Getestet werden unter anderem Spielstile und Bündnisse, der freundliche Koop-Modus mit Host-Rechten und Schadensschutz, Ninja-Tarnung, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, rohstoffspezifische Ablage inklusive tatsächlicher Nahrungsabgabe in der Windmühle, Brunnen- und neue Dorf-Canvas-Grafiken, alle drei Wegstile, dauerhaft sichtbarer 40er-Bereich, verbindliche Rasterplatzierung und deckende, rahmenlose Weg-Böden, atomarer Streckenbau mit kleiner Hindernisräumung, direkt fortsetzbare Drag-Aufträge, Zoom, Weg-Tempo und nachweislich schnellere Umwege sowie alle 24 Gebäude-Ausbauten mit Kauf, Snapshot und Wirkung. Neu abgedeckt sind außerdem exakte Client/Server-Koordinaten, verbindliche 40er-Footprints, rastergerechte Ressourcen und Startbasen, kollisionsfreie Save-Migration, Bienenstock-Nachbarschaft sowie der Friendly-Modus ohne Nebel und ohne Sichtlimits bei Befehlen, Gemüsebeet-Erträge, Obstbaum-Ernte mit Ablieferung und Ausbau sowie Blumenbeet-Radius, Besitzerprüfung, Nicht-Stapelung und Ausbauten. Dazu kommen Client-Syntax, Definitionsabgleich, Upgrade- und Reparatur-Buttons, alle 23 Bauoptionen, WebSocket-/Server-Tests und der HTTP-Wake-Lock-Fallback. Eigene Persistenztests decken atomares Speichern, vollständigen Restore inklusive Nebel und Aufträgen, Lobby- und Spiel-Rejoin, Rejoin nach langer Offline-Zeit und Serverneustart, periodisches Speichern sowie das Speichern beim Schließen ab; Simulation und WebSocket prüfen Late Join mit Startvorräten, Basis, Dorfbewohnern, Ressourcen, Broadcasts, Solo-Wechsel, Spielerlimit und fehlendem Startplatz.
+Getestet werden unter anderem Spielstile und Bündnisse, Ninja-Tarnung, Ressourcen und Ablage, Felder und Windmühlen, Haus- und Denkmal-Limits, Reparatur und Schmiede, passive Nahrung und Heilung, Brunnen- und Dorf-Canvas-Grafiken, alle Wegstile, das 40er-Raster, atomarer Streckenbau, Zoom und Wegfinding. Das Familien-Release ist zusätzlich mit Tests für die neue Einheitenverteilung, Zweihänder/Ritter und Snapshot-IDs, höhere Bogenschützenkosten, automatische Rollenformation, Einmal-Schilder und Schadenreduktion, einstimmige Nebel-/Modus-Abstimmungen inklusive Disconnect, beide Tor-Richtlinien mit sicherem Geschlossen-Standard, Schatzentdeckung/Heben/Respawn/Deko sowie Hecken- und Blumenbogen-Strecken und Begehbarkeit abgedeckt. Client-Checks prüfen Definitionsgleichheit, alle **27 Gebäude-Ausbauten**, alle **26 Bauoptionen** mit Zuletzt-verwendet-Sortierung, Repeat-Baumodus, Schild-/Modus-/Tor-/Schatz-Buttons und endliche Canvas-Koordinaten. Persistenztests decken neue Felder und Alt-Standardwerte, atomares Speichern, vollständigen Restore, Rejoin und Serverneustart ab; WebSocket-Tests prüfen Lobby, Befehle, Late Join und Störungen.
 
 ## Bewusste Vereinfachungen
 
-- Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte. Im freundlichen Modus entfällt der Nebel vollständig.
+- Nebel und Sicht verwenden ein 70er-Raster; Zuschauer sehen nach dem Ausscheiden die ganze Karte. Im freundlichen Modus startet die Runde mit Nebel; nur eine einstimmige Abstimmung hebt ihn auf.
 - Gebäude und blockierender dichter Wald werden über ein 40er-Raster umlaufen. Wege erhalten dabei niedrigere Zeitkosten; die Suche vergleicht Umweg und Direktroute. Das bleibt bewusst ein vereinfachtes Raster statt feinem Pfadfinding für jede Einheit in Echtzeit.
-- Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; eine separate zwei-Klick-Richtungsauswahl gibt es nicht.
+- Formationen nutzen die Richtung Gruppenmittelpunkt → Zielpunkt; automatische Gruppen stellen Nahkampf vorn und Fernkampf hinten auf. Eine separate zwei-Klick-Richtungsauswahl gibt es nicht, explizite Linie/Block bleibt direkt wählbar.
 - Wake Lock und Fallback hängen von Browser, Betriebssystem und Systemeinstellungen ab; der native Wake Lock benötigt einen sicheren Kontext.
 - Eine automatisch gespeicherte Partie pro Server; Offline-Spieler und ihre gebauten Welten bleiben im Speichermodus ohne Zeitlimit erhalten.
 - Grafik besteht aus leichtgewichtigen Canvas-Vektoren, nicht aus externen Sprites.

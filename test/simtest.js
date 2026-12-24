@@ -797,11 +797,23 @@ test('Neustart: resetToLobby raeumt auf', () => {
   const game = makeGame(2);
   Game.startGame(game);
   run(game, 5);
+  const treasureId = game.nextId++;
+  game.treasures.set(treasureId, { id: treasureId, kind: 'resource', x: 1000, y: 1000, foundBy: [] });
+  game.treasureRespawns.push({ dueTick: 100, kind: 'resource' });
+  game.treasureHistory.push({ id: 999, kind: 'resource' });
+  game.fogLifted = true;
+  game.modeVote = { action: 'attack', initiator: 1, votes: {} };
   Game.resetToLobby(game);
   assert.strictEqual(game.phase, 'lobby');
   assert.strictEqual(game.units.size, 0);
   assert.strictEqual(game.buildings.size, 0);
   assert.strictEqual(game.resources.size, 0);
+  assert.strictEqual(game.treasures.size, 0);
+  assert.deepStrictEqual(game.treasureRespawns, []);
+  assert.deepStrictEqual(game.treasureHistory, []);
+  assert.strictEqual(game.fogLifted, false);
+  assert.strictEqual(game.modeVote, null);
+  assert.strictEqual(game.attackMode, true);
   for (const p of players(game)) assert.strictEqual(p.alive, true);
   const err = Game.startGame(game);
   assert.strictEqual(err, null);
@@ -907,17 +919,21 @@ test('Bewegungsbefehl bricht die Bau-Warteschlange ab', () => {
   assert.strictEqual(villager.order.type, 'move');
 });
 
-test('Tor: eigene Einheiten passieren direkt', () => {
+test('Tor: eigene Einheiten passieren nur bei ausdrücklich geöffnetem Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
   const p1 = players(game)[0];
-  Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
+  const gate = Game.createBuilding(game, p1.id, 'gate', 1400, 1400, true);
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
+  assert.strictEqual(p1.gatePolicy, 'closed');
+  assert.strictEqual(Game.gatePassable(game, own.owner, gate.owner), false, 'Standard-Tor lässt eigene Einheiten durch');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
+  assert.strictEqual(Game.gatePassable(game, own.owner, gate.owner), true);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
   run(game, 8);
-  assert(own.y > 1420, 'eigene Einheit kam nicht durchs Tor: y=' + own.y.toFixed(1));
+  assert(own.y > 1420, 'eigene Einheit kam nicht durchs geöffnete Tor: y=' + own.y.toFixed(1));
 });
 
 test('Tor: Gegner umlaufen das geschlossene Tor', () => {
@@ -933,7 +949,7 @@ test('Tor: Gegner umlaufen das geschlossene Tor', () => {
   assert(enemy.x < 1380, 'Gegner ist nicht um das Tor herumgelaufen: x=' + enemy.x.toFixed(1));
 });
 
-test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
+test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe geöffnete Tor', () => {
   const game = makeGame(2);
   Game.startGame(game);
   game.resources.clear();
@@ -942,6 +958,7 @@ test('Tor-Routing: eigene Einheit umgeht Mauer über das nahe Tor', () => {
   Game.createBuilding(game, p1.id, 'wall', 1400, 1400, true);
   Game.createBuilding(game, p1.id, 'wall', 1440, 1400, true);
   Game.createBuilding(game, p1.id, 'gate', 1480, 1400, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
   for (const u of unitsOf(game, p1.id)) game.units.delete(u.id);
   const own = Game.createUnit(game, p1.id, 'swordsman', 1400, 1300);
   Game.handleCommand(game, p1.id, { t: 'move', ids: [own.id], x: 1400, y: 1500 });
@@ -982,21 +999,17 @@ test('Tor: bündige Platzierung an einer Mauer ist erlaubt', () => {
   assert.strictEqual(p1.wood, 190);
 });
 
-test('Stall und Werkstatt: bauen, Reiter, berittene Bogenschützen und Katapulte ausbilden', () => {
+test('Einheitengebäude: Stall, Bogenschützenhalle und Werkstatt trainieren ihre neuen Rollen', () => {
   const game = makeGame(2);
   Game.startGame(game);
   const p1 = players(game)[0];
   p1.stage = 3;
-  p1.wood = 1000;
-  p1.stone = 1000;
-  p1.food = 1000;
-  p1.gold = 1000;
-  p1.iron = 1000;
+  fillResources(p1);
   const villager = unitsOf(game, p1.id)[0];
   const base = game.buildings.get(p1.baseId);
   const place = (type) => {
-    for (const dy of [20, 100, -20, -100]) {
-      for (let d = 220; d <= 600; d += 40) {
+    for (const dy of [20, 100, -20, -100, 180, -180]) {
+      for (let d = 220; d <= 700; d += 40) {
         const err = Game.handleCommand(game, p1.id, { t: 'build', ids: [villager.id], buildingType: type, x: base.x + d, y: base.y + dy });
         if (!err) return true;
       }
@@ -1004,19 +1017,46 @@ test('Stall und Werkstatt: bauen, Reiter, berittene Bogenschützen und Katapulte
     return false;
   };
   assert(place('stable'), 'Stall nicht platzierbar');
+  assert(place('archeryRange'), 'Bogenschützenhalle nicht platzierbar');
   assert(place('workshop'), 'Werkstatt nicht platzierbar');
   run(game, 60);
   const stable = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'stable');
+  const range = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'archeryRange');
   const workshop = [...game.buildings.values()].find((b) => b.owner === p1.id && b.type === 'workshop');
-  assert(stable && stable.complete, 'Stall nicht fertig');
-  assert(workshop && workshop.complete, 'Werkstatt nicht fertig');
+  assert(stable && stable.complete && range && range.complete && workshop && workshop.complete, 'Einheitengebäude nicht fertig');
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'cavalry' }), null);
-  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'horseArcher' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'knight' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: range.id, unitType: 'archer' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: range.id, unitType: 'horseArcher' }), null);
   assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: workshop.id, unitType: 'catapult' }), null);
+  assert(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'horseArcher' }).includes('nicht ausbilden'));
   run(game, 40);
-  assert(unitsOf(game, p1.id).some((u) => u.type === 'cavalry'), 'Reiter fehlt');
-  assert(unitsOf(game, p1.id).some((u) => u.type === 'horseArcher'), 'Berittener Bogenschütze fehlt');
-  assert(unitsOf(game, p1.id).some((u) => u.type === 'catapult'), 'Katapult fehlt');
+  for (const type of ['cavalry', 'knight', 'archer', 'horseArcher', 'catapult']) {
+    assert(unitsOf(game, p1.id).some((u) => u.type === type), type + ' fehlt');
+  }
+});
+
+test('Kaserne und Stall: Zweihänder und Ritter erst in Stufe 3', () => {
+  const game = makeGame(2, { startingStage: 2, fogEnabled: false });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  fillResources(p1);
+  const barracks = Game.createBuilding(game, p1.id, 'barracks', 1000, 1000, true);
+  const stable = Game.createBuilding(game, p1.id, 'stable', 1200, 1000, true);
+  assert(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'twohanded' }).includes('Stufe 3'));
+  assert(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'knight' }).includes('Stufe 3'));
+  p1.stage = 3;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'twohanded' }), null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: stable.id, unitType: 'knight' }), null);
+  assert(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'archer' }).includes('nicht ausbilden'));
+  const twohanded = Game.createUnit(game, p1.id, 'twohanded', 1400, 1000);
+  const knight = Game.createUnit(game, p1.id, 'knight', 1450, 1000);
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.units.find((u) => u[0] === twohanded.id)[2], 9);
+  assert.strictEqual(snapshot.units.find((u) => u[0] === knight.id)[2], 10);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === barracks.id)[2], 1);
+  const range = Game.createBuilding(game, p1.id, 'archeryRange', 1600, 1000, true);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).buildings.find((b) => b[0] === range.id)[2], 24);
 });
 
 test('Kaserne: Lanzenträger ausbilden', () => {
@@ -1138,10 +1178,11 @@ test('Einzelupgrades: drei Stufen, Goldkosten, HP und Schaden', () => {
   run(game, 0.1);
   assert(Math.abs(target.hp - 79.2) < 0.001, 'Einzelangriffsstufe erhöht den Schaden nicht: ' + target.hp);
   const snapshotUnit = Game.buildSnapshot(game, p1.id).units.find((u) => u[0] === unit.id);
-  assert.strictEqual(snapshotUnit.length, 13);
+  assert.strictEqual(snapshotUnit.length, 14);
   assert.strictEqual(snapshotUnit[9], 131);
   assert.strictEqual(snapshotUnit[10], 3);
   assert.strictEqual(snapshotUnit[11], 1);
+  assert.strictEqual(snapshotUnit[13], 0);
 });
 
 test('Katapult: Feuerbälle erhöhen Schaden und haben einen eigenen Effekt', () => {
@@ -1590,7 +1631,7 @@ test('Snapshot: kompakt, JSON-serialisierbar, vollstaendig', () => {
   assert.strictEqual(back.players.length, 3);
   assert.strictEqual(back.units.length, 9);
   assert(Array.isArray(back.units[0]));
-  assert.strictEqual(back.units[0].length, 13);
+  assert.strictEqual(back.units[0].length, 14);
   assert.strictEqual(back.buildings.length, 3);
   assert.strictEqual(typeof back.players[0].stone, 'number');
   assert.strictEqual(typeof back.players[0].iron, 'number');
@@ -2061,38 +2102,56 @@ function putComfortResource(game, type, x, y, amount) {
   return id;
 }
 
-test('Freundlicher Modus: ohne Nebel, Angriff, Beschuss oder automatische Siegesrunde', () => {
-  const game = makeGame(3, { fogEnabled: true });
+test('Freundlicher Modus: Nebel und Angriffsmodus nur mit einstimmiger Abstimmung', () => {
+  const game = makeGame(3, { fogEnabled: true, treasureCount: 0 });
   const [p1, p2, p3] = players(game);
   Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
   Game.handleAllianceCommand(game, p2.id, { action: 'accept' });
   assert.strictEqual(Game.setFriendlyMode(game, true), null);
   assert.strictEqual(Game.startGame(game), null);
   assert.strictEqual(game.friendly, true);
+  assert.strictEqual(game.attackMode, false);
   assert(!game.events.some((e) => String(e[2]).includes('gemeinsamer Sieg')), 'Freundlicher Modus kündigte einen automatischen Sieg an');
   game.units.clear();
   game.resources.clear();
   const attacker = Game.createUnit(game, p1.id, 'swordsman', 1000, 1000);
   const ally = Game.createUnit(game, p2.id, 'swordsman', 1015, 1000);
   const third = Game.createUnit(game, p3.id, 'swordsman', 1030, 1000);
-  ally.order = { type: 'idle', hold: true };
-  third.order = { type: 'idle', hold: true };
-  attacker.order = { type: 'idle', hold: true };
-  assert(Game.handleCommand(game, p1.id, { t: 'attack', ids: [attacker.id], targetId: ally.id }).includes('keine Angriffe'));
+  for (const unit of [attacker, ally, third]) unit.order = { type: 'idle', hold: true };
+  assert(Game.handleCommand(game, p1.id, { t: 'attack', ids: [attacker.id], targetId: third.id }).includes('keine Angriffe'));
   const catapult = Game.createUnit(game, p1.id, 'catapult', 950, 1000);
-  assert(Game.handleCommand(game, p1.id, { t: 'bombard', ids: [catapult.id], x: 1015, y: 1000 }).includes('keinen Beschuss'));
+  assert(Game.handleCommand(game, p1.id, { t: 'bombard', ids: [catapult.id], x: 1030, y: 1000 }).includes('keinen Beschuss'));
   run(game, 1);
-  assert.strictEqual(ally.hp, ally.maxHp, 'Im freundlichen Modus wurde eine Einheit beschädigt');
-  assert.strictEqual(third.hp, third.maxHp);
+  assert.strictEqual(third.hp, third.maxHp, 'Im freundlichen Modus wurde eine Einheit beschädigt');
   assert.strictEqual(game.phase, 'playing', 'Freundliche Runde endete automatisch');
   const farNode = putComfortResource(game, 'berry', 2600, 2600, 100);
   const villager = Game.createUnit(game, p1.id, 'villager', 1000, 1000);
-  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: farNode }), null, 'Friendly-Modus begrenzt Befehle noch durch Nebel');
-  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: farNode }).includes('Sichtbereich'));
+  let snapshot = Game.buildSnapshot(game, p1.id);
   assert.strictEqual(snapshot.friendly, true);
-  assert.strictEqual(snapshot.fog, null, 'Friendly-Modus sendet weiterhin Nebel');
-  assert(snapshot.resources.some((r) => r[0] === farNode), 'Weit entfernte Ressource bleibt im Friendly-Modus unsichtbar');
-  assert(snapshot.units.some((u) => u[1] === p2.id) && snapshot.units.some((u) => u[1] === p3.id), 'Gemeinsame Sicht fehlt im freundlichen Modus');
+  assert(snapshot.fog, 'Freundlicher Modus startet ohne Nebel');
+  assert(!snapshot.resources.some((r) => r[0] === farNode), 'Weit entfernte Ressource ist trotz Nebel sichtbar');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'modeVote', action: 'fogLift' }), null);
+  assert.strictEqual(Game.handleCommand(game, p2.id, { t: 'modeVote', action: 'fogLift' }), null);
+  assert.strictEqual(game.fogLifted, false, 'Nebel wurde ohne dritte Stimme aufgehoben');
+  assert.strictEqual(Game.handleCommand(game, p3.id, { t: 'modeVote', action: 'fogLift' }), null);
+  assert.strictEqual(game.fogLifted, true);
+  snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.fog, null);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gather', ids: [villager.id], resourceId: farNode }), null);
+  for (const p of [p1, p2]) assert.strictEqual(Game.handleCommand(game, p.id, { t: 'modeVote', action: 'attack' }), null);
+  assert.strictEqual(game.attackMode, false, 'Angriffsmodus ohne einstimmige Zustimmung aktiviert');
+  assert.strictEqual(Game.handleCommand(game, p3.id, { t: 'modeVote', action: 'attack' }), null);
+  assert.strictEqual(game.attackMode, true);
+  assert.strictEqual(game.fogLifted, false, 'Nebel kehrt im Angriffsmodus nicht zurück');
+  snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.friendly, false);
+  assert.strictEqual(snapshot.attackMode, true);
+  assert(snapshot.fog, 'Angriffsmodus hat keinen Nebel');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [attacker.id], targetId: third.id }), null);
+  for (const p of [p1, p2, p3]) assert.strictEqual(Game.handleCommand(game, p.id, { t: 'modeVote', action: 'friendly' }), null);
+  assert.strictEqual(game.attackMode, false);
+  assert.strictEqual(game.fogLifted, false);
   Game.resetToLobby(game);
   assert.strictEqual(game.friendly, true, 'Freundlicher Modus blieb nach Neustart nicht erhalten');
   assert.strictEqual(Game.setFriendlyMode(game, false), null);
@@ -2412,6 +2471,219 @@ test('Blumenbeet: großer Radius, eigene Bienenstöcke, Nicht-Stapelung und Ausb
   const { game, p1 } = comfortGame();
   const bed = Game.createBuilding(game, p1.id, 'flowerbed', 1000, 1000, true, 1);
   assert.strictEqual(Game.buildSnapshot(game, p1.id).buildings.find((b) => b[0] === bed.id)[2], 22);
+});
+
+test('Bogenschützen: höhere Kosten und ausschließlich Bogenschützenhalle', () => {
+  const game = makeGame(2, { fogEnabled: false, treasureCount: 0 });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  fillResources(p1);
+  assert.deepStrictEqual(CONFIG.unitTypes.archer.cost, { food: 55, wood: 45 });
+  const archerTotal = Object.values(CONFIG.unitTypes.archer.cost).reduce((a, b) => a + b, 0);
+  const swordTotal = Object.values(CONFIG.unitTypes.swordsman.cost).reduce((a, b) => a + b, 0);
+  assert(archerTotal > swordTotal, 'Bogenschütze ist nicht teurer als Schwertkämpfer');
+  const range = Game.createBuilding(game, p1.id, 'archeryRange', 1000, 1000, true);
+  const barracks = Game.createBuilding(game, p1.id, 'barracks', 1200, 1000, true);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'train', buildingId: range.id, unitType: 'archer' }), null);
+  assert(Game.handleCommand(game, p1.id, { t: 'train', buildingId: barracks.id, unitType: 'archer' }).includes('nicht ausbilden'));
+});
+
+test('Automatische Formation: Nahkämpfer vorn, Bogenschützen hinten, Explizitformate bleiben', () => {
+  const game = makeGame(2, { fogEnabled: false, treasureCount: 0 });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.resources.clear();
+  const sword = Game.createUnit(game, p1.id, 'swordsman', 970, 1000);
+  const spear = Game.createUnit(game, p1.id, 'spearman', 1000, 1000);
+  const archer = Game.createUnit(game, p1.id, 'archer', 1030, 1000);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: [sword.id, spear.id, archer.id], x: 1000, y: 500 }), null);
+  assert(sword.order.y < archer.order.y && spear.order.y < archer.order.y, 'Nahkämpfer stehen nicht vor dem Bogenschützen');
+  const target = Game.createUnit(game, p2.id, 'swordsman', 1000, 500);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'attack', ids: [sword.id, spear.id, archer.id], targetId: target.id }), null);
+  const swordDistance = Math.hypot(sword.order.formationOffsetX, sword.order.formationOffsetY);
+  const archerDistance = Math.hypot(archer.order.formationOffsetX, archer.order.formationOffsetY);
+  assert(archerDistance > swordDistance, 'Angriffsformation hält Bogenschützen nicht weiter hinten');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'move', ids: [sword.id, spear.id, archer.id], x: 1000, y: 500, formation: 'line', dirX: 1, dirY: 0 }), null);
+  assert.strictEqual(sword.order.x, 1000);
+  assert.strictEqual(spear.order.x, 1000);
+  assert.strictEqual(archer.order.x, 1000);
+  assert.strictEqual(new Set([sword.order.y, spear.order.y, archer.order.y]).size, 3);
+});
+
+test('Schilder: einmalig, nur für Nahkämpfer, sichtbar und mit 20 % Schadenreduktion', () => {
+  const game = makeGame(2, { fogEnabled: false, treasureCount: 0 });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  p1.gold = 100;
+  const sword = Game.createUnit(game, p1.id, 'swordsman', 1000, 1000);
+  const spear = Game.createUnit(game, p1.id, 'spearman', 1040, 1000);
+  const archer = Game.createUnit(game, p1.id, 'archer', 1080, 1000);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [sword.id, spear.id, archer.id], track: 'shield' }), null);
+  assert.strictEqual(sword.shieldLevel, 1);
+  assert.strictEqual(spear.shieldLevel, 1);
+  assert.strictEqual(archer.shieldLevel, 0);
+  assert.strictEqual(p1.gold, 40);
+  assert(Game.handleCommand(game, p1.id, { t: 'unitUpgrade', ids: [sword.id], track: 'shield' }).includes('maximale'));
+  assert.strictEqual(p1.gold, 40);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).units.find((u) => u[0] === sword.id)[13], 1);
+  Game.damageTarget(game, sword, 10);
+  assert.strictEqual(sword.hp, sword.maxHp - 8);
+  const enemy = Game.createUnit(game, p2.id, 'swordsman', 1200, 1000);
+  Game.damageTarget(game, enemy, 10);
+  assert.strictEqual(enemy.hp, enemy.maxHp - 10);
+});
+
+test('Tore: standardmäßig geschlossen, nur Öffnen erlaubt Freunden den Durchlass', () => {
+  const game = makeGame(3, { fogEnabled: false, treasureCount: 0 });
+  const [p1, p2, p3] = players(game);
+  Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
+  Game.handleAllianceCommand(game, p2.id, { action: 'accept' });
+  Game.startGame(game);
+  assert.strictEqual(p1.gatePolicy, 'closed');
+  assert.strictEqual(Game.gatePassable(game, p2.id, p1.id), false);
+  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), false);
+  assert(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'auto' }).includes('Unbekannte'));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
+  assert.strictEqual(Game.gatePassable(game, p2.id, p1.id), true);
+  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), true);
+  assert.strictEqual(Game.gatePassable(game, p3.id, p1.id), false);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'closed' }), null);
+  assert.strictEqual(Game.gatePassable(game, p1.id, p1.id), false);
+  game.resources.clear();
+  game.units.clear();
+  const gate = Game.createBuilding(game, p1.id, 'gate', 1000, 1000, true, 1);
+  const allied = Game.createUnit(game, p2.id, 'swordsman', gate.x, gate.y);
+  Game.tick(game, 0.1);
+  assert(Math.hypot(allied.x - gate.x, allied.y - gate.y) >= 20 + allied.radius - 0.001, 'Geschlossenes Tor lässt verbündete Einheit stehen');
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'gatePolicy', policy: 'open' }), null);
+  const openUnit = Game.createUnit(game, p2.id, 'swordsman', gate.x, gate.y);
+  Game.tick(game, 0.1);
+  assert(Math.hypot(openUnit.x - gate.x, openUnit.y - gate.y) < 0.01, 'Offenes Tor blockiert verbündete Einheit');
+  const friendly = makeGame(2, { fogEnabled: false, treasureCount: 0 });
+  Game.setFriendlyMode(friendly, true);
+  Game.startGame(friendly);
+  const [friend1, friend2] = players(friendly);
+  assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), false);
+  assert.strictEqual(Game.handleCommand(friendly, friend1.id, { t: 'gatePolicy', policy: 'open' }), null);
+  assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), true);
+  assert.strictEqual(Game.handleCommand(friendly, friend1.id, { t: 'gatePolicy', policy: 'closed' }), null);
+  assert.strictEqual(Game.gatePassable(friendly, friend2.id, friend1.id), false);
+});
+
+test('Modus-Abstimmungen: Nein und Disconnect brechen ab, Offline-Spieler blockieren nicht', () => {
+  const game = makeGame(3, { fogEnabled: true, treasureCount: 0 });
+  const [p1, p2, p3] = players(game);
+  Game.setFriendlyMode(game, true);
+  Game.startGame(game);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'modeVote', action: 'fogLift' }), null);
+  assert.strictEqual(Game.handleCommand(game, p2.id, { t: 'modeVote', action: 'fogLift', approve: false }), null);
+  assert.strictEqual(game.modeVote, null);
+  assert.strictEqual(game.fogLifted, false);
+  Game.playerDisconnected(game, p3.id);
+  assert(Game.handleCommand(game, p3.id, { t: 'modeVote', action: 'attack' }).includes('verbundene'));
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'modeVote', action: 'attack' }), null);
+  const vote = Game.buildSnapshot(game, p1.id).modeVote;
+  assert.deepStrictEqual(vote.required.sort(), [p1.id, p2.id].sort());
+  assert.strictEqual(Game.handleCommand(game, p2.id, { t: 'modeVote', action: 'attack' }), null);
+  assert.strictEqual(game.attackMode, true, 'Offline-Spieler blockiert die Abstimmung');
+  const cancelled = makeGame(3, { fogEnabled: true, treasureCount: 0 });
+  const [a, b] = players(cancelled);
+  Game.setFriendlyMode(cancelled, true);
+  Game.startGame(cancelled);
+  Game.handleCommand(cancelled, a.id, { t: 'modeVote', action: 'fogLift' });
+  Game.playerDisconnected(cancelled, b.id);
+  assert.strictEqual(cancelled.modeVote, null);
+  assert.strictEqual(cancelled.fogLifted, false);
+});
+
+test('Schätze: nähebasiert sichtbar, hebbar, normaler Respawn und einmalige Deko', () => {
+  const game = makeGame(2, { fogEnabled: false, treasureCount: 0, treasureRespawnSeconds: 600 });
+  Game.startGame(game);
+  const [p1, p2] = players(game);
+  game.units.clear();
+  game.resources.clear();
+  const unit = Game.createUnit(game, p1.id, 'swordsman', 1200, 1000);
+  Game.createUnit(game, p2.id, 'swordsman', 2400, 2400);
+  const treasure = { id: game.nextId++, kind: 'resource', x: 1000, y: 1000, foundBy: [] };
+  game.treasures.set(treasure.id, treasure);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).treasures.length, 0, 'Schatz ist ohne Annäherung sichtbar');
+  unit.x = 1030;
+  Game.tick(game, 0.1);
+  assert.deepStrictEqual(treasure.foundBy, [p1.id]);
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).treasures.length, 1);
+  assert.strictEqual(Game.buildSnapshot(game, p2.id).treasures.length, 0, 'Schatz wurde ohne eigene Annäherung für alle sichtbar');
+  assert(Game.handleCommand(game, p1.id, { t: 'collectTreasure', treasureId: treasure.id, ids: [unit.id] }) === null);
+  assert(!game.treasures.has(treasure.id));
+  assert.strictEqual(game.treasureRespawns.length, 1);
+  assert.strictEqual(game.treasureHistory.length, 1);
+  game.treasureRespawns[0].dueTick = game.tick;
+  Game.tick(game, 0.1);
+  assert.strictEqual(game.treasureRespawns.length, 0);
+  assert.strictEqual(game.treasures.size, 1, 'Normaler Schatz erscheint nicht neu');
+  const decoration = { id: game.nextId++, kind: 'decoration', x: 1200, y: 1200, foundBy: [p1.id] };
+  game.treasures.set(decoration.id, decoration);
+  unit.x = 1200;
+  unit.y = 1200;
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'collectTreasure', treasureId: decoration.id, ids: [unit.id] }), null);
+  assert([...game.buildings.values()].some((b) => b.owner === p1.id && b.type === 'flowerArch'), 'Deko-Schatz baut keinen Blumenbogen');
+  assert.strictEqual(game.treasureRespawns.length, 0, 'Deko-Schatz respawnt unerwartet');
+  assert.strictEqual(game.treasureHistory.filter((item) => item.kind === 'decoration').length, 1);
+  assert(![...game.treasures.values()].some((item) => item.kind === 'decoration'));
+});
+
+test('Hecke blockiert, Blumenbogen ist begehbar und beide haben neue Snapshot-IDs', () => {
+  const game = makeGame(2, { fogEnabled: false, treasureCount: 0 });
+  Game.startGame(game);
+  const p1 = players(game)[0];
+  game.units.clear();
+  game.resources.clear();
+  const hedge = Game.createBuilding(game, p1.id, 'hedge', 1000, 1000, true, 1);
+  const arch = Game.createBuilding(game, p1.id, 'flowerArch', 1100, 1000, true, 1);
+  const blocked = Game.createUnit(game, p1.id, 'villager', hedge.x, hedge.y);
+  const walkable = Game.createUnit(game, p1.id, 'villager', arch.x, arch.y);
+  Game.tick(game, 0.1);
+  assert(Math.hypot(blocked.x - hedge.x, blocked.y - hedge.y) >= 20 + blocked.radius - 0.001, 'Hecke blockiert nicht');
+  assert(Math.hypot(walkable.x - arch.x, walkable.y - arch.y) < 0.01, 'Blumenbogen blockiert');
+  const snapshot = Game.buildSnapshot(game, p1.id);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === hedge.id)[2], 25);
+  assert.strictEqual(snapshot.buildings.find((b) => b[0] === arch.id)[2], 26);
+});
+
+test('Hecken und Blumenbögen: atomare Verbinder-Strecken mit Kosten und Baufortschritt', () => {
+  const { game, p1 } = comfortGame({ treasureCount: 0 });
+  const builder = Game.createUnit(game, p1.id, 'villager', 900, 1000);
+  const woodBefore = p1.wood;
+  const hedgePoints = [{ x: 1000, y: 1000 }, { x: 1040, y: 1000 }, { x: 1080, y: 1000 }];
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'hedge', points: hedgePoints }), null);
+  assert.strictEqual(p1.wood, woodBefore - 15);
+  assert.strictEqual([...game.buildings.values()].filter((b) => b.type === 'hedge').length, 3);
+  run(game, 20);
+  assert([...game.buildings.values()].filter((b) => b.type === 'hedge').every((b) => b.complete), 'Hecken-Strecke wurde nicht fertig gebaut');
+  const archPoints = [{ x: 1000, y: 1200 }, { x: 1040, y: 1200 }, { x: 1080, y: 1200 }];
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'flowerArch', points: archPoints }), null);
+  assert.strictEqual(p1.wood, woodBefore - 60);
+  run(game, 25);
+  assert([...game.buildings.values()].filter((b) => b.type === 'flowerArch').every((b) => b.complete), 'Blumenbogen-Strecke wurde nicht fertig gebaut');
+  assert(Game.handleCommand(game, p1.id, { t: 'buildMany', ids: [builder.id], buildingType: 'house', points: [{ x: 1400, y: 1400 }] }).includes('Nur Mauern'));
+});
+
+test('Angriffsabstimmung löst Friendly-Bündnisse ohne Sofortsieg auf', () => {
+  const game = makeGame(2, { fogEnabled: true, treasureCount: 0 });
+  const [p1, p2] = players(game);
+  Game.handleAllianceCommand(game, p1.id, { action: 'invite', targetId: p2.id });
+  Game.handleAllianceCommand(game, p2.id, { action: 'accept' });
+  Game.setFriendlyMode(game, true);
+  Game.startGame(game);
+  assert.strictEqual(p1.allianceId, p2.id);
+  assert.strictEqual(Game.handleCommand(game, p1.id, { t: 'modeVote', action: 'attack' }), null);
+  assert.strictEqual(Game.handleCommand(game, p2.id, { t: 'modeVote', action: 'attack' }), null);
+  assert.strictEqual(p1.allianceId, null);
+  assert.strictEqual(p2.allianceId, null);
+  Game.tick(game, 0.1);
+  assert.strictEqual(game.phase, 'playing', 'Alter Friendly-Gemeinschaftssieg beendet die Angriffsrunde sofort');
+  assert.strictEqual(Game.buildSnapshot(game, p1.id).friendly, false);
 });
 
 if (failures > 0) {

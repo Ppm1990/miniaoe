@@ -92,6 +92,9 @@ function serializeGame(game) {
     roadVersion: game.roadVersion,
     solo: game.solo,
     friendly: game.friendly,
+    attackMode: game.attackMode,
+    fogLifted: game.fogLifted,
+    modeVote: game.modeVote || null,
     winner: game.winner,
     endReason: game.endReason,
     rngState: game.rngState,
@@ -105,6 +108,9 @@ function serializeGame(game) {
     units: [...game.units.values()],
     buildings: [...game.buildings.values()],
     resources: [...game.resources.values()],
+    treasures: [...(game.treasures || new Map()).values()],
+    treasureRespawns: game.treasureRespawns || [],
+    treasureHistory: game.treasureHistory || [],
     fx: game.fx,
     events: game.events,
   };
@@ -132,6 +138,9 @@ function loadGame(game, file) {
   for (const key of ['players', 'units', 'buildings', 'resources']) {
     if (!Array.isArray(data[key])) throw new Error(`Ungültiger Spielstand: ${key}`);
   }
+  for (const key of ['treasures', 'treasureRespawns', 'treasureHistory']) {
+    if (data[key] != null && !Array.isArray(data[key])) throw new Error(`Ungültiger Spielstand: ${key}`);
+  }
 
   const players = entityMap(data.players, 'players');
   for (const p of players.values()) {
@@ -154,6 +163,7 @@ function loadGame(game, file) {
     p.allianceId = p.allianceId || null;
     p.allianceInviteFrom = p.allianceInviteFrom || null;
     p.allianceRequestTo = p.allianceRequestTo || null;
+    p.gatePolicy = ['open', 'closed'].includes(p.gatePolicy) ? p.gatePolicy : 'closed';
     p.baseId = p.baseId || null;
   }
 
@@ -162,6 +172,9 @@ function loadGame(game, file) {
     u.order = u.order && typeof u.order === 'object' ? u.order : { type: 'idle' };
     u.buildQueue = Array.isArray(u.buildQueue) ? u.buildQueue : [];
     u.carry = u.carry || null;
+    u.armorLevel = u.armorLevel || 0;
+    u.damageLevel = u.damageLevel || 0;
+    u.shieldLevel = u.shieldLevel || 0;
   }
   const buildings = entityMap(data.buildings, 'buildings');
   for (const b of buildings.values()) {
@@ -171,6 +184,11 @@ function loadGame(game, file) {
   }
 
   const resources = entityMap(data.resources, 'resources');
+  const treasures = entityMap(data.treasures || [], 'treasures');
+  for (const treasure of treasures.values()) {
+    treasure.kind = treasure.kind === 'decoration' ? 'decoration' : 'resource';
+    treasure.foundBy = Array.isArray(treasure.foundBy) ? treasure.foundBy.filter((id) => players.has(id)) : [];
+  }
 
   Object.assign(game, {
     phase: data.phase,
@@ -181,6 +199,9 @@ function loadGame(game, file) {
     roadVersion: Number(data.roadVersion) || 0,
     solo: !!data.solo,
     friendly: !!data.friendly,
+    attackMode: typeof data.attackMode === 'boolean' ? data.attackMode : !data.friendly,
+    fogLifted: data.fogLifted === true,
+    modeVote: data.modeVote && typeof data.modeVote === 'object' ? data.modeVote : null,
     winner: data.winner || null,
     endReason: data.endReason || null,
     rngState: Number.isFinite(data.rngState) ? data.rngState : game.rngState,
@@ -190,6 +211,9 @@ function loadGame(game, file) {
     units,
     buildings,
     resources,
+    treasures,
+    treasureRespawns: Array.isArray(data.treasureRespawns) ? data.treasureRespawns.filter((item) => item && Number.isFinite(item.dueTick)) : [],
+    treasureHistory: Array.isArray(data.treasureHistory) ? data.treasureHistory : [],
     fx: Array.isArray(data.fx) ? data.fx : [],
     events: Array.isArray(data.events) ? data.events : [],
   });

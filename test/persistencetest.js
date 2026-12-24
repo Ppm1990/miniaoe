@@ -165,6 +165,63 @@ async function main() {
     });
   });
 
+  await test('Persistenz: Schilde, Modi, Tore und Schätze mit Alt-Standardwerten', async () => {
+    await withTempDir(async (dir) => {
+      const file = path.join(dir, 'family.json');
+      const game = makeGame(2);
+      Game.startGame(game);
+      const p1 = [...game.players.values()][0];
+      const p2 = [...game.players.values()][1];
+      const unit = [...game.units.values()].find((u) => u.owner === p1.id);
+      unit.shieldLevel = 1;
+      p1.gatePolicy = 'closed';
+      p2.gatePolicy = 'open';
+      game.friendly = true;
+      game.attackMode = false;
+      game.fogLifted = true;
+      game.modeVote = { action: 'fogRestore', initiator: p1.id, votes: { [p1.id]: true } };
+      const treasure = { id: game.nextId++, kind: 'decoration', x: 1000, y: 1000, foundBy: [p1.id] };
+      game.treasures.set(treasure.id, treasure);
+      game.treasureRespawns.push({ dueTick: game.tick + 50, kind: 'resource' });
+      game.treasureHistory.push({ id: 999, kind: 'resource', x: 900, y: 900, by: p1.id, tick: 4 });
+      Persistence.saveGame(game, file);
+      const restored = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(restored, file), true);
+      assert.strictEqual(restored.units.get(unit.id).shieldLevel, 1);
+      assert.strictEqual(restored.players.get(p1.id).gatePolicy, 'closed');
+      assert.strictEqual(restored.players.get(p2.id).gatePolicy, 'open');
+      assert.strictEqual(restored.attackMode, false);
+      assert.strictEqual(restored.fogLifted, true);
+      assert.strictEqual(restored.modeVote.action, 'fogRestore');
+      assert.deepStrictEqual(restored.treasures.get(treasure.id).foundBy, [p1.id]);
+      assert.strictEqual(restored.treasureRespawns[0].dueTick, game.tick + 50);
+      assert.strictEqual(restored.treasureHistory.length, 1);
+
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      delete raw.attackMode;
+      delete raw.fogLifted;
+      delete raw.modeVote;
+      delete raw.treasures;
+      delete raw.treasureRespawns;
+      delete raw.treasureHistory;
+      delete raw.players.find((p) => p.id === p1.id).gatePolicy;
+      raw.players.find((p) => p.id === p2.id).gatePolicy = 'auto';
+      delete raw.units.find((u) => u.id === unit.id).shieldLevel;
+      fs.writeFileSync(file, JSON.stringify(raw), 'utf8');
+      const legacy = Game.createGame(testConfig());
+      assert.strictEqual(Persistence.loadGame(legacy, file), true);
+      assert.strictEqual(legacy.units.get(unit.id).shieldLevel, 0);
+      assert.strictEqual(legacy.players.get(p1.id).gatePolicy, 'closed');
+      assert.strictEqual(legacy.players.get(p2.id).gatePolicy, 'closed', 'Alter Auto-Durchlass wurde nicht sicher geschlossen');
+      assert.strictEqual(legacy.attackMode, false);
+      assert.strictEqual(legacy.fogLifted, false);
+      assert.strictEqual(legacy.modeVote, null);
+      assert.strictEqual(legacy.treasures.size, 0);
+      assert.deepStrictEqual(legacy.treasureRespawns, []);
+      assert.deepStrictEqual(legacy.treasureHistory, []);
+    });
+  });
+
   await test('Persistenz: migriert alte Freiraum-Welten kollisionsfrei aufs Raster', async () => {
     await withTempDir(async (dir) => {
       const file = path.join(dir, 'legacy.json');
