@@ -169,7 +169,8 @@ try {
 
 try {
   const start = jsSource.indexOf('function drawWell');
-  const end = jsSource.indexOf('function drawVillageBuilding');
+  const end = jsSource.indexOf('function drawWall');
+  const fills = [];
   const ctx = new Proxy({ calls: 0 }, {
     get(target, property) {
       if (property in target) return target[property];
@@ -177,6 +178,7 @@ try {
         for (const arg of args) {
           if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Canvas-Koordinate in drawWell');
         }
+        if (property === 'fill' || property === 'fillRect') fills.push(target.fillStyle);
         target.calls++;
       };
     },
@@ -187,11 +189,69 @@ try {
   });
   const draw = new Function('ctx', jsSource.slice(start, end) + '\nreturn drawWell;')(ctx);
   draw({ id: 1, x: 100, y: 100 }, { w: 50, h: 50 }, '#e74c3c', 1000);
+  draw({ id: 2, x: 200, y: 200 }, { w: 80, h: 80 }, '#3498db', 2000);
   assert(ctx.calls > 40, 'Neue Brunnen-Grafik wird nicht vollständig gezeichnet');
-  console.log('  ok - Neue Brunnen-Grafik läuft ohne ungültige Canvas-Koordinaten');
+  for (const color of ['#29b6f6', '#c97b63', '#f06292', '#ffd54a', '#e74c3c', '#3498db']) {
+    assert(fills.includes(color), 'Brunnen-Detail fehlt: ' + color);
+  }
+  assert(!fills.includes('#757575'), 'Der alte dunkle Brunnenkörper ist noch aktiv');
+  console.log('  ok - Heller Brunnen mit Wasser, warmem Dach, Blumen und Besitzerfähnchen');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Brunnen-Grafik: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function drawWall');
+  const end = jsSource.indexOf('function roadStyleForStage');
+  const source = jsSource.slice(start, end);
+  const render = (wall, others) => {
+    const calls = [];
+    const ctx = new Proxy({}, {
+      get(target, property) {
+        if (property in target) return target[property];
+        return (...args) => {
+          for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Mauerkoordinate');
+          if (property === 'fillRect') calls.push({ args, fillStyle: target.fillStyle });
+        };
+      },
+      set(target, property, value) {
+        target[property] = value;
+        return true;
+      },
+    });
+    const draw = new Function('ctx', source + '\nreturn drawWall;')(ctx);
+    const buildings = new Map([[wall.id, wall], ...others.map((other) => [other.id, other])]);
+    draw(wall, { w: 40, h: 40 }, '#e74c3c', { buildings });
+    return calls;
+  };
+  const wall = { id: 2, type: 2, x: 140, y: 100, progress: -1 };
+  const neighbor = (id, type, x, y, progress = -1) => ({ id, type, x, y, progress });
+  const posts = (calls) => calls.filter((call) => call.fillStyle === '#c4bdb2');
+  const straight = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 180, 100)]);
+  assert.strictEqual(posts(straight).length, 0, 'Gerade Mauern haben unnötige dicke Pfosten');
+  assert(straight.some((call) => call.args[2] === 40 && call.args[3] === 8), 'Gerade Mauer ist nicht durchgehend schlank');
+  const vertical = render(wall, [neighbor(1, 2, 140, 60), neighbor(3, 2, 140, 140)]);
+  assert.strictEqual(posts(vertical).length, 0, 'Senkrechte Mauer hat unnötige dicke Pfosten');
+  assert(vertical.some((call) => call.args[2] === 8 && call.args[3] === 40), 'Senkrechte Mauer ist nicht durchgehend schlank');
+  const corner = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 140, 140)]);
+  assert.strictEqual(posts(corner).length, 1, 'Mauer-Ecke hat nicht genau einen kräftigen Verbinder');
+  assert.deepStrictEqual(posts(corner)[0].args.slice(0, 2), [133, 93], 'Eckverbinder sitzt nicht in der Mauermitte');
+  assert(corner.some((call) => call.args[2] === 20 && call.args[3] === 8), 'Horizontale Eckverbindung fehlt');
+  assert(corner.some((call) => call.args[2] === 8 && call.args[3] === 20), 'Vertikale Eckverbindung fehlt');
+  const junction = render(wall, [neighbor(1, 2, 100, 100), neighbor(3, 2, 180, 100), neighbor(4, 2, 140, 140)]);
+  assert.strictEqual(posts(junction).length, 1, 'Mauer-Verzweigung hat nicht genau einen Verbinder');
+  assert.strictEqual(posts(render(wall, [])).length, 2, 'Einzelne Mauer hat nicht zwei Endpfosten');
+  const gate = render(wall, [neighbor(3, 5, 180, 100)]);
+  assert.strictEqual(posts(gate).length, 1, 'Mauer verbindet nicht schlank mit einem Tor');
+  assert(gate.some((call) => call.args[2] === 40 && call.args[3] === 8), 'Torverbindung ist unterbrochen');
+  assert.strictEqual(posts(render(wall, [neighbor(3, 2, 180, 100, 50)])).length, 2, 'Baustelle wird fälschlich als fertiger Verbinder gezählt');
+  const buildingsSource = jsSource.slice(jsSource.indexOf('function drawBuildings'), jsSource.indexOf('function drawUnits'));
+  assert(buildingsSource.includes('drawWall(b, def, color, view)'), 'Mauern verwenden die neue Verbindungsgrafik nicht');
+  console.log('  ok - Schlanke Mauern verbinden sich mit Toren und haben dicke Pfosten nur an Enden und Ecken');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Mauer-Grafik: ' + e.message);
 }
 
 try {
@@ -416,12 +476,13 @@ try {
   api.drawHouse(house, { w: 80, h: 80 }, '#e74c3c', '#795548');
   api.drawHouseDetails(house, { w: 80, h: 80 }, 1000);
   assert(calls > 40, 'Hausgrafik wird nicht vollständig gezeichnet');
-  assert(curves.length >= 12, 'Hausfassade und Dach sind noch nicht sichtbar gerundet');
+  assert.strictEqual(curves.length, 0, 'Das verworfene runde Haus-Redesign ist noch aktiv');
+  assert(!jsSource.slice(start, end).includes('roundedRectPath'), 'Die verworfene Rundungsfunktion ist noch vorhanden');
   assert.strictEqual(rotations.length, 1, 'Haus hat mehr als eine rotierende Wetterfahne');
   api.drawHouseDetails(house, { w: 80, h: 80 }, 2400);
   assert.strictEqual(rotations.length, 2);
   assert.notStrictEqual(rotations[0], rotations[1], 'Wetterfahne bewegt sich nicht');
-  console.log('  ok - Hausgrafik ist rund und verspielt mit genau einer leichten Wetterfahnen-Animation');
+  console.log('  ok - Hausgrafik ist auf den vorherigen Stand zurückgesetzt und behält genau eine Wetterfahne');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Hausgrafik: ' + e.message);
@@ -1355,7 +1416,7 @@ if (!html.includes('@media (max-width: 1100px), (pointer: coarse)') || !html.inc
   console.log('  ok - Touch-Layout für iPhone und iPad vorhanden');
 }
 
-for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", "key: 'appletree'", 'function drawAppleTree', "resourceType: 'apples'", 'function drawHouseDetails', 'function drawWell', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
+for (const feature of ['navigator.wakeLock', 'captureStream', 'createOscillator', 'function showBuildMenu', 'id="buildMenuGrid"', 'id="btnSoloStart"', 'function drawFlag', 'function drawWheel', 'function addAdvanceButton', 'function addDemolishButton', "key: 'ram'", "key: 'silo'", "key: 'horseArcher'", "key: 'spearman'", 'addTrainButton(bar, b, 6', 'addTrainButton(bar, b, 7', 'u.type === 3 || u.type === 6', 'function addUnitUpgradeButton', 'function addBaseDevelopmentButtons', 'function addFormationButtons', 'function drawBombardTargets', 'f.kind === 5', 'golden', "key: 'tower'", 'function drawTower', 'addBuildButton(bar, 7', 'def.attackRange', 'SPECIALIZATION_DEFS', "t: 'specialize'", 'dataset.specialization', 'data-alliance-invite', 'btnAllianceAccept', 'btnAllianceLeave', 'isFriendlyOwner', 'data-modifier', "t: 'modifier'", 'modifierName', "key: 'ninja'", 'function startNinjaPlacement', 'function drawNinja', "key: 'field'", "key: 'windmill'", "key: 'house'", 'function drawField', 'function drawWindmill', 'addBuildButton(bar, 8', 'addBuildButton(bar, 9', 'addBuildButton(bar, 10', 'BUILD_HOTKEYS', 'unitCap', "key: 'road'", "key: 'well'", "key: 'apiary'", "key: 'watchtower'", "key: 'plaza'", "key: 'smithy'", "key: 'sawmill'", "key: 'mine'", "key: 'monument'", "key: 'pasture'", "key: 'vegetablebed'", "key: 'flowerbed'", "key: 'appletree'", 'function drawAppleTree', "resourceType: 'apples'", 'function drawHouseDetails', 'function drawWell', 'function drawWall', 'function drawBuildGrid', 'function drawBuildingGround', 'function buildingGroundRect', 'function drawRoad', 'function drawPasture', 'function drawApiary', 'function drawPlaza', 'function drawVegetableBed', 'function drawFlowerBed', 'function drawVillageBuilding', 'BUILDING_GRID_SIZES', '40er-Bauraster', 'immer aktiv', 'arr.find((p) => p.connected)', "t: 'buildMany'", "t: 'repair'", 'function addRepairButton', 'function lineBuildPoints', 'f.kind === 7', 'BUILDING_UPGRADE_DEFS', "t: 'upgradeBuilding'", 'function addBuildingUpgradeButton', 'function beginPinchGesture', 'lineDrag.pointerId', 'id="btnFriendlyMode"', "t: 'friendly'", 'curSnap.friendly', 'showLineReadyHint', 'Die Welt wird automatisch gespeichert.', 'miniaoe-name', 'denselben Namen', 'längerer Pause', 'NEUE WELT starten?', 'Neue Mitspieler können auch während der Partie beitreten.', 'Beitritt läuft …']) {
   if (!jsSource.includes(feature)) {
     failed = true;
     console.error('  FAIL - Client-Funktion fehlt: ' + feature);
