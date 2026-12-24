@@ -55,6 +55,8 @@ try {
     assert.strictEqual(client.attackRange || 0, def.attackRange || 0, 'Gebäudereichweite unterscheidet sich: ' + key);
     assert.strictEqual(client.attackDamage || 0, def.attackDamage || 0, 'Gebäudeschaden unterscheidet sich: ' + key);
     assert.strictEqual(!!client.walkable, !!def.walkable, 'Begehbarkeit unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.repeatBuild, !!def.repeatBuild, 'Wiederhol-Baumodus unterscheidet sich: ' + key);
+    assert.strictEqual(!!client.connector, !!def.connector, 'Verbinder-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(!!client.dropOff, !!def.dropOff, 'Ablage-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(!!client.foodField, !!def.foodField, 'Feld-Funktion unterscheidet sich: ' + key);
     assert.strictEqual(client.resourceType || null, def.resourceType || null, 'Verknüpfter Ressourcentyp unterscheidet sich: ' + key);
@@ -602,14 +604,18 @@ if (fnStart < 0 || fnEnd < 0) {
       tick: 1,
       phase: 'playing',
       friendly: true,
+      friendlyMode: true,
+      attackMode: false,
+      fogLifted: false,
+      modeVote: { action: 'attack', initiator: 1, yes: [1], no: [], required: [1, 2] },
       mapSize: 2800,
       winner: null,
       endReason: '🏁 Testende',
       players: [
-        { id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, specialization: 'defense', specializationLevel: 2, allianceId: 2, allianceName: 'B', alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } },
+        { id: 1, name: 'A', color: '#ffffff', wood: 5, food: 6, gold: 7, stone: 8, iron: 9, stage: 2, gatePolicy: 'closed', specialization: 'defense', specializationLevel: 2, allianceId: 2, allianceName: 'B', alive: true, connected: true, upgrades: { tools: false, armor: false, weapons: true } },
         { id: 2, name: 'B', color: '#000000', allianceId: 1, allianceName: 'A', alive: true, connected: true },
       ],
-      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2], [6, 1, 8, 220, 220, 70, -1, 0, 0, 70, 0, 0, 1]],
+      units: [[1, 1, 0, 100, 100, 50, -1, 0, 0, 50, 0, 0, 0, 0], [2, 1, 5, 140, 140, 220, -1, 0, 0, 220, 3, 2, 0, 0], [3, 1, 6, 160, 160, 90, -1, 0, 0, 90, 0, 0, 0, 0], [4, 1, 7, 180, 180, 80, -1, 0, 0, 80, 0, 0, 0, 1], [5, 1, 4, 200, 200, 150, -1, 0, 0, 150, 0, 2, 0, 0], [6, 1, 8, 220, 220, 70, -1, 0, 0, 70, 0, 0, 1, 0], [7, 1, 9, 240, 240, 125, -1, 0, 0, 125, 0, 0, 0, 0], [8, 1, 10, 260, 260, 170, -1, 0, 0, 170, 0, 0, 0, 0]],
       bombards: [[5, 500, 600, 55]],
       buildings: [
         [10, 1, 0, 400, 400, 1500, 1500, -1, [], null, 1, 3],
@@ -620,6 +626,7 @@ if (fnStart < 0 || fnEnd < 0) {
         [15, 1, 23, 900, 900, 160, 160, -1, [], null, 0, 1],
       ],
       resources: [[20, 0, 300, 300, 120, 120], [21, 3, 350, 350, 150, 150], [22, 4, 400, 400, 180, 180], [23, 5, 450, 450, 300, 300], [24, 7, 900, 900, 60, 60]],
+      treasures: [[30, 0, 500, 500], [31, 1, 600, 600]],
       fog: { cell: 70, cols: 2, rows: 2, data: [2, 1, 0, 2] },
     };
     const snap = decodeSnapshot(sample);
@@ -673,7 +680,16 @@ if (fnStart < 0 || fnEnd < 0) {
     if (snap.units.get(5).damageLevel !== 2 || !snap.bombards.get(5) || snap.bombards.get(5).x !== 500 || snap.bombards.get(5).radius !== 55) {
       throw new Error('Beschusskreis-Dekodierung fehlerhaft');
     }
-    console.log('  ok - Snapshot-Dekodierung: Gebäude, Einheiten, Stufen und Nebel korrekt');
+    if (snap.units.get(4).shieldLevel !== 1 || snap.units.get(7).type !== 9 || snap.units.get(8).type !== 10) {
+      throw new Error('Schild- oder neue Einheiten-Dekodierung fehlerhaft');
+    }
+    if (!snap.friendlyMode || snap.attackMode || snap.fogLifted || snap.modeVote.action !== 'attack' || snap.players.get(1).gatePolicy !== 'closed') {
+      throw new Error('Modus-, Abstimmungs- oder Tor-Dekodierung fehlerhaft');
+    }
+    if (snap.treasures.get(30).kind !== 'resource' || snap.treasures.get(31).kind !== 'decoration') {
+      throw new Error('Schatz-Dekodierung fehlerhaft');
+    }
+    console.log('  ok - Snapshot-Dekodierung: Gebäude, Einheiten, Schilde, Modi, Tore, Schätze und Nebel korrekt');
   } catch (e) {
     failed = true;
     console.error('  FAIL - Snapshot-Dekodierung: ' + e.message);
@@ -1054,6 +1070,7 @@ try {
     'startPlacement',
     'sound',
     'showError',
+    'recentBuildTypes',
     jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn showBuildMenu;'
   );
   const overlay = { classList: { add() {}, remove() {} }, innerHTML: '', querySelectorAll: () => [] };
@@ -1066,11 +1083,14 @@ try {
     { getElementById: () => ({}) },
     () => {},
     { click() {} },
-    () => {}
+    () => {},
+    [23, 8]
   );
   showBuildMenu();
-  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 23);
-  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Gemüsebeet', 'Blumenbeet', 'Obstbaum', 'Denkmal']) {
+  assert.strictEqual((overlay.innerHTML.match(/data-build=/g) || []).length, 26);
+  assert(overlay.innerHTML.indexOf('data-build="23"') < overlay.innerHTML.indexOf('data-build="8"'), 'Zuletzt verwendete Gebäude stehen nicht vorn');
+  assert(overlay.innerHTML.indexOf('data-build="23"') < overlay.innerHTML.indexOf('data-build="1"'), 'Obstbaum wurde nicht als zuletzt verwendet nach vorn sortiert');
+  for (const name of ['Kaserne', 'Mauer', 'Weg', 'Tor', 'Stall', 'Bogenschützenhalle', 'Werkstatt', 'Silo', 'Turm', 'Feld', 'Windmühle', 'Haus', 'Brunnen', 'Bienenstock', 'Aussichtsturm', 'Dorfplatz', 'Schmiede', 'Sägewerk', 'Mine', 'Schafweide', 'Gemüsebeet', 'Blumenbeet', 'Obstbaum', 'Hecke', 'Blumenbogen', 'Denkmal']) {
     assert(overlay.innerHTML.includes(name), 'Gebäude fehlt im Menü: ' + name);
   }
   assert(overlay.innerHTML.includes('automatische Pfeilabwehr'), 'Turm-Funktion fehlt im Baumenü');
@@ -1078,7 +1098,7 @@ try {
   assert(overlay.innerHTML.includes('+50 % Feld-Ernte'), 'Windmühlen-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('+5 Einheitenlimit'), 'Haus-Funktion fehlt im Baumenü');
   assert(overlay.innerHTML.includes('erneuerbare Äpfel'), 'Obstbaum-Funktion fehlt im Baumenü');
-  console.log('  ok - Gebäude-Menü enthält alle 23 Bauoptionen inklusive Funktionsgebäude, Beeten, Obstbaum und Denkmal');
+  console.log('  ok - Gebäude-Menü enthält alle 26 Bauoptionen und sortiert zuletzt Verwendetes nach vorn');
 } catch (e) {
   failed = true;
   console.error('  FAIL - Gebäude-Menü: ' + e.message);
@@ -1399,6 +1419,164 @@ try {
 } catch (e) {
   failed = true;
   console.error('  FAIL - Join-Fehlerbehandlung: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function tryPlaceAt');
+  const end = jsSource.indexOf('function toggleMute');
+  const sent = [];
+  const scope = {
+    placementMode: { type: 23, drag: null, grid: true },
+    selectedUnits: new Set([1]),
+    curSnap: { units: new Map([[1, { id: 1, type: 0, owner: 1 }]]) },
+    myId: 1,
+    cancelled: 0,
+    isLineBuildType: () => false,
+    placementValid: () => true,
+    anyVillagerSelected: () => true,
+    canAfford: () => false,
+    showError: (message) => { throw new Error(message); },
+    cancelPlacement() { scope.cancelled++; scope.placementMode = null; },
+    send: (message) => sent.push(message),
+    sound: { place() {} },
+  };
+  const factory = new Function('scope', `with (scope) { ${jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end)}; return tryPlaceAt; }`);
+  const tryPlaceAt = factory(scope);
+  tryPlaceAt({ x: 1000, y: 1000 });
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(scope.cancelled, 0, 'Wiederholbarer Baumodus wurde trotz fehlender Ressourcen beendet');
+  assert.strictEqual(scope.placementMode.type, 23);
+  scope.placementMode = { type: 10, drag: null, grid: true };
+  tryPlaceAt({ x: 1020, y: 1020 });
+  assert.strictEqual(scope.cancelled, 1, 'Großes Haus bleibt fälschlich im Wiederholmodus');
+  const toggleStart = jsSource.indexOf('function startPlacement');
+  const toggleEnd = jsSource.indexOf('function isLineBuildType');
+  const toggleScope = { placementMode: { type: 23 }, cancelled: 0, cancelPlacement() { toggleScope.cancelled++; toggleScope.placementMode = null; } };
+  const startPlacement = new Function('scope', `with (scope) { ${jsSource.slice(toggleStart, toggleEnd)}; return startPlacement; }`)(toggleScope);
+  startPlacement(23);
+  assert.strictEqual(toggleScope.cancelled, 1, 'Erneuter Bau-Befehl beendet den Baumodus nicht');
+  const lineStart = jsSource.indexOf('function isLineBuildType');
+  const lineEnd = jsSource.indexOf('function lineBuildPoints');
+  const isLineBuildType = new Function(jsSource.slice(lineStart, lineEnd) + '\nreturn isLineBuildType;')();
+  assert(isLineBuildType(25) && isLineBuildType(26) && !isLineBuildType(23), 'Hecke/Blumenbogen sind keine Verbinder-Strecken');
+  console.log('  ok - Baumodus wiederholt kleine Bauten, endet per Befehl und verbindet Hecken/Blumenbögen');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Wiederhol-Baumodus: ' + e.message);
+}
+
+try {
+  const defsStart = jsSource.indexOf('const UNIT_DEFS');
+  const defsEnd = jsSource.indexOf('const INTERP_DELAY');
+  const start = jsSource.indexOf('function unitUpgradeLevel');
+  const end = jsSource.indexOf('function addFormationButtons');
+  const sent = [];
+  const factory = new Function('me', 'myId', 'canAfford', 'costHtml', 'document', 'send', 'sound', jsSource.slice(defsStart, defsEnd) + jsSource.slice(start, end) + '\nreturn addUnitUpgradeButtons;');
+  const addUnitUpgradeButtons = factory(() => ({ stage: 3, alive: true }), 1, () => true, (cost) => JSON.stringify(cost), { createElement: () => ({ dataset: {} }) }, (msg) => sent.push(msg), { coin() {} });
+  const buttons = [];
+  addUnitUpgradeButtons({ appendChild: (btn) => buttons.push(btn) }, [{ id: 1, type: 1, owner: 1 }, { id: 2, type: 2, owner: 1 }]);
+  const shield = buttons.find((btn) => btn.dataset.unitUpgrade === 'shield');
+  assert(shield, 'Schild-Button fehlt');
+  assert(shield.innerHTML.includes('{"gold":30}'), 'Schildkosten werden nicht pro berechtigter Einheit angezeigt');
+  shield.onclick();
+  assert.strictEqual(sent[0].c.track, 'shield');
+  assert.deepStrictEqual(sent[0].c.ids, [1], 'Bogenschütze wurde unberechtigt mitgekauft');
+  console.log('  ok - Schild-Button kostet 30 Gold und kauft nur für Schwertkämpfer/Lanzenträger');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Schild-Button: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function addModeButtons');
+  const end = jsSource.indexOf('function updateButtons');
+  const sent = [];
+  const player = { alive: true, gatePolicy: 'auto' };
+  const snap = { friendly: true, friendlyMode: true, attackMode: false, fogLifted: false, modeVote: null };
+  const factory = new Function('me', 'curSnap', 'myId', 'document', 'send', 'sound', jsSource.slice(start, end) + '\nreturn addModeButtons;');
+  const addModeButtons = factory(() => player, snap, 2, { createElement: () => ({ dataset: {} }) }, (msg) => sent.push(msg), { click() {} });
+  const buttons = [];
+  const bar = { appendChild: (btn) => buttons.push(btn) };
+  addModeButtons(bar);
+  const gate = buttons.find((btn) => btn.dataset.gatePolicy);
+  const attack = buttons.find((btn) => btn.dataset.modeAction === 'attack');
+  assert(gate && attack && buttons.some((btn) => btn.dataset.modeAction === 'fogLift'), 'Tor-/Nebel-/Angriffs-Buttons fehlen');
+  gate.onclick();
+  attack.onclick();
+  assert.strictEqual(sent[0].c.t, 'gatePolicy');
+  assert.strictEqual(sent[0].c.policy, 'open');
+  assert.strictEqual(sent[1].c.t, 'modeVote');
+  assert.strictEqual(sent[1].c.action, 'attack');
+  snap.modeVote = { action: 'attack', yes: [1], no: [], required: [1, 2] };
+  buttons.length = 0;
+  addModeButtons(bar);
+  const no = buttons.find((btn) => btn.dataset.approve === 'no');
+  assert(no, 'Nein-Stimme fehlt in der laufenden Abstimmung');
+  no.onclick();
+  assert.strictEqual(sent[2].c.action, 'attack');
+  assert.strictEqual(sent[2].c.approve, false);
+  console.log('  ok - Tor-Richtlinie und Modus-Abstimmungen senden die richtigen Befehle');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Modus-/Tor-Buttons: ' + e.message);
+}
+
+try {
+  const start = jsSource.indexOf('function issueRightClick');
+  const end = jsSource.indexOf('function anyVillagerSelected');
+  const sent = [];
+  const treasure = { id: 30, kind: 'resource', x: 1000, y: 1000 };
+  const scope = {
+    curSnap: { units: new Map([[1, { id: 1, owner: 1, type: 1, x: 1020, y: 1000 }]]), treasures: new Map([[30, treasure]]) },
+    gameScreen: 'playing',
+    me: () => ({ alive: true }),
+    selectedUnits: new Set([1]),
+    selectedBuilding: null,
+    deployMode: null,
+    myId: 1,
+    hitTest: () => ({ kind: 'treasure', entity: treasure }),
+    send: (msg) => sent.push(msg),
+    pingAt() {},
+    sound: { ready() {} },
+  };
+  const issueRightClick = new Function('scope', `with (scope) { ${jsSource.slice(start, end)}; return issueRightClick; }`)(scope);
+  issueRightClick({ x: 1000, y: 1000 });
+  assert.strictEqual(sent[0].c.t, 'collectTreasure');
+  assert.strictEqual(sent[0].c.treasureId, 30);
+  assert.deepStrictEqual(sent[0].c.ids, [1]);
+  console.log('  ok - Rechtsklick auf einen entdeckten Schatz sendet collectTreasure');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Schatz-Bedienung: ' + e.message);
+}
+
+try {
+  const finiteCtx = () => new Proxy({}, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return (...args) => {
+        for (const arg of args) if (typeof arg === 'number') assert(Number.isFinite(arg), 'Ungültige Canvas-Koordinate');
+      };
+    },
+  });
+  const treasureStart = jsSource.indexOf('function drawTreasures');
+  const treasureEnd = jsSource.indexOf('function drawResources');
+  const drawTreasures = new Function('ctx', jsSource.slice(treasureStart, treasureEnd) + '\nreturn drawTreasures;')(finiteCtx());
+  drawTreasures({ treasures: new Map([[1, { id: 1, kind: 'resource', x: 1000, y: 1000 }], [2, { id: 2, kind: 'decoration', x: 1100, y: 1100 }]]) }, 5000);
+  const gardenStart = jsSource.indexOf('function gardenDirections');
+  const gardenEnd = jsSource.indexOf('function drawWall');
+  const drawGardenConnector = new Function('ctx', 'nodeRand', jsSource.slice(gardenStart, gardenEnd) + '\nreturn drawGardenConnector;')(finiteCtx(), () => 0.5);
+  const hedge = { id: 1, type: 25, x: 1000, y: 1000, progress: -1 };
+  const arch = { id: 2, type: 26, x: 1040, y: 1000, progress: -1 };
+  const view = { buildings: new Map([[1, hedge], [2, arch]]) };
+  drawGardenConnector(hedge, { w: 40, h: 40 }, '#ffffff', view);
+  drawGardenConnector(arch, { w: 40, h: 40 }, '#ffffff', view);
+  console.log('  ok - Schatztruhen sowie Hecken-/Blumenbogen-Verbinder zeichnen endliche Koordinaten');
+} catch (e) {
+  failed = true;
+  console.error('  FAIL - Neue Grafik: ' + e.message);
 }
 
 for (const id of ['id="game"', 'id="overlay"', 'id="topbar"', 'id="bottombar"', 'id="minimap"', 'id="commands"', 'id="selinfo"', 'id="feed"', 'id="banner"', 'id="resIron"', 'id="resUnits"', 'id="btnAddSelect"', 'id="btnCommandMode"', 'id="btnVillagerRally"', 'id="btnEndGame"', 'id="btnWakeLock"']) {

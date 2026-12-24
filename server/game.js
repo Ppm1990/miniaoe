@@ -1,11 +1,11 @@
 'use strict';
 
 const { clamp, rand, dist2, circleRectDist, rectsOverlap } = require('./util');
-const { getSpawnPoints, generateResources, generateBaseResources } = require('./mapgen');
+const { getSpawnPoints, generateResources, generateBaseResources, generateTreasures, respawnTreasure } = require('./mapgen');
 const { GRID_CELL_SIZE, gridSizeForType, snapGridCoordinate, gridCoordinateValid, snapSpawnPoint } = require('./grid');
 
-const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8 };
-const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22, appletree: 23 };
+const UNIT_INDEX = { villager: 0, swordsman: 1, archer: 2, cavalry: 3, catapult: 4, ram: 5, horseArcher: 6, spearman: 7, ninja: 8, twohanded: 9, knight: 10 };
+const BUILDING_INDEX = { base: 0, barracks: 1, wall: 2, stable: 3, workshop: 4, gate: 5, silo: 6, tower: 7, field: 8, windmill: 9, house: 10, road: 11, well: 12, apiary: 13, watchtower: 14, plaza: 15, smithy: 16, sawmill: 17, mine: 18, monument: 19, pasture: 20, vegetablebed: 21, flowerbed: 22, appletree: 23, archeryRange: 24, hedge: 25, flowerArch: 26 };
 const RESOURCE_INDEX = { tree: 0, berry: 1, gold: 2, stone: 3, iron: 4, forest: 5, field: 6, apples: 7 };
 const CARRY_INDEX = { wood: 0, food: 1, gold: 2, stone: 3, iron: 4 };
 
@@ -17,6 +17,9 @@ function createGame(config) {
     units: new Map(),
     buildings: new Map(),
     resources: new Map(),
+    treasures: new Map(),
+    treasureRespawns: [],
+    treasureHistory: [],
     nextId: 1,
     nextPlayerId: 1,
     tick: 0,
@@ -26,6 +29,9 @@ function createGame(config) {
     endReason: null,
     solo: false,
     friendly: false,
+    attackMode: true,
+    fogLifted: false,
+    modeVote: null,
     fx: [],
     events: [],
     fxId: 1,
@@ -89,8 +95,16 @@ function fogAt(fog, x, y) {
   return fog.data[row * fog.cols + col];
 }
 
+function isFriendlyMode(game) {
+  return !!game.friendly && game.attackMode !== true;
+}
+
+function isFogLifted(game) {
+  return isFriendlyMode(game) && game.fogLifted === true;
+}
+
 function canSeePoint(game, p, x, y) {
-  if (game.friendly || game.config.fogEnabled === false) return true;
+  if (isFogLifted(game) || game.config.fogEnabled === false) return true;
   return fogAt(computeFog(game, p), x, y) === 2;
 }
 
@@ -126,10 +140,19 @@ function alliancePartner(game, player) {
 }
 
 function isFriendly(game, ownerA, ownerB) {
-  if (ownerA === ownerB || game.friendly) return true;
+  if (ownerA === ownerB || isFriendlyMode(game)) return true;
   const player = game.players.get(ownerA);
   const partner = alliancePartner(game, player);
   return !!partner && partner.id === ownerB;
+}
+
+function gatePassable(game, unitOwner, gateOwner) {
+  if (!isFriendly(game, unitOwner, gateOwner)) return false;
+  const owner = game.players.get(gateOwner);
+  const policy = owner && owner.gatePolicy ? owner.gatePolicy : 'auto';
+  if (policy === 'closed') return false;
+  if (policy === 'open' || unitOwner === gateOwner) return true;
+  return isFriendlyMode(game);
 }
 
 function isHiddenFrom(game, viewerId, entity) {
@@ -294,6 +317,7 @@ function joinGame(game, rawName) {
     if (game.phase === 'playing' && !returning.alive) {
       return { error: 'Dein Platz ist bereits ausgeschieden – warte auf die nächste Runde oder bitte den Host um einen Neustart (↻).' };
     }
+    if (game.modeVote) cancelModeVote(game, 'Die Spielerzahl hat sich geändert.');
     returning.connected = true;
     returning.disconnectedAt = null;
     if (game.phase !== 'lobby') addEvent(game, 0, `📶 ${returning.name} ist wieder da!`, returning.id);
@@ -330,6 +354,7 @@ function joinGame(game, rawName) {
     allianceId: null,
     allianceInviteFrom: null,
     allianceRequestTo: null,
+    gatePolicy: 'auto',
     alive: game.phase === 'lobby',
     connected: true,
     baseId: null,
@@ -346,8 +371,10 @@ function joinGame(game, rawName) {
       game.players.delete(player.id);
       return { error: err };
     }
+    if (game.modeVote) cancelModeVote(game, 'Die Spielerzahl hat sich geändert.');
     return { player, lateJoin: true };
   }
+  if (game.modeVote) cancelModeVote(game, 'Die Spielerzahl hat sich geändert.');
   return { player };
 }
 
@@ -355,6 +382,7 @@ function playerDisconnected(game, playerId) {
   const p = game.players.get(playerId);
   if (!p) return;
   p.connected = false;
+  if (game.modeVote) cancelModeVote(game, `${p.name} ist offline.`);
   if (game.phase === 'playing' && p.alive) {
     p.disconnectedAt = Date.now();
     if (game.config.persistentWorld) {
@@ -372,6 +400,7 @@ function playerDisconnected(game, playerId) {
 function eliminatePlayer(game, p, reason) {
   if (!p.alive) return;
   p.alive = false;
+  if (game.modeVote) cancelModeVote(game, `${p.name} ist ausgeschieden.`);
   for (const u of [...game.units.values()]) {
     if (u.owner === p.id) {
       game.units.delete(u.id);
@@ -393,7 +422,7 @@ function eliminatePlayer(game, p, reason) {
 function checkWin(game) {
   if (game.phase !== 'playing') return;
   const alive = [...game.players.values()].filter((p) => p.alive);
-  if ((game.solo || game.friendly) && alive.length > 0) return;
+  if ((game.solo || isFriendlyMode(game)) && alive.length > 0) return;
   const groups = new Map();
   for (const p of alive) {
     const key = allianceKey(game, p);
@@ -443,6 +472,85 @@ function setResourceModifier(game, playerId, modifier) {
 function setFriendlyMode(game, enabled) {
   if (game.phase !== 'lobby') return 'Der freundliche Modus kann nur in der Lobby geändert werden.';
   game.friendly = enabled === true;
+  game.attackMode = !game.friendly;
+  game.fogLifted = false;
+  game.modeVote = null;
+  return null;
+}
+
+function cancelModeVote(game, reason) {
+  if (!game.modeVote) return;
+  game.modeVote = null;
+  addEvent(game, 0, `🗳️ Abstimmung abgebrochen${reason ? ': ' + reason : '.'}`);
+}
+
+function modeVoteVoters(game) {
+  return [...game.players.values()].filter((p) => p.alive && p.connected).map((p) => p.id);
+}
+
+function applyModeVote(game, action) {
+  if (action === 'attack') {
+    game.attackMode = true;
+    game.fogLifted = false;
+    for (const player of game.players.values()) {
+      player.allianceId = null;
+      player.allianceInviteFrom = null;
+      player.allianceRequestTo = null;
+    }
+    addEvent(game, 3, '⚔️ Alle haben zugestimmt: Angriffsmodus und Nebel sind aktiv! Die bisherigen Friendly-Bündnisse sind gelöst.');
+  } else if (action === 'friendly') {
+    game.attackMode = false;
+    game.fogLifted = false;
+    addEvent(game, 3, '🤝 Alle haben zugestimmt: Zurück im freundlichen Modus mit Nebel.');
+  } else if (action === 'fogLift') {
+    game.fogLifted = true;
+    addEvent(game, 3, '👀 Alle haben zugestimmt: Der Nebel ist im freundlichen Modus aufgehoben.');
+  } else if (action === 'fogRestore') {
+    game.fogLifted = false;
+    addEvent(game, 3, '🌫️ Alle haben zugestimmt: Der Nebel kehrt zurück.');
+  }
+  for (const p of game.players.values()) p.fogCache = null;
+}
+
+function cmdModeVote(game, p, c) {
+  if (game.phase !== 'playing') return 'Abstimmungen sind erst im Spiel möglich.';
+  if (!game.friendly) return 'Modus-Abstimmungen gibt es nur im freundlichen Modus.';
+  if (!p.connected) return 'Nur verbundene Spieler können abstimmen.';
+  const action = c.action;
+  const valid = action === 'attack' ? !game.attackMode
+    : action === 'friendly' ? game.attackMode
+      : action === 'fogLift' ? !game.attackMode && !game.fogLifted
+        : action === 'fogRestore' ? !game.attackMode && game.fogLifted
+          : false;
+  if (!valid) return 'Diese Modus-Änderung ist gerade nicht verfügbar.';
+  const approve = c.approve !== false;
+  if (!game.modeVote) {
+    if (!approve) return 'Es läuft keine passende Abstimmung.';
+    game.modeVote = { action, initiator: p.id, votes: {} };
+    addEvent(game, 0, `🗳️ ${p.name} startet eine Abstimmung: ${{ attack: 'Angriffsmodus', friendly: 'freundlicher Modus', fogLift: 'Nebel aufheben', fogRestore: 'Nebel zurückholen' }[action]}. Alle verbundenen Spieler müssen zustimmen.`);
+  }
+  const vote = game.modeVote;
+  if (vote.action !== action) return 'Es läuft bereits eine andere Abstimmung.';
+  if (vote.votes[p.id] != null) return 'Du hast bereits abgestimmt.';
+  vote.votes[p.id] = approve;
+  if (!approve) {
+    cancelModeVote(game, `${p.name} hat mit Nein gestimmt.`);
+    return null;
+  }
+  const voters = modeVoteVoters(game);
+  if (voters.every((id) => vote.votes[id] === true)) {
+    game.modeVote = null;
+    applyModeVote(game, action);
+  }
+  return null;
+}
+
+function cmdGatePolicy(game, p, c) {
+  const policy = c.policy;
+  if (!['auto', 'open', 'closed'].includes(policy)) return 'Unbekannte Tor-Einstellung.';
+  p.gatePolicy = policy;
+  game.roadVersion = (game.roadVersion || 0) + 1;
+  addEvent(game, 0, `🚪 ${p.name}: eigene Tore ${policy === 'auto' ? 'auf Automatik' : policy === 'open' ? 'für Freunde geöffnet' : 'für Freunde geschlossen'}.`, p.id);
   return null;
 }
 
@@ -519,6 +627,12 @@ function startGame(game, options = {}) {
   game.units.clear();
   game.buildings.clear();
   game.resources.clear();
+  game.treasures.clear();
+  game.treasureRespawns = [];
+  game.treasureHistory = [];
+  game.attackMode = !game.friendly;
+  game.fogLifted = false;
+  game.modeVote = null;
   game.tick = 0;
   game.winner = null;
   game.endReason = null;
@@ -551,12 +665,13 @@ function startGame(game, options = {}) {
     }
   });
   generateResources(game, spawns);
+  generateTreasures(game, spawns);
   game.phase = 'playing';
   for (const p of players) {
     const partner = alliancePartner(game, p);
     if (partner && p.id < partner.id && !game.friendly) addEvent(game, 0, `🤝 ${p.name} und ${partner.name} sind verbündet – gemeinsame Sicht, kein Friendly Fire, gemeinsamer Sieg!`, 0);
   }
-  if (game.friendly) addEvent(game, 0, '🤝 Freundlicher Modus: Alle bauen zusammen, es gibt keinen Beschuss und kein PvP. Die Runde endet nur über den Host.');
+  if (game.friendly) addEvent(game, 0, '🤝 Freundlicher Modus: gemeinsamer Bau mit Nebel, zunächst ohne PvP. Per einstimmiger Abstimmung könnt ihr Nebel aufheben oder in den Angriffsmodus wechseln.');
   addEvent(game, 0, game.solo ? '▶ Solo-Test gestartet. Der Host kann die Partie jederzeit beenden oder neu starten.' : `▶ Das Spiel hat begonnen – ${n} Spieler. Viel Spaß!`);
   return null;
 }
@@ -571,6 +686,12 @@ function resetToLobby(game) {
   game.units.clear();
   game.buildings.clear();
   game.resources.clear();
+  game.treasures.clear();
+  game.treasureRespawns = [];
+  game.treasureHistory = [];
+  game.attackMode = !game.friendly;
+  game.fogLifted = false;
+  game.modeVote = null;
   game.phase = 'lobby';
   game.winner = null;
   game.endReason = null;
@@ -615,6 +736,7 @@ function createUnit(game, owner, type, x, y) {
     state: 0,
     armorLevel: 0,
     damageLevel: 0,
+    shieldLevel: 0,
     retargetIn: rand(game) * 0.5,
     hidden: !!def.stealth,
     lastHarvestFxTick: -1000,
@@ -751,6 +873,40 @@ function formationPositions(n, x, y, formation, dirX, dirY) {
   return out;
 }
 
+function formationRole(game, u) {
+  const def = game.config.unitTypes[u.type];
+  if (def.projectile && def.attackRange >= 100) return 'rear';
+  if (def.frontline || ['swordsman', 'spearman', 'cavalry'].includes(u.type)) return 'front';
+  return 'middle';
+}
+
+function tacticalFormationPositions(game, units, x, y, dirX, dirY) {
+  const roles = units.map((u) => formationRole(game, u));
+  if (!roles.includes('front') || !roles.includes('rear')) return null;
+  const length = Math.hypot(dirX, dirY) || 1;
+  const forwardX = dirX / length;
+  const forwardY = dirY / length;
+  const rightX = -forwardY;
+  const rightY = forwardX;
+  const positions = new Array(units.length);
+  for (const role of ['front', 'middle', 'rear']) {
+    const indices = roles.map((value, index) => value === role ? index : -1).filter((index) => index >= 0);
+    const depth = role === 'front' ? 38 : role === 'rear' ? -46 : 0;
+    indices.forEach((unitIndex, i) => {
+      const row = Math.floor(i / 6);
+      const column = i % 6;
+      const rowCount = Math.min(6, indices.length - row * 6);
+      const lateral = (column - (rowCount - 1) / 2) * 26;
+      const forward = depth - row * 26;
+      positions[unitIndex] = {
+        x: x + rightX * lateral + forwardX * forward,
+        y: y + rightY * lateral + forwardY * forward,
+      };
+    });
+  }
+  return positions;
+}
+
 function cmdMove(game, p, c) {
   const units = ownedUnits(game, p, c.ids);
   if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
@@ -759,14 +915,16 @@ function cmdMove(game, p, c) {
   const formation = c.formation === 'line' || c.formation === 'block' ? c.formation : null;
   let dirX = Number(c.dirX) || 0;
   let dirY = Number(c.dirY) || 0;
-  if (formation && dirX === 0 && dirY === 0) {
+  if (dirX === 0 && dirY === 0) {
     const centerX = units.reduce((sum, u) => sum + u.x, 0) / units.length;
     const centerY = units.reduce((sum, u) => sum + u.y, 0) / units.length;
     dirX = x - centerX;
     dirY = y - centerY;
     if (dirX === 0 && dirY === 0) dirY = 1;
   }
-  const positions = formationPositions(units.length, x, y, formation, dirX, dirY);
+  const positions = formation
+    ? formationPositions(units.length, x, y, formation, dirX, dirY)
+    : tacticalFormationPositions(game, units, x, y, dirX, dirY) || formationPositions(units.length, x, y, null, dirX, dirY);
   for (const position of positions) {
     position.x = clamp(position.x, 20, game.mapSize - 20);
     position.y = clamp(position.y, 20, game.mapSize - 20);
@@ -791,15 +949,38 @@ function cmdStop(game, p, c) {
 }
 
 function cmdAttack(game, p, c) {
-  if (game.friendly) return 'Im freundlichen Modus gibt es keine Angriffe.';
+  if (isFriendlyMode(game)) return 'Im freundlichen Modus gibt es keine Angriffe.';
   const units = ownedUnits(game, p, c.ids);
   if (units.length === 0) return 'Keine eigenen Einheiten ausgewählt.';
   const target = game.units.get(c.targetId) || game.buildings.get(c.targetId);
   if (!target || target.hp <= 0) return 'Ziel nicht gefunden.';
   if (isFriendly(game, p.id, target.owner)) return 'Das ist ein eigenes oder verbündetes Ziel.';
   if (!canSeeEntity(game, p, target)) return 'Das Ziel liegt außerhalb deines Sichtbereichs oder ist getarnt.';
+  const centerX = units.reduce((sum, u) => sum + u.x, 0) / units.length;
+  const centerY = units.reduce((sum, u) => sum + u.y, 0) / units.length;
+  const awayDistance = Math.hypot(centerX - target.x, centerY - target.y);
+  const awayLength = awayDistance || 1;
+  const awayX = units.length > 1 && awayDistance > 0 ? (centerX - target.x) / awayLength : 0;
+  const awayY = units.length > 1 ? (awayDistance > 0 ? (centerY - target.y) / awayLength : -1) : 0;
+  const rightX = -awayY;
+  const rightY = awayX;
+  const targetRadius = target.radius || Math.max(target.w || 0, target.h || 0) / 2;
+  const roleTotals = { front: 0, middle: 0, rear: 0 };
+  const roleSeen = { front: 0, middle: 0, rear: 0 };
+  for (const u of units) roleTotals[formationRole(game, u)]++;
   for (const u of units) {
-    u.order = { type: 'attack', targetId: target.id, auto: false };
+    const order = { type: 'attack', targetId: target.id, auto: false };
+    if (units.length > 1) {
+      const role = formationRole(game, u);
+      const index = roleSeen[role]++;
+      const lateral = (index - (roleTotals[role] - 1) / 2) * 24;
+      const def = game.config.unitTypes[u.type];
+      const distance = Math.max(0, (def.attackRange + targetRadius + u.radius) * 0.82);
+      order.formationOffsetX = awayX * distance + rightX * lateral;
+      order.formationOffsetY = awayY * distance + rightY * lateral;
+      order.formationMove = role === 'rear';
+    }
+    u.order = order;
     u.buildQueue = [];
     planRoute(game, u);
   }
@@ -807,7 +988,7 @@ function cmdAttack(game, p, c) {
 }
 
 function cmdBombard(game, p, c) {
-  if (game.friendly) return 'Im freundlichen Modus gibt es keinen Beschuss.';
+  if (isFriendlyMode(game)) return 'Im freundlichen Modus gibt es keinen Beschuss.';
   const units = ownedUnits(game, p, c.ids).filter((u) => u.type === 'catapult');
   if (units.length === 0) return 'Wähle zuerst ein Katapult aus.';
   const x = clamp(Number(c.x) || 0, 20, game.mapSize - 20);
@@ -936,7 +1117,7 @@ function cmdBuild(game, p, c) {
   if (posErr) return posErr;
   payCost(p, def.cost);
   const site = createBuilding(game, p.id, type, x, y, false, gridSize);
-  if (type !== 'wall') addEvent(game, 0, `🔨 ${p.name} baut: ${def.name}.`, p.id);
+  if (type !== 'wall' && !def.connector) addEvent(game, 0, `🔨 ${p.name} baut: ${def.name}.`, p.id);
   for (const u of builders) {
     enqueueBuild(u, site.id);
     planRoute(game, u);
@@ -947,7 +1128,7 @@ function cmdBuild(game, p, c) {
 function cmdBuildMany(game, p, c) {
   const type = c.buildingType;
   const def = game.config.buildingTypes[type];
-  if (!def || (type !== 'wall' && type !== 'road')) return 'Nur Mauern und Wege können als Strecke gebaut werden.';
+  if (!def || (type !== 'wall' && type !== 'road' && !def.connector)) return 'Nur Mauern, Wege und Verbinder können als Strecke gebaut werden.';
   if (def.stage && p.stage < def.stage) return `${def.name} erfordert Stufe ${def.stage}.`;
   const builders = ownedUnits(game, p, c.ids).filter((u) => u.type === 'villager');
   if (builders.length === 0) return 'Wähle zuerst Dorfbewohner zum Bauen aus.';
@@ -1162,25 +1343,29 @@ function cmdUpgradeBuilding(game, p, c) {
 function unitUpgradeCost(game, u, track, nextLevel) {
   const def = game.config.unitTypes[u.type];
   const config = game.config.unitUpgrades;
-  return Math.round((def.upgradeCost || 20) * config.costSteps[nextLevel - 1] * config[track].costMultiplier);
+  const trackDef = config[track];
+  if (trackDef.cost != null) return trackDef.cost;
+  return Math.round((def.upgradeCost || 20) * config.costSteps[nextLevel - 1] * trackDef.costMultiplier);
 }
 
 function cmdUnitUpgrade(game, p, c) {
   const track = c.track;
   const trackDef = game.config.unitUpgrades[track];
   if (!trackDef) return 'Unbekannte Einzelaufrüstung.';
-  const units = ownedUnits(game, p, c.ids).filter((u) => u.type !== 'villager');
+  let units = ownedUnits(game, p, c.ids).filter((u) => u.type !== 'villager');
   if (units.length === 0) return 'Wähle zuerst Kampfeinheiten aus.';
-  const levelKey = track === 'armor' ? 'armorLevel' : 'damageLevel';
-  const maxLevel = game.config.unitUpgrades.maxLevel;
-  const candidates = units.filter((u) => u[levelKey] < maxLevel);
+  if (trackDef.unitTypes) units = units.filter((u) => trackDef.unitTypes.includes(u.type));
+  if (units.length === 0) return `${trackDef.name} können diese Einheiten nicht kaufen.`;
+  const levelKey = track === 'armor' ? 'armorLevel' : track === 'damage' ? 'damageLevel' : 'shieldLevel';
+  const maxLevel = trackDef.maxLevel || game.config.unitUpgrades.maxLevel;
+  const candidates = units.filter((u) => (u[levelKey] || 0) < maxLevel);
   if (candidates.length === 0) return 'Alle ausgewählten Einheiten haben bereits die maximale Stufe.';
   const eligible = [];
   let requiredStage = Infinity;
   let total = 0;
   for (const u of candidates) {
-    const nextLevel = u[levelKey] + 1;
-    const stage = game.config.unitUpgrades.levelStages[nextLevel - 1];
+    const nextLevel = (u[levelKey] || 0) + 1;
+    const stage = trackDef.stage || game.config.unitUpgrades.levelStages[nextLevel - 1];
     if (p.stage < stage) {
       requiredStage = Math.min(requiredStage, stage);
       continue;
@@ -1197,7 +1382,7 @@ function cmdUnitUpgrade(game, p, c) {
     item.u[levelKey] = item.nextLevel;
     if (track === 'armor') refreshUnitHp(game, item.u, true);
   }
-  addEvent(game, 0, `${track === 'armor' ? '🛡️' : '⚔️'} ${p.name} rüstet ${eligible.length} Einheiten auf: ${trackDef.name}.`, p.id);
+  addEvent(game, 0, `${track === 'damage' ? '⚔️' : '🛡️'} ${p.name} rüstet ${eligible.length} Einheiten auf: ${trackDef.name}.`, p.id);
   return null;
 }
 
@@ -1253,6 +1438,9 @@ function handleCommand(game, playerId, c) {
       return cmdBombard(game, p, c);
     case 'gather':
       return cmdGather(game, p, c);
+    case 'collectTreasure':
+    case 'treasure':
+      return cmdCollectTreasure(game, p, c);
     case 'build':
       return cmdBuild(game, p, c);
     case 'buildMany':
@@ -1275,6 +1463,12 @@ function handleCommand(game, playerId, c) {
       return cmdUpgradeBuilding(game, p, c);
     case 'unitUpgrade':
       return cmdUnitUpgrade(game, p, c);
+    case 'modeVote':
+    case 'voteMode':
+      return cmdModeVote(game, p, c);
+    case 'gatePolicy':
+    case 'setGatePolicy':
+      return cmdGatePolicy(game, p, c);
     case 'specialize':
       return cmdSpecialize(game, p, c);
     case 'advance':
@@ -1422,7 +1616,11 @@ function findNearestDropOff(game, u) {
 }
 
 function damageTarget(game, target, dmg) {
-  if (game.friendly) return;
+  if (isFriendlyMode(game)) return;
+  if (game.units.has(target.id) && target.shieldLevel > 0) {
+    const shield = game.config.unitUpgrades.shield;
+    dmg *= 1 - (shield ? shield.damageReduction : 0) * Math.min(1, target.shieldLevel);
+  }
   target.hp -= dmg;
   if (dmg > 0 && game.units.has(target.id)) target.lastDamagedTick = game.tick;
   const b = game.buildings.get(target.id);
@@ -1508,9 +1706,19 @@ function updateAttackOrder(game, u, dt, def) {
       return;
     }
   }
+  const hasFormation = Number.isFinite(order.formationOffsetX) && Number.isFinite(order.formationOffsetY);
+  const destinationX = hasFormation ? target.x + order.formationOffsetX : target.x;
+  const destinationY = hasFormation ? target.y + order.formationOffsetY : target.y;
+  const formationDistance = Math.hypot(destinationX - u.x, destinationY - u.y);
+  if (hasFormation) order.formationTime = (order.formationTime || 0) + dt;
+  if (hasFormation && order.formationMove && formationDistance > 4 && (dist > range || order.formationTime <= 1.5)) {
+    u.state = 1;
+    moveToward(game, u, destinationX, destinationY, dt, 3);
+    return;
+  }
   if (dist > range) {
     u.state = 1;
-    moveToward(game, u, target.x, target.y, dt, range * 0.9);
+    moveToward(game, u, destinationX, destinationY, dt, hasFormation ? 3 : range * 0.9);
   } else {
     u.state = 3;
     if (u.cooldown <= 0) {
@@ -1951,12 +2159,14 @@ function planRoute(game, u) {
   } else if (o.type === 'attack') {
     const target = game.units.get(o.targetId) || game.buildings.get(o.targetId);
     if (!target) return;
-    tx = target.x;
-    ty = target.y;
+    const hasFormation = Number.isFinite(o.formationOffsetX) && Number.isFinite(o.formationOffsetY);
+    tx = target.x + (hasFormation ? o.formationOffsetX : 0);
+    ty = target.y + (hasFormation ? o.formationOffsetY : 0);
     targetBuildingId = game.buildings.has(target.id) ? target.id : null;
     const def = game.config.unitTypes[u.type];
     const targetRadius = target.radius || Math.max(target.w, target.h) / 2;
-    if (Math.hypot(tx - u.x, ty - u.y) <= def.attackRange + targetRadius + u.radius) return;
+    if (Math.hypot(target.x - u.x, target.y - u.y) <= def.attackRange + targetRadius + u.radius &&
+      (!o.formationMove || Math.hypot(tx - u.x, ty - u.y) <= 4)) return;
   } else if (o.type === 'gather') {
     if (o.phase === 'gather') return;
     if (o.phase === 'back') {
@@ -1996,7 +2206,7 @@ function planRoute(game, u) {
     if (b.complete && b.type === 'road' && b.hp > 0 && isFriendly(game, u.owner, b.owner) &&
       b.x >= Math.min(u.x, tx) - roadSearchMargin && b.x <= Math.max(u.x, tx) + roadSearchMargin &&
       b.y >= Math.min(u.y, ty) - roadSearchMargin && b.y <= Math.max(u.y, ty) + roadSearchMargin) hasRoad = true;
-    if (!b.complete || bdef.walkable || (b.type === 'gate' && isFriendly(game, u.owner, b.owner))) continue;
+    if (!b.complete || bdef.walkable || (b.type === 'gate' && gatePassable(game, u.owner, b.owner))) continue;
     const rect = existingBuildingRect(b, margin);
     obstacles.push(rect);
     if (b.id !== targetBuildingId && !blocked && segmentHitsRect(u.x, u.y, tx, ty, rect)) blocked = true;
@@ -2091,7 +2301,7 @@ function updateBuildOrder(game, u, dt, def) {
     if (bdef.foodField) createFieldResource(game, site);
     addFx(game, 3, site.x, site.y, site.x, site.y);
     const owner = game.players.get(site.owner);
-    if (site.type !== 'wall' && site.type !== 'gate') addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
+    if (site.type !== 'wall' && site.type !== 'gate' && !bdef.connector) addEvent(game, 0, `✅ ${owner ? owner.name + 's' : 'Die'} ${bdef.name} ist fertig!`, site.owner);
     advanceBuildQueue(game, u);
   }
 }
@@ -2223,7 +2433,7 @@ function resolveCollisions(game) {
   }
   for (const u of units) {
     for (const b of buildings) {
-      if (b.type === 'gate' && isFriendly(game, u.owner, b.owner)) continue;
+      if (b.type === 'gate' && gatePassable(game, u.owner, b.owner)) continue;
       pushOutOfRect(u, b);
     }
     for (const r of game.resources.values()) {
@@ -2314,6 +2524,84 @@ function updateWellHealing(game, dt) {
   }
 }
 
+function updateTreasures(game) {
+  if (!game.treasures) return;
+  const discoverRadius = game.config.treasureDiscoverRadius || 60;
+  const units = [...game.units.values()].filter((u) => u.hp > 0);
+  for (const treasure of game.treasures.values()) {
+    if (!treasure.foundBy) treasure.foundBy = [];
+    for (const p of game.players.values()) {
+      if (!p.alive || treasure.foundBy.includes(p.id)) continue;
+      const found = units.some((u) => u.owner && isFriendly(game, p.id, u.owner) && dist2(u.x, u.y, treasure.x, treasure.y) <= discoverRadius * discoverRadius);
+      if (!found) continue;
+      treasure.foundBy.push(p.id);
+      addEvent(game, 3, `💎 ${p.name} hat einen ${treasure.kind === 'decoration' ? 'Deko-' : ''}Schatz entdeckt! Mit einer Einheit in der Nähe rechtsklicken, um ihn zu heben.`, p.id);
+      addFx(game, 3, treasure.x, treasure.y, treasure.x, treasure.y);
+    }
+  }
+  if (!game.treasureRespawns) game.treasureRespawns = [];
+  for (let i = game.treasureRespawns.length - 1; i >= 0; i--) {
+    const item = game.treasureRespawns[i];
+    if (item.dueTick > game.tick) continue;
+    const treasure = respawnTreasure(game, 'resource');
+    if (treasure) game.treasureRespawns.splice(i, 1);
+    else item.dueTick = game.tick + 100;
+  }
+}
+
+function placeTreasureDecoration(game, p, treasure) {
+  for (let ring = 0; ring <= 5; ring++) {
+    for (let dx = -ring; dx <= ring; dx++) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        if (ring > 0 && Math.abs(dx) !== ring && Math.abs(dy) !== ring) continue;
+        const x = snapGridCoordinate(treasure.x + dx * GRID_CELL_SIZE, 1);
+        const y = snapGridCoordinate(treasure.y + dy * GRID_CELL_SIZE, 1);
+        if (validatePlacement(game, 'flowerArch', x, y, { gridCells: true })) continue;
+        return createBuilding(game, p.id, 'flowerArch', x, y, true, 1);
+      }
+    }
+  }
+  return null;
+}
+
+function cmdCollectTreasure(game, p, c) {
+  if (game.phase !== 'playing') return 'Das Spiel läuft nicht.';
+  const treasure = game.treasures && game.treasures.get(c.treasureId);
+  if (!treasure) return 'Schatz nicht gefunden.';
+  if (!treasure.foundBy || !treasure.foundBy.includes(p.id)) return 'Diesen Schatz hast du noch nicht entdeckt.';
+  const radius = (game.config.treasureDiscoverRadius || 60) + 15;
+  const unit = ownedUnits(game, p, c.ids).find((u) => dist2(u.x, u.y, treasure.x, treasure.y) <= radius * radius);
+  if (!unit) return 'Bringe eine ausgewählte eigene Einheit näher an den Schatz.';
+  game.treasures.delete(treasure.id);
+  if (!game.treasureHistory) game.treasureHistory = [];
+  game.treasureHistory.push({ id: treasure.id, kind: treasure.kind, x: treasure.x, y: treasure.y, by: p.id, tick: game.tick });
+  addFx(game, 3, treasure.x, treasure.y, treasure.x, treasure.y);
+  if (treasure.kind === 'decoration') {
+    const decoration = placeTreasureDecoration(game, p, treasure);
+    if (decoration) addEvent(game, 3, `🌸 ${p.name} hebt einen einmaligen Deko-Schatz: Ein Blumenbogen wurde aufgebaut!`, p.id);
+    else {
+      p.wood += 40;
+      addEvent(game, 3, `🌸 ${p.name} hebt einen einmaligen Deko-Schatz. Für den Blumenbogen war kein Platz frei, daher gibt es 40 Holz.`, p.id);
+    }
+    return null;
+  }
+  const rewards = [
+    { resource: 'wood', amount: 120, icon: '🪵' },
+    { resource: 'food', amount: 120, icon: '🍎' },
+    { resource: 'gold', amount: 80, icon: '🪙' },
+    { resource: 'stone', amount: 80, icon: '🪨' },
+    { resource: 'iron', amount: 30, icon: '⚙️' },
+  ];
+  const reward = rewards[Math.floor(rand(game) * rewards.length)];
+  p[reward.resource] = (p[reward.resource] || 0) + reward.amount;
+  if (!game.treasureRespawns) game.treasureRespawns = [];
+  const seconds = game.config.treasureRespawnSeconds != null ? game.config.treasureRespawnSeconds : 600;
+  const ticks = Math.max(1, Math.ceil(seconds * 1000 / (game.config.tickMs || 100)));
+  game.treasureRespawns.push({ dueTick: game.tick + ticks, kind: 'resource' });
+  addEvent(game, 3, `${reward.icon} ${p.name} hebt einen Schatz: +${reward.amount} ${{ wood: 'Holz', food: 'Nahrung', gold: 'Gold', stone: 'Stein', iron: 'Eisen' }[reward.resource]}! Ein neuer Schatz erscheint später.`, p.id);
+  return null;
+}
+
 function tick(game, dt) {
   game.tick++;
   game.fx = [];
@@ -2347,6 +2635,7 @@ function tick(game, dt) {
     updateUnit(game, u, dt);
   }
   resolveCollisions(game);
+  updateTreasures(game);
   updateWellHealing(game, dt);
   for (const u of game.units.values()) {
     const def = game.config.unitTypes[u.type];
@@ -2361,7 +2650,14 @@ function tick(game, dt) {
 
 function buildSnapshot(game, viewerId) {
   const viewer = viewerId == null ? null : game.players.get(viewerId);
-  const fog = viewer && viewer.alive && !game.friendly && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
+  const fog = viewer && viewer.alive && !isFogLifted(game) && game.phase === 'playing' && game.config.fogEnabled !== false ? computeFog(game, viewer) : null;
+  const modeVote = game.modeVote ? {
+    action: game.modeVote.action,
+    initiator: game.modeVote.initiator,
+    yes: Object.keys(game.modeVote.votes).filter((id) => game.modeVote.votes[id]).map(Number),
+    no: Object.keys(game.modeVote.votes).filter((id) => !game.modeVote.votes[id]).map(Number),
+    required: modeVoteVoters(game),
+  } : null;
   const visibleToViewer = (entity) => {
     if (!viewer || !viewer.alive) return true;
     if (isHiddenFrom(game, viewer.id, entity)) return false;
@@ -2372,7 +2668,11 @@ function buildSnapshot(game, viewerId) {
     tick: game.tick,
     phase: game.phase,
     solo: !!game.solo,
-    friendly: !!game.friendly,
+    friendly: isFriendlyMode(game),
+    friendlyMode: !!game.friendly,
+    attackMode: !!game.attackMode,
+    fogLifted: isFogLifted(game),
+    modeVote,
     mapSize: game.mapSize,
     winner: game.winner,
     endReason: game.endReason || null,
@@ -2402,6 +2702,7 @@ function buildSnapshot(game, viewerId) {
         unitCap: maxUnitsForPlayer(game, p),
         alive: p.alive,
         connected: p.connected,
+        gatePolicy: p.gatePolicy || 'auto',
         upgrades: p.upgrades || {},
       };
     }),
@@ -2419,6 +2720,7 @@ function buildSnapshot(game, viewerId) {
       u.armorLevel || 0,
       u.damageLevel || 0,
       u.hidden ? 1 : 0,
+      u.shieldLevel || 0,
     ]),
     bombards: [...game.units.values()]
       .filter(visibleToViewer)
@@ -2447,6 +2749,12 @@ function buildSnapshot(game, viewerId) {
       Math.ceil(r.amount),
       r.maxAmount,
     ]),
+    treasures: [...(game.treasures || new Map()).values()]
+      .filter((treasure) => {
+        const foundBy = treasure.foundBy || [];
+        return viewer && viewer.alive ? foundBy.includes(viewer.id) : foundBy.length > 0;
+      })
+      .map((treasure) => [treasure.id, treasure.kind === 'decoration' ? 1 : 0, treasure.x, treasure.y]),
     fx: game.fx.filter((f) => !fog || fogAt(fog, f[2], f[3]) === 2 || fogAt(fog, f[4], f[5]) === 2),
     events: game.events,
     fog: fog ? { cell: fog.cell, cols: fog.cols, rows: fog.rows, data: Array.from(fog.data) } : null,
@@ -2468,4 +2776,6 @@ module.exports = {
   handleCommand,
   tick,
   buildSnapshot,
+  gatePassable,
+  damageTarget,
 };

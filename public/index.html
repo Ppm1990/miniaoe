@@ -160,13 +160,15 @@
 const UNIT_DEFS = {
   0: { key: 'villager', name: 'Dorfbewohner', radius: 8, maxHp: 50, cost: { food: 50 }, upgradeCost: 0 },
   1: { key: 'swordsman', name: 'Schwertkämpfer', radius: 9, maxHp: 90, cost: { food: 50, gold: 25 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Bessere Klingen' },
-  2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 40, wood: 35 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Bessere Spitzen' },
+  2: { key: 'archer', name: 'Bogenschütze', radius: 8, maxHp: 60, cost: { food: 55, wood: 45 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Bessere Spitzen' },
   3: { key: 'cavalry', name: 'Reiter', radius: 10, maxHp: 120, cost: { food: 60, gold: 40 }, upgradeCost: 30, armorName: 'Pferdepanzer', damageName: 'Schwere Lanzen' },
   4: { key: 'catapult', name: 'Katapult', radius: 12, maxHp: 150, splashRadius: 55, stage: 3, cost: { wood: 80, stone: 60, gold: 50, iron: 30 }, upgradeCost: 45, armorName: 'Panzerung', damageName: 'Feuerbälle' },
   5: { key: 'ram', name: 'Rammbock', radius: 13, maxHp: 220, stage: 4, cost: { wood: 100, stone: 40, gold: 40, iron: 60 }, upgradeCost: 45, armorName: 'Panzerplatten', damageName: 'Verstärkte Ramme' },
   6: { key: 'horseArcher', name: 'Berittener Bogenschütze', radius: 10, maxHp: 90, stage: 2, cost: { food: 70, wood: 50, gold: 60 }, upgradeCost: 30, armorName: 'Pferdepanzer', damageName: 'Bessere Spitzen', hint: 'Schneller Fernkampf zu Pferd' },
   7: { key: 'spearman', name: 'Lanzenträger', radius: 9, maxHp: 80, cost: { food: 50, wood: 40 }, upgradeCost: 20, armorName: 'Rüstung', damageName: 'Geschärfte Lanzen', hint: 'Bonusschaden gegen Reiter und berittene Bogenschützen' },
   8: { key: 'ninja', name: 'Ninja', radius: 8, maxHp: 70, stage: 3, cost: { food: 60, gold: 50 }, upgradeCost: 25, armorName: 'Schattenkleid', damageName: 'Schärfere Klingen', deploy: true, stealth: true, hint: 'Nach der Ausbildung frei auf einem sichtbaren, freien Punkt platzieren. Im Stillstand für Gegner unsichtbar.' },
+  9: { key: 'twohanded', name: 'Zweihänder', radius: 10, maxHp: 125, stage: 3, cost: { food: 80, wood: 20, gold: 50 }, upgradeCost: 30, armorName: 'Rüstung', damageName: 'Schwere Klingen', hint: 'Starker Nahkämpfer mit großem Zweihänder' },
+  10: { key: 'knight', name: 'Ritter', radius: 11, maxHp: 170, stage: 3, cost: { food: 100, gold: 90 }, upgradeCost: 40, armorName: 'Pferdepanzer', damageName: 'Schwere Lanzen', hint: 'Schwer gepanzerter Nahkämpfer zu Pferd' },
 };
 const BUILDING_DEFS = {
   0: { key: 'base', name: 'Basis', w: 90, h: 90, maxHp: 1500, dropOff: true },
@@ -177,22 +179,25 @@ const BUILDING_DEFS = {
   5: { key: 'gate', name: 'Tor', w: 40, h: 40, maxHp: 500, stage: 3, cost: { stone: 15, wood: 10 } },
   6: { key: 'silo', name: 'Silo', w: 60, h: 60, maxHp: 500, stage: 2, dropOff: true, cost: { wood: 120, stone: 40 } },
   7: { key: 'tower', name: 'Turm', w: 50, h: 50, maxHp: 650, stage: 2, cost: { wood: 100, stone: 80 }, attackRange: 190, attackDamage: 8 },
-  8: { key: 'field', name: 'Feld', w: 70, h: 50, maxHp: 200, cost: { wood: 30 }, walkable: true, foodField: true },
+  8: { key: 'field', name: 'Feld', w: 70, h: 50, maxHp: 200, cost: { wood: 30 }, repeatBuild: true, walkable: true, foodField: true },
   9: { key: 'windmill', name: 'Windmühle', w: 60, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 40 }, dropOff: true, dropOffResources: ['food'], fieldRange: 420, fieldBonus: 0.5, menuStatus: '🌾 +50 % Feld-Ernte · 📦 Nahrungs-Abgabe', hint: 'Verstärkt Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an.' },
   10: { key: 'house', name: 'Haus', w: 60, h: 50, maxHp: 400, cost: { wood: 40 }, unitCapBonus: 5 },
   11: { key: 'road', name: 'Weg', w: 40, h: 40, maxHp: 100, cost: { stone: 1 }, walkable: true, speedMultiplier: 1.75, menuStatus: '+75 % Tempo · ziehen baut Strecke', hint: 'Wege beschleunigen eigene und verbündete Einheiten um 75 %. Die Routenberechnung wählt automatisch den schnelleren Weg oder Grasweg. Ziehen baut eine ganze Strecke. Optik: Erde in Stufe 1, Schotter in Stufe 2, Pflaster ab Stufe 3.' },
-  12: { key: 'well', name: 'Brunnen', w: 50, h: 50, maxHp: 300, cost: { wood: 40, stone: 40 }, auraRange: 420, healPerSecond: 2, menuStatus: 'LP-Regeneration im Umkreis 420', hint: 'Eigene Einheiten im Umkreis von 420 regenerieren 2 LP pro Sekunde, aber erst 5 Sekunden nach dem letzten Schaden.' },
-  13: { key: 'apiary', name: 'Bienenstock', w: 35, h: 35, maxHp: 150, cost: { wood: 40 }, passiveResource: 'food', passiveRate: 0.1, menuStatus: '+6 Nahrung pro Minute', hint: 'Der fertige Bienenstock erzeugt automatisch 6 Nahrung pro Minute.' },
+  12: { key: 'well', name: 'Brunnen', w: 50, h: 50, maxHp: 300, cost: { wood: 40, stone: 40 }, repeatBuild: true, auraRange: 420, healPerSecond: 2, menuStatus: 'LP-Regeneration im Umkreis 420', hint: 'Eigene Einheiten im Umkreis von 420 regenerieren 2 LP pro Sekunde, aber erst 5 Sekunden nach dem letzten Schaden.' },
+  13: { key: 'apiary', name: 'Bienenstock', w: 35, h: 35, maxHp: 150, cost: { wood: 40 }, repeatBuild: true, passiveResource: 'food', passiveRate: 0.1, menuStatus: '+6 Nahrung pro Minute', hint: 'Der fertige Bienenstock erzeugt automatisch 6 Nahrung pro Minute.' },
   14: { key: 'watchtower', name: 'Aussichtsturm', w: 45, h: 45, maxHp: 400, stage: 2, cost: { wood: 80, stone: 40 }, sightRange: 520, menuStatus: '520 Sicht · kein Angriff', hint: 'Der Aussichtsturm deckt 520 Sicht auf, greift aber nicht an.' },
   15: { key: 'plaza', name: 'Dorfplatz', w: 80, h: 80, maxHp: 500, stage: 2, cost: { wood: 100, stone: 60 }, auraRange: 420, workMultiplier: 1.25, menuStatus: '+25 % Arbeitstempo im Umkreis 420', hint: 'Dorfbewohner im Umkreis von 420 sammeln, bauen und reparieren 25 % schneller. Mehrere Dorfplätze stapeln nicht.' },
   16: { key: 'smithy', name: 'Schmiede', w: 65, h: 60, maxHp: 500, stage: 2, cost: { wood: 120, stone: 80 }, auraRange: 420, repairSpeedMultiplier: 1.5, repairCostMultiplier: 0.8, menuStatus: 'Reparatur +50 % Tempo, −20 % Kosten', hint: 'Reparaturen im Umkreis von 420 sind 50 % schneller und kosten 20 % weniger.' },
   17: { key: 'sawmill', name: 'Sägewerk', w: 70, h: 60, maxHp: 450, stage: 2, cost: { wood: 100, stone: 40 }, dropOff: true, dropOffResources: ['wood'], gatherResources: ['wood'], gatherBonus: 0.5, auraRange: 420, menuStatus: 'Holz-Abgabe · +50 % Holz im Umkreis 420', hint: 'Nimmt Holz als Ablage an und steigert die Holzernte im Umkreis von 420 um 50 %. Mehrere Sägewerke stapeln nicht.' },
   18: { key: 'mine', name: 'Mine', w: 70, h: 60, maxHp: 600, stage: 2, cost: { wood: 100, stone: 80 }, dropOff: true, dropOffResources: ['stone', 'iron'], gatherResources: ['stone', 'iron'], gatherBonus: 0.5, auraRange: 420, menuStatus: 'Stein/Eisen-Abgabe · +50 % im Umkreis 420', hint: 'Nimmt Stein und Eisen als Ablage an und steigert deren Abbau im Umkreis von 420 um 50 %.' },
   19: { key: 'monument', name: 'Denkmal', w: 80, h: 80, maxHp: 1000, stage: 3, cost: { wood: 200, stone: 200, gold: 100 }, unitCapBonus: 10, unique: true, menuStatus: 'Dauerhaft +10 Einheitenlimit', hint: 'Solange das Denkmal steht, gibt es dauerhaft +10 Einheitenlimit. Pro Spieler ist nur ein Denkmal erlaubt.' },
-  20: { key: 'pasture', name: 'Schafweide', w: 90, h: 70, maxHp: 350, stage: 2, cost: { wood: 80 }, passiveResource: 'food', passiveRate: 0.25, menuStatus: '+15 Nahrung pro Minute', hint: 'Die fertige Schafweide erzeugt automatisch 15 Nahrung pro Minute – ohne Tierjagd oder Mikro.' },
-  21: { key: 'vegetablebed', name: 'Gemüsebeet', w: 40, h: 40, maxHp: 120, cost: { wood: 20, food: 10 }, passiveResource: 'food', passiveRate: 4 / 60, menuStatus: '🥕 +4 Nahrung pro Minute', hint: 'Das fertige Gemüsebeet erzeugt automatisch 4 Nahrung pro Minute. Der Ausbau Kräuterbeet steigert den Ertrag auf 6.' },
-  22: { key: 'flowerbed', name: 'Blumenbeet', w: 40, h: 40, maxHp: 120, cost: { wood: 25, food: 10 }, auraRange: 420, apiaryBonus: 0.1, menuStatus: '🌸 +10 % Bienenstock-Ertrag im Umkreis 420', hint: 'Eigene fertige Bienenstöcke im Umkreis von 420 liefern 10 % mehr Nahrung. Mehrere Blumenbeete stapeln nicht; der Ausbau steigert den Bonus auf 20 %.' },
-  23: { key: 'appletree', name: 'Obstbaum', w: 40, h: 40, maxHp: 160, cost: { wood: 20, food: 20 }, foodField: true, resourceType: 'apples', menuStatus: '🍎 erneuerbare Äpfel', hint: 'Rechtsklick mit Dorfbewohnern auf den fertigen Obstbaum: Sie ernten erneuerbare Äpfel als Nahrung und liefern sie automatisch ab.' },
+  20: { key: 'pasture', name: 'Schafweide', w: 90, h: 70, maxHp: 350, stage: 2, cost: { wood: 80 }, repeatBuild: true, passiveResource: 'food', passiveRate: 0.25, menuStatus: '+15 Nahrung pro Minute', hint: 'Die fertige Schafweide erzeugt automatisch 15 Nahrung pro Minute – ohne Tierjagd oder Mikro.' },
+  21: { key: 'vegetablebed', name: 'Gemüsebeet', w: 40, h: 40, maxHp: 120, cost: { wood: 20, food: 10 }, repeatBuild: true, passiveResource: 'food', passiveRate: 4 / 60, menuStatus: '🥕 +4 Nahrung pro Minute', hint: 'Das fertige Gemüsebeet erzeugt automatisch 4 Nahrung pro Minute. Der Ausbau Kräuterbeet steigert den Ertrag auf 6.' },
+  22: { key: 'flowerbed', name: 'Blumenbeet', w: 40, h: 40, maxHp: 120, cost: { wood: 25, food: 10 }, repeatBuild: true, auraRange: 420, apiaryBonus: 0.1, menuStatus: '🌸 +10 % Bienenstock-Ertrag im Umkreis 420', hint: 'Eigene fertige Bienenstöcke im Umkreis von 420 liefern 10 % mehr Nahrung. Mehrere Blumenbeete stapeln nicht; der Ausbau steigert den Bonus auf 20 %.' },
+  23: { key: 'appletree', name: 'Obstbaum', w: 40, h: 40, maxHp: 160, cost: { wood: 20, food: 20 }, repeatBuild: true, foodField: true, resourceType: 'apples', menuStatus: '🍎 erneuerbare Äpfel', hint: 'Rechtsklick mit Dorfbewohnern auf den fertigen Obstbaum: Sie ernten erneuerbare Äpfel als Nahrung und liefern sie automatisch ab.' },
+  24: { key: 'archeryRange', name: 'Bogenschützenhalle', w: 80, h: 70, maxHp: 750, stage: 2, cost: { wood: 160, stone: 40 }, menuStatus: '🏹 Bogenschützen und berittene Bogenschützen', hint: 'Bildet Bogenschützen und berittene Bogenschützen ab Stufe 2 aus.' },
+  25: { key: 'hedge', name: 'Hecke', w: 40, h: 40, maxHp: 160, cost: { wood: 5 }, connector: true, repeatBuild: true, menuStatus: '🌿 blockiert · verbinden durch Ziehen', hint: 'Mittelalterliche Hecke als blockierender Verbinder. Ziehen baut eine zusammenhängende Reihe.' },
+  26: { key: 'flowerArch', name: 'Blumenbogen', w: 40, h: 40, maxHp: 180, cost: { wood: 15 }, connector: true, repeatBuild: true, walkable: true, menuStatus: '🌸 begehbar · verbinden durch Ziehen', hint: 'Ein begehbarer Blumenbogen als Verbinder. Ziehen baut eine Reihe, Einheiten können hindurchgehen.' },
 };
 const BUILDING_UPGRADE_DEFS = {
   base: { name: 'Schnelle Lehre', description: 'Neue Dorfbewohner sind 10 % schneller fertig.', stage: 2, cost: { food: 150, wood: 100 }, effect: { trainTimeMultiplier: 0.9 } },
@@ -219,11 +224,15 @@ const BUILDING_UPGRADE_DEFS = {
   vegetablebed: { name: 'Kräuterbeet', description: '+6 statt +4 Nahrung pro Minute.', stage: 2, cost: { wood: 30, food: 30 }, effect: { passiveRate: 0.1 } },
   flowerbed: { name: 'Bunte Blumenpracht', description: '+20 % statt +10 % Bienenstock-Ertrag im Umkreis.', stage: 2, cost: { wood: 40, food: 40 }, effect: { apiaryBonus: 0.2 } },
   appletree: { name: 'Reiche Apfelernte', description: '+25 % Apfelernte auf diesem Baum.', stage: 2, cost: { wood: 40, food: 40 }, effect: { harvestMultiplier: 1.25 } },
+  archeryRange: { name: 'Schießstand', description: 'Neue Bogenschützen sind 10 % schneller fertig.', stage: 2, cost: { wood: 100, food: 100 }, effect: { trainTimeMultiplier: 0.9 } },
+  hedge: { name: 'Dichte Hecke', description: 'Diese Hecke erhält 25 % mehr maximale HP.', stage: 1, cost: { wood: 10 }, effect: { hpMultiplier: 1.25 } },
+  flowerArch: { name: 'Blütenpracht', description: 'Dieser Blumenbogen erhält 25 % mehr maximale HP.', stage: 1, cost: { wood: 20, food: 10 }, effect: { hpMultiplier: 1.25 } },
 };
 const BUILDING_GRID_SIZES = {
   base: 3, barracks: 2, wall: 1, stable: 2, workshop: 2, gate: 1, silo: 2, tower: 1,
   field: 2, windmill: 2, house: 2, road: 1, well: 2, apiary: 1, watchtower: 2, plaza: 2,
   smithy: 2, sawmill: 2, mine: 2, monument: 2, pasture: 3, vegetablebed: 1, flowerbed: 1, appletree: 1,
+  archeryRange: 2, hedge: 1, flowerArch: 1,
 };
 const RES_DEFS = {
   0: { key: 'tree', name: 'Baum', radius: 16, lineClear: true },
@@ -236,10 +245,10 @@ const RES_DEFS = {
   7: { key: 'apples', name: 'Äpfel', radius: 18, renewable: true },
 };
 const CARRY_COLORS = ['#8d6e63', '#e53935', '#fdd835', '#9e9e9e', '#b0bec5'];
-const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342', '#5e35b1'];
+const UNIT_COLORS = ['#b0bec5', '#ef5350', '#42a5f5', '#ab47bc', '#ff7043', '#8d6e63', '#26a69a', '#7cb342', '#5e35b1', '#d32f2f', '#ffd54a'];
 const AGE_DEFS = {
-  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Silo, Turm, Windmühle, Aussichtsturm, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, Spielstil und Dorf-Upgrades' },
-  3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Ninjas, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
+  2: { name: 'Gehöft', cost: { food: 250, wood: 200, gold: 120, stone: 80 }, unlocks: 'Stall, Bogenschützenhalle, Silo, Turm, Windmühle, Aussichtsturm, Dorfplatz, Schmiede, Sägewerk, Mine, Schafweide, Spielstil und Dorf-Upgrades' },
+  3: { name: 'Werkstadt', cost: { food: 350, wood: 300, gold: 180, stone: 140, iron: 60 }, unlocks: 'Werkstatt, Katapulte, Ninjas, Zweihänder, Ritter, Denkmal, Mauern, Tore, Kampfausbildung und Einzelaufrüstung II' },
   4: { name: 'Burg', cost: { food: 500, wood: 450, gold: 300, stone: 250, iron: 140 }, unlocks: 'Rammböcke, Motivation, Waffen und verbesserter Spielstil' },
   5: { name: 'Königreich', cost: { food: 700, wood: 600, gold: 450, stone: 350, iron: 220 }, unlocks: 'Einzelaufrüstung III und goldene Rüstungen' },
 };
@@ -283,6 +292,7 @@ const UNIT_UPGRADE_DEFS = {
   costSteps: [1, 2, 4],
   armor: { name: 'Rüstung', icon: '🛡️', hpPerLevel: 0.15, costMultiplier: 1 },
   damage: { name: 'Angriff', icon: '⚔️', damagePerLevel: 0.2, costMultiplier: 1.25 },
+  shield: { name: 'Schild', icon: '🛡️', maxLevel: 1, stage: 1, cost: 30, damageReduction: 0.2, unitTypes: [1, 7] },
 };
 function buildingGridSize(type) {
   const key = typeof type === 'number' ? BUILDING_DEFS[type].key : type;
@@ -365,6 +375,14 @@ let selectedUnits = new Set();
 let selectedBuilding = null;
 let placementMode = null;
 let deployMode = null;
+let recentBuildTypes = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('miniaoe-recent-builds') || '[]');
+    return Array.isArray(saved) ? saved.filter((type) => Number.isInteger(type) && BUILDING_DEFS[type]).slice(0, 8) : [];
+  } catch (e) {
+    return [];
+  }
+})();
 let specializationPromptShown = false;
 let specializationLevelShown = 0;
 let bottombarDrag = null;
@@ -508,7 +526,7 @@ function me() {
 function decodeSnapshot(s) {
   const units = new Map();
   for (const a of s.units) {
-    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8], maxHp: a[9] || UNIT_DEFS[a[2]].maxHp, armorLevel: a[10] || 0, damageLevel: a[11] || 0, hidden: a[12] || 0 });
+    units.set(a[0], { id: a[0], owner: a[1], type: a[2], x: a[3], y: a[4], hp: a[5], carryType: a[6], carryAmt: a[7], state: a[8], maxHp: a[9] || UNIT_DEFS[a[2]].maxHp, armorLevel: a[10] || 0, damageLevel: a[11] || 0, hidden: a[12] || 0, shieldLevel: a[13] || 0 });
   }
   const bombards = new Map();
   for (const a of s.bombards || []) bombards.set(a[0], { id: a[0], x: a[1], y: a[2], radius: a[3] });
@@ -520,10 +538,12 @@ function decodeSnapshot(s) {
   for (const a of s.resources) {
     resources.set(a[0], { id: a[0], type: a[1], x: a[2], y: a[3], amount: a[4], maxAmount: a[5] });
   }
+  const treasures = new Map();
+  for (const a of s.treasures || []) treasures.set(a[0], { id: a[0], kind: a[1] === 1 ? 'decoration' : 'resource', x: a[2], y: a[3] });
   const players = new Map();
   for (const p of s.players) players.set(p.id, p);
   const fog = s.fog ? { cell: s.fog.cell, cols: s.fog.cols, rows: s.fog.rows, data: new Uint8Array(s.fog.data) } : null;
-  return { tick: s.tick, phase: s.phase, solo: !!s.solo, friendly: !!s.friendly, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, bombards, buildings, resources, fog };
+  return { tick: s.tick, phase: s.phase, solo: !!s.solo, friendly: !!s.friendly, friendlyMode: !!s.friendlyMode, attackMode: !!s.attackMode, fogLifted: !!s.fogLifted, modeVote: s.modeVote || null, mapSize: s.mapSize, winner: s.winner, endReason: s.endReason || null, players, units, bombards, buildings, resources, treasures, fog };
 }
 
 function onState(raw) {
@@ -919,7 +939,7 @@ function onLobby(msg) {
     allianceContent = '<p>Im Moment ist kein anderer Spieler für ein Bündnis frei.</p>';
   }
   const allianceHtml = msg.friendly
-    ? '<div class="allianceBox"><h2>🤝 Freundlicher Modus</h2><p><b>Alle Spieler bauen zusammen.</b><br>Gesamte Karte ohne Nebel · kein Beschuss · kein PvP · keine automatische Siegesrunde.<br>Der Host beendet oder startet die Runde neu.</p></div>'
+    ? '<div class="allianceBox"><h2>🤝 Freundlicher Modus</h2><p><b>Alle Spieler bauen zusammen.</b><br>Start mit Nebel · zunächst kein Beschuss/PvP · keine automatische Siegesrunde.<br>Per einstimmiger Abstimmung: Nebel aufheben oder Angriffsmodus wählen.</p></div>'
     : `<div class="allianceBox"><h2>🤝 Bündnis</h2>${allianceContent}</div>`;
   const rows = msg.players
     .map((p) => {
@@ -1066,19 +1086,19 @@ function toggleHelp() {
     <h1>❓ Hilfe</h1>
     <div class="keys">
       <b>Linksklick</b><span>Einheit/Gebäude auswählen · Drag = Rechteck-Auswahl · Shift = hinzufügen</span>
-      <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt</span>
+      <b>Rechtsklick</b><span>Boden = bewegen · Ressource = sammeln · Gegner = angreifen · eigene Baustelle = Bauhilfe · Ausbildungsgebäude = Sammelpunkt · entdeckte Truhe = Schatz heben</span>
       <b>WASD / Pfeile</b><span>Kamera bewegen · Mittelklick-Drag = verschieben · Mausrad = Zoom · Leertaste = zur Basis</span>
       <b>Q/E/R/T/Y/U/I/O/P/K/N</b><span>Buttons unten auslösen · <b>G</b> = alle Gebäude · <b>B</b> = Kaserne · <b>F</b> = Dauerbeschuss · <b>X</b> = Stop · <b>L</b> = Wake Lock</span>
       <b>Strg+1…9</b><span>Kontrollgruppen: Strg+Zahl speichert, Zahl ruft ab. Touch: 💾 und Zahlen in der Gruppen-Leiste.</span>
-      <b>Esc</b><span>Modus abbrechen / Auswahl aufheben</span>
+      <b>Esc</b><span>Baumodus abbrechen / Auswahl aufheben</span>
       <b>Touch</b><span>iPhone/iPad: Tippen = auswählen · ➕ = mehrere Einheiten nacheinander · Finger ziehen = Rechteck · Lange drücken = Befehl · Zwei Finger = Kamera/Zoom · Minimap antippen = Kamera dorthin.</span>
-      <b>🏗️ / G</b><span>Großes Gebäude-Menü mit allen 23 Bauoptionen, Kosten und Stufenfreischaltungen. Auf iPhone und iPad ist dies der einfachste Weg zu jedem Gebäude.</span>
+      <b>🏗️ / G</b><span>Alle 26 Bauoptionen mit Kosten und Stufen. Zuletzt Verwendetes steht vorn. 🔁 kleine Bauten bleiben im Baumodus, bis Esc oder denselben Befehl nochmal antippen.</span>
       <b>👉</b><span>Befehls-Modus für Touch: aktivieren, dann Boden, Ressource, Gegner oder eigene Baustelle antippen. Führt einen Befehl aus.</span>
       <b>➕</b><span>Auswahl-Modus: eigene Einheiten nacheinander antippen und so eine Gruppe zusammenstellen.</span>
       <b>▦</b><span>Verbindliches 40er-Bauraster: immer sichtbar, auch außerhalb des Baumodus. Gebäude, Startbasen, Bäume, Steine, Erze und Wälder sind am Raster ausgerichtet. Es gibt kein freies Platzieren mehr; direkte Nachbarschaft ist erlaubt.</span>
       <b>🎯 / F</b><span>Mit Katapult ausgewählt: Zielpunkt oder Gegner antippen. Der Beschuss feuert dauerhaft im Umkreis ohne Eigenbeschuss.</span>
       <b>⏹ / X</b><span>Stoppt Bewegung, Sammeln, Bauauftrag oder Dauerbeschuss. Die Einheit wartet, bis du einen neuen Befehl gibst.</span>
-      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht mit dir. Im freundlichen Modus ist die gesamte Karte ohne Nebel sichtbar.</span>
+      <b>🌫️</b><span>Nebel: Schwarz ist unerforscht, abgedunkelt wurde erkundet. Gegner und Ressourcen siehst du nur im aktuellen Sichtbereich. Verbündete teilen ihre Sicht. Friendly startet mit Nebel; einstimmig könnt ihr ihn aufheben. Schätze bleiben trotzdem erst ab Nähe sichtbar.</span>
       <b>🔆 / L</b><span>Screen Wake Lock gegen automatisches Abschalten. Ist die API nicht verfügbar, startet ein lokaler Video/Audio-Fallback: 📹 = Video aktiv, 🔈 = Audio aktiv, 📵 = kein Schutz aktiv. Der Fallback funktioniert auch über HTTP, aber iOS-Energiesparmodus kann weiterhin abdunkeln.</span>
       <b>↻ / 🏁</b><span>Nur Host: ↻ startet für alle neu zurück in der Lobby, 🏁 beendet die aktuelle Partie für alle mit einer Meldung.</span>
     </div>
@@ -1086,23 +1106,26 @@ function toggleHelp() {
     <ul>
       <li>📦 <b>Lager ab Stufe 2:</b> Basis und Silo nehmen alles an. Das Sägewerk nimmt Holz, die Mine Stein und Eisen, die Windmühle Nahrung. Dorfbewohner wählen automatisch das nächstgelegene passende Lager.</li>
       <li>🔨 <b>Reparieren:</b> Beschädigtes eigenes Gebäude auswählen und unten „Reparieren“ drücken oder Dorfbewohner per Rechtsklick schicken. Die Schmiede macht Reparaturen im großen Umkreis schneller und günstiger.</li>
-      <li>🛤️ <b>Mauern und Wege ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus. Wege sehen in Stufe 1 wie Erdwege, in Stufe 2 wie Schotter und ab Stufe 3 wie Pflaster aus; Tempo und Routing bleiben gleich.</li>
+      <li>🛤️ <b>Mauern, Wege, Hecken und Blumenbögen ziehen:</b> Nach jeder Strecke direkt die nächste ziehen, ohne neu auszuwählen. Mausrad und Zwei-Finger-Zoom funktionieren auch während des Ziehens. Kleine Bäume und Beerenbüsche werden nach erfolgreicher Prüfung abgeräumt und ihre Rohstoffe gutgeschrieben; dichte Wälder und Gebäude blockieren weiter. <b>Esc</b> beendet den Baumodus. Wege sehen in Stufe 1 wie Erdwege, in Stufe 2 wie Schotter und ab Stufe 3 wie Pflaster aus; Tempo und Routing bleiben gleich.</li>
       <li>▦ <b>Strukturiert bauen:</b> Das 40er-Raster ist immer aktiv und sichtbar. Häuser nutzen 2×2, die Schafweide 3×3, Wege, Mauern, Beete und Bienenstöcke 1×1. Die Vorschau zeigt volle belegte Kästchen; Fertiggrafik, Auswahl, Kollision und Wegfindung verwenden denselben Footprint. Gebäudeböden füllen die Fläche deckend wie Erde, Schotter oder Pflaster – ganz ohne roten oder anderen Außenrahmen.</li>
       <li>⭐ <b>Gebäude ausbauen:</b> Ein fertiges eigenes Gebäude auswählen und unten den goldenen Ausbau kaufen. Jedes Gebäude hat genau eine verständliche Verbesserung, zum Beispiel „Härterer Stahl“ in der Schmiede oder „Blütenpracht“ im Bienenstock.</li>
-      <li>🤝 <b>Freundlicher Modus:</b> Der Host kann ihn in der Lobby einschalten. Dann bauen alle auf der vollständig sichtbaren Karte ohne Nebel zusammen, ohne Angriffe, Beschuss oder automatische Siegesrunde.</li>
+      <li>🤝 <b>Freundlicher Modus:</b> Start mit Nebel und ohne PvP. Unten könnt ihr Nebel aufheben/zurückholen, den Angriffsmodus oder die Rückkehr abstimmen. Alle verbundenen Spieler müssen Ja sagen; ein Nein oder Disconnect bricht ab. Beim Angriff kehrt der Nebel zurück.</li>
+      <li>🚪 <b>Tore einstellen:</b> Der 🚪-Button wechselt Auto/Offen/Geschlossen. Auto lässt eigene Einheiten immer und Verbündete nur in Friendly durch; Offen lässt Freunde durch; Geschlossen hält alle Freunde auf. Gegner passieren nie.</li>
+      <li>💎 <b>Schätze:</b> Erst eigene oder verbündete Einheiten in der Nähe machen eine Truhe sichtbar – auch ohne Nebel. Mit einer eigenen Einheit dabei rechtsklicken. Normale Schätze geben Rohstoffe und erscheinen nach 10 Minuten neu; Deko-Schätze bauen einmalig einen Blumenbogen.</li>
+      <li>🔁 <b>Klein mehrfach bauen:</b> Feld, Brunnen, Bienenstock, Schafweide, Beete, Obstbaum, Hecke und Blumenbogen bleiben nach dem Bau ausgewählt. Esc oder denselben Bau-Befehl nochmal beendet den 🔁-Modus. Große Gebäude bleiben Einzelbauten.</li>
       <li>🏛️ <b>Funktionsgebäude:</b> Brunnen heilt außerhalb von Kämpfen, Bienenstock, Schafweide und Gemüsebeet liefern Nahrung, der Aussichtsturm zeigt weit, der Dorfplatz beschleunigt Arbeit. Sägewerk und Mine verstärken passende Rohstoffe im Umkreis von 420. Das Blumenbeet steigert eigene Bienenstöcke im gleichen großen Radius, ohne zu stapeln. Das Denkmal gibt dauerhaft +10 Einheitenlimit. Am Obstbaum ernten Dorfbewohner erneuerbare Äpfel als Nahrung.</li>
       <li>🌾 <b>Feld und Windmühle:</b> Feld mit Dorfbewohnern rechtsklicken für dauerhafte Nahrung. Eine Windmühle ab Stufe 2 steigert die Ernte naher Felder im Umkreis von 420 um 50 % und nimmt Nahrung als Ablage an; ihr grüner Kreis zeigt den Umkreis.</li>
       <li>🏠 <b>Haus:</b> Jedes fertige Haus erhöht das Einheitenlimit um 5, zusammen maximal um 50. Oben zeigt 👥 aktuelle Einheiten und Limit.</li>
       <li>🥷 <b>Ninja ab Stufe 3:</b> Nach der Ausbildung frei auf einem sichtbaren freien Punkt platzieren. Bewegung enthüllt ihn; im Stillstand ist er für Gegner unsichtbar und kann nicht angegriffen werden.</li>
-      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne · 2 Gehöft mit vielen Dorf- und Funktionsgebäuden · 3 Werkstadt mit Werkstatt/Katapulten/Denkmal/Mauern · 4 Burg mit Rammböcken und verbessertem Spielstil · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
+      <li>⬆ <b>Fünf Stufen:</b> 1 Kaserne und kleine Dorfbauten · 2 Gehöft mit Stall/Bogenschützenhalle und Funktionsgebäuden · 3 Werkstadt mit Werkstatt, Katapulten, Zweihändern, Rittern, Denkmal und Mauern · 4 Burg mit Rammböcken · 5 Königreich mit goldenen Einzelaufrüstungen.</li>
       <li>🎯 <b>Spielstil ab Stufe 2:</b> Wähle in der Basis einmal <b>🛡️ Defensive</b> (zäher, weniger Schaden), <b>⚔️ Angriff</b> (mehr Schaden, weniger zäh) oder <b>👥 Masse</b> (schnellere Ausbildung und höheres Limit, weniger zäh). Die Wahl ist kostenlos und wird in Stufe 4 automatisch stärker.</li>
       <li>🤝 <b>Bündnis in der Lobby:</b> Frage einen freien Spieler an; er muss annehmen. Ihr seid zu zweit, habt gemeinsame Sicht, könnt euch nicht angreifen und gewinnt gemeinsam. Das Bündnis bleibt nach einem Neustart erhalten und kann in der Lobby von jedem Partner wieder gelöst werden.</li>
-      <li>🛡️ <b>Einzelaufrüstungen:</b> Kampfeinheiten einzeln oder als Gruppe auswählen und unten Rüstung oder Angriff kaufen. Kosten nur Gold und steigen pro Stufe. Stufe II ab Werkstadt, Stufe III ab Königreich; die dritte Rüstungsstufe leuchtet golden. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.</li>
-      <li>🐴 <b>Armee:</b> Die Kaserne bildet Schwertkämpfer, Bogenschützen und Lanzenträger aus. Der Stall ab Stufe 2 bildet Reiter und berittene Bogenschützen aus. Die Werkstatt ab Stufe 3 bildet Katapulte und ab Stufe 4 Rammböcke aus.</li>
+      <li>🛡️ <b>Einzelaufrüstungen:</b> Rüstung und Angriff wie bisher in drei Stufen. Schwertkämpfer und Lanzenträger bekommen zusätzlich ein einmaliges <b>Schild für 30 Gold</b>: 20 % weniger Schaden, golden sichtbar.</li>
+      <li>🐴 <b>Armee:</b> Kaserne: Schwertkämpfer, Lanzenträger, Ninja und Zweihänder ab Stufe 3. Bogenschützenhalle ab Stufe 2: Bogen- und berittene Bogenschützen. Stall: Reiter und Ritter ab Stufe 3. Werkstatt: Katapulte und Rammböcke. Der Bogenschütze kostet 55 Nahrung + 45 Holz.</li>
       <li>🔔 <b>Glocke:</b> Der Button oben holt alle eigenen Dorfbewohner zur Basis und bricht deren aktuelle Sammel- oder Bauaufträge ab.</li>
-      <li>↔️ <b>Formationen:</b> Kampfeinheiten auswählen, „Linie“ oder „Block“ wählen und einen freien Zielpunkt antippen. Die Richtung ergibt sich aus Gruppenmittelpunkt → Ziel.</li>
+      <li>↔️ <b>Formationen:</b> Normale Gruppenbefehle stellen Nahkämpfer vorn und Bogenschützen hinten auf. Für eine eigene Formation „Linie“ oder „Block“ wählen und einen freien Zielpunkt antippen; die Richtung ergibt sich aus Gruppenmittelpunkt → Ziel.</li>
       <li>🎯 <b>Katapulte:</b> Der aktive Flächenbeschuss zeigt dauerhaft einen dezenten Zielkreis. ⏹ oder ein neuer Befehl entfernt ihn.</li>
-      <li>🧱 <b>Mauern ab Stufe 3:</b> Zum Bauen ziehen statt einzeln klicken. Fertige Mauern und Tore verbinden sich automatisch als schlanke Strecken mit kräftigen Pfosten an Enden und Ecken. Kollision und Wegfindung bleiben im 1×1-Raster; eigene Tore sind passierbar.</li>
+      <li>🧱 <b>Mauern und Gartenverbinder:</b> Mauern und Tore verbinden sich als schlanke Strecken mit Pfosten an Enden und Ecken. Hecken blockieren als grüne Verbinder; Blumenbögen sind begehbar und haben zwei Blumenranken mit freiem Durchgang. Beide lassen sich wie Mauern ziehen. Die Tor-Richtlinie unten steuert den Durchlass.</li>
       <li>🌲 <b>Dichter Wald</b> blockiert und wird durch Holzsammeln gerodet. Die Karte ist jetzt 4200×4200 groß; Multiplayer-Startplätze werden pro Partie neu ausgewürfelt.</li>
       <li>🗑 <b>Bauabbruch/Abriss:</b> Eigenes Gebäude antippen und unten den roten Button wählen. Baustellen erstatten volle Kosten, fertige Gebäude 25%.</li>
       <li>💾 <b>Kontrollgruppen:</b> Einheiten auswählen, Strg+Zahl drücken und später mit der Zahl abrufen. Auf Touch 💾 und dann die Zahl antippen.</li>
@@ -1246,7 +1269,8 @@ function updateTopbar() {
   const specialization = specializationForPlayer(p);
   const specializationSuffix = specialization ? ` · ${specialization.def.icon} ${specialization.def.name}${specialization.level > 1 ? ' II' : ''}` : '';
   const allianceSuffix = p.allianceId ? ` · 🤝 ${p.allianceName || ''}` : '';
-  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + specializationSuffix + allianceSuffix + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + (curSnap.friendly ? ' · 🤝 Freundlicher Modus' : '') + (p.alive ? '' : ' (zuschauend)');
+  const modeSuffix = curSnap.friendlyMode || curSnap.friendly ? curSnap.attackMode ? ' · ⚔️ Angriffsmodus · 🌫️ Nebel' : ` · 🤝 Freundlich · ${curSnap.fogLifted ? '👀 Nebel aus' : '🌫️ Nebel'}` : '';
+  nameEl.textContent = `${p.name} · Stufe ${p.stage || 1}` + specializationSuffix + allianceSuffix + modifierSuffix + (curSnap.solo ? ' · Solo-Test' : '') + modeSuffix + (p.alive ? '' : ' (zuschauend)');
   nameEl.style.background = p.color;
   const arr = [...curSnap.players.values()];
   const isHost = arr.length > 0 && (arr.find((p) => p.connected) || arr[0]).id === myId;
@@ -1276,8 +1300,9 @@ let lastBtnSig = '';
 function buttonSignature() {
   const p = me();
   const parts = [gameScreen, selectedBuilding || 0, [...selectedUnits].sort((a, b) => a - b).join(','), formationMode || '', barrageMode ? 1 : 0];
+  if (curSnap) parts.push(curSnap.friendly ? 1 : 0, curSnap.friendlyMode ? 1 : 0, curSnap.attackMode ? 1 : 0, curSnap.fogLifted ? 1 : 0, JSON.stringify(curSnap.modeVote || null));
   if (p) {
-    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.specialization || '', p.specializationLevel || 0, p.allianceId || 0);
+    parts.push(p.wood, p.food, p.gold, p.stone || 0, p.iron || 0, p.stage || 1, p.alive ? 1 : 0, p.specialization || '', p.specializationLevel || 0, p.allianceId || 0, p.gatePolicy || 'auto');
     for (const key of Object.keys(UPGRADE_DEFS)) parts.push(p.upgrades && p.upgrades[key] ? 1 : 0);
   }
   if (selectedBuilding && curSnap) {
@@ -1290,7 +1315,7 @@ function buttonSignature() {
   if (curSnap) {
     for (const id of selectedUnits) {
       const u = curSnap.units.get(id);
-      if (u) parts.push(u.maxHp, u.armorLevel || 0, u.damageLevel || 0);
+      if (u) parts.push(u.maxHp, u.armorLevel || 0, u.damageLevel || 0, u.shieldLevel || 0);
     }
   }
   return parts.join('|');
@@ -1330,7 +1355,12 @@ function showBuildMenu() {
     return;
   }
   const p = me();
-  const types = [1, 2, 11, 5, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 19];
+  const recent = typeof recentBuildTypes !== 'undefined' && Array.isArray(recentBuildTypes) ? recentBuildTypes : [];
+  const types = [1, 2, 11, 5, 3, 4, 24, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 25, 26, 19].sort((a, b) => {
+    const ai = recent.indexOf(a);
+    const bi = recent.indexOf(b);
+    return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi);
+  });
   const items = types.map((type) => {
     const def = BUILDING_DEFS[type];
     const locked = def.stage && (!p || (p.stage || 1) < def.stage);
@@ -1339,10 +1369,10 @@ function showBuildMenu() {
     const status = uniqueBuilt ? 'Bereits gebaut' : locked ? `Stufe ${def.stage} nötig` : !affordable ? 'Ressourcen fehlen' : def.menuStatus || (def.dropOff ? 'Rohstoff-Abgabe' : def.attackRange ? '🏹 automatische Pfeilabwehr' : def.foodField ? '🌾 dauerhafte Nahrung' : def.fieldRange ? '🌾 +50 % Feld-Ernte' : def.unitCapBonus ? '+' + def.unitCapBonus + ' Einheitenlimit' : 'Auswählen');
     const hotkey = BUILD_HOTKEYS[type] || '';
     const hotkeyAttr = hotkey ? ` data-hotkey="Key${hotkey}"` : '';
-    return `<button class="cmdbtn" data-build="${type}"${hotkeyAttr} ${locked || uniqueBuilt || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
+    return `<button class="cmdbtn" data-build="${type}"${hotkeyAttr} ${locked || uniqueBuilt || !affordable || !p || !p.alive ? 'disabled' : ''}><span class="hk">${hotkey}</span><b>${def.repeatBuild ? '🔁 ' : ''}${def.name}</b><span class="cost">${costHtml(def.cost)}</span><span style="font-size:11px;opacity:.85">${status}</span></button>`;
   }).join('');
   overlayEl.classList.remove('hidden');
-  overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle ${types.length} Gebäude</h1><p>Auswahl mit Dorfbewohnern · Mauern und Wege durch Ziehen als Strecke · 40er-Raster ist immer aktiv · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
+  overlayEl.innerHTML = `<div class="card"><h1>🏗️ Alle ${types.length} Gebäude</h1><p>Zuletzt verwendete zuerst · 🔁 bleibt als Baumodus aktiv, bis Esc oder erneutes Antippen · Mauern, Wege, Hecken und Blumenbögen durch Ziehen · 40er-Raster immer aktiv · Das Spiel läuft weiter.</p><div id="buildMenuGrid">${items}</div><button class="bigbtn" id="btnCloseBuildMenu">Zurück zum Spiel</button></div>`;
   overlayEl.querySelectorAll('[data-build]').forEach((btn) => {
     btn.onclick = () => {
       overlayEl.classList.add('hidden');
@@ -1526,19 +1556,22 @@ function addBaseDevelopmentButtons(bar, p) {
 }
 
 function unitUpgradeLevel(u, track) {
-  return track === 'armor' ? u.armorLevel || 0 : u.damageLevel || 0;
+  return track === 'armor' ? u.armorLevel || 0 : track === 'damage' ? u.damageLevel || 0 : u.shieldLevel || 0;
 }
 
 function unitUpgradeCost(u, track, nextLevel) {
   const def = UNIT_DEFS[u.type];
-  return Math.round(def.upgradeCost * UNIT_UPGRADE_DEFS.costSteps[nextLevel - 1] * UNIT_UPGRADE_DEFS[track].costMultiplier);
+  const trackDef = UNIT_UPGRADE_DEFS[track];
+  if (trackDef.cost != null) return trackDef.cost;
+  return Math.round(def.upgradeCost * UNIT_UPGRADE_DEFS.costSteps[nextLevel - 1] * trackDef.costMultiplier);
 }
 
 function addUnitUpgradeButton(bar, units, track) {
   const p = me();
   const stage = p ? p.stage || 1 : 1;
   const trackDef = UNIT_UPGRADE_DEFS[track];
-  const candidates = units.filter((u) => u.type !== 0 && unitUpgradeLevel(u, track) < UNIT_UPGRADE_DEFS.maxLevel);
+  const maxLevel = trackDef.maxLevel || UNIT_UPGRADE_DEFS.maxLevel;
+  const candidates = units.filter((u) => u.type !== 0 && (!trackDef.unitTypes || trackDef.unitTypes.includes(u.type)) && unitUpgradeLevel(u, track) < maxLevel);
   const eligible = [];
   const locked = [];
   let total = 0;
@@ -1547,7 +1580,7 @@ function addUnitUpgradeButton(bar, units, track) {
   let requiredStage = Infinity;
   for (const u of candidates) {
     const nextLevel = unitUpgradeLevel(u, track) + 1;
-    const required = UNIT_UPGRADE_DEFS.levelStages[nextLevel - 1];
+    const required = trackDef.stage || UNIT_UPGRADE_DEFS.levelStages[nextLevel - 1];
     if (stage < required) {
       locked.push(u);
       requiredStage = Math.min(requiredStage, required);
@@ -1559,13 +1592,15 @@ function addUnitUpgradeButton(bar, units, track) {
     maxNext = Math.max(maxNext, nextLevel);
   }
   const sameType = eligible.length > 0 && eligible.every((u) => u.type === eligible[0].type);
-  const label = sameType ? UNIT_DEFS[eligible[0].type][track + 'Name'] : trackDef.name;
+  const label = sameType ? UNIT_DEFS[eligible[0].type][track + 'Name'] || trackDef.name : trackDef.name;
   const levelText = eligible.length > 0 ? `${eligible.length}x · Stufe ${minNext}${maxNext !== minNext ? '–' + maxNext : ''}` : locked.length > 0 ? `Entwicklungsstufe ${requiredStage} nötig` : 'Maximale Stufe';
   const btn = document.createElement('button');
   btn.className = 'cmdbtn';
+  btn.dataset = btn.dataset || {};
+  btn.dataset.unitUpgrade = track;
   btn.innerHTML = `<b>${trackDef.icon} ${label}</b><span class="cost">${eligible.length > 0 ? costHtml({ gold: total }) : ''}</span><span style="font-size:11px;opacity:.85">${levelText}${eligible.length > 0 && locked.length > 0 ? ` · ${locked.length} gesperrt` : ''}</span>`;
   btn.disabled = eligible.length === 0 || !canAfford({ gold: total }) || !p || !p.alive;
-  btn.title = track === 'armor' ? '+15% max. HP pro Stufe; Stufe III ist golden.' : '+20% Schaden pro Stufe. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.';
+  btn.title = track === 'armor' ? '+15% max. HP pro Stufe; Stufe III ist golden.' : track === 'damage' ? '+20% Schaden pro Stufe. Katapulte erhalten Feuerbälle, Bogenschützen bessere Spitzen.' : 'Einmalig 20 % weniger Schaden für Schwertkämpfer und Lanzenträger.';
   btn.onclick = () => {
     send({ t: 'cmd', c: { t: 'unitUpgrade', ids: eligible.map((u) => u.id), track } });
     sound.coin();
@@ -1578,6 +1613,7 @@ function addUnitUpgradeButtons(bar, units) {
   if (combat.length === 0) return;
   addUnitUpgradeButton(bar, combat, 'armor');
   addUnitUpgradeButton(bar, combat, 'damage');
+  if (combat.some((u) => UNIT_UPGRADE_DEFS.shield.unitTypes.includes(u.type))) addUnitUpgradeButton(bar, combat, 'shield');
 }
 
 function addFormationButtons(bar, units) {
@@ -1669,6 +1705,66 @@ function addBarrageButton(bar) {
   bar.appendChild(btn);
 }
 
+function addModeButtons(bar) {
+  const p = me();
+  if (!p || !p.alive || !curSnap) return;
+  const gateLabels = { auto: 'Auto', open: 'Offen', closed: 'Geschlossen' };
+  const gate = document.createElement('button');
+  gate.className = 'cmdbtn';
+  gate.dataset.gatePolicy = p.gatePolicy || 'auto';
+  gate.innerHTML = `<b>🚪 Tore: ${gateLabels[p.gatePolicy] || 'Auto'}</b><span style="font-size:11px;opacity:.85">Antippen wechselt Auto → Offen → Geschlossen</span>`;
+  gate.title = 'Auto: eigene Einheiten passieren immer, Verbündete nur im freundlichen Modus. Offen: alle Freunde passieren. Geschlossen: auch eigene Einheiten werden aufgehalten. Gegner passieren nie.';
+  gate.onclick = () => {
+    const current = p.gatePolicy || 'auto';
+    const policy = current === 'auto' ? 'open' : current === 'open' ? 'closed' : 'auto';
+    send({ t: 'cmd', c: { t: 'gatePolicy', policy } });
+    sound.click();
+  };
+  bar.appendChild(gate);
+  if (!curSnap.friendlyMode && !curSnap.friendly) return;
+  const vote = curSnap.modeVote;
+  if (vote) {
+    const names = { attack: 'Angriffsmodus', friendly: 'freundlicher Modus', fogLift: 'Nebel aufheben', fogRestore: 'Nebel zurückholen' };
+    const status = document.createElement('div');
+    status.className = 'hint';
+    status.textContent = `🗳️ ${names[vote.action] || vote.action}: ${vote.yes.length}/${vote.required.length} Ja`;
+    bar.appendChild(status);
+    if (!vote.yes.includes(myId) && !vote.no.includes(myId)) {
+      for (const approve of [true, false]) {
+        const btn = document.createElement('button');
+        btn.className = 'cmdbtn';
+        btn.dataset.modeVote = vote.action;
+        btn.dataset.approve = approve ? 'yes' : 'no';
+        btn.innerHTML = `<b>${approve ? '✅ Ja' : '❌ Nein'}</b><span style="font-size:11px;opacity:.85">${approve ? 'Für diese Änderung stimmen' : 'Stimmt gegen die laufende Abstimmung'}</span>`;
+        btn.onclick = () => {
+          send({ t: 'cmd', c: { t: 'modeVote', action: vote.action, approve } });
+          sound.click();
+        };
+        bar.appendChild(btn);
+      }
+    }
+    return;
+  }
+  const actions = curSnap.attackMode ? ['friendly'] : curSnap.fogLifted ? ['fogRestore', 'attack'] : ['fogLift', 'attack'];
+  const labels = {
+    friendly: ['🤝 Friendly abstimmen', 'Zurück ohne PvP, mit Nebel'],
+    fogLift: ['👀 Nebel aufheben', 'Alle verbundenen Spieler müssen zustimmen'],
+    fogRestore: ['🌫️ Nebel zurückholen', 'Alle verbundenen Spieler müssen zustimmen'],
+    attack: ['⚔️ Angriff abstimmen', 'PvP aktivieren, Nebel kehrt zurück'],
+  };
+  for (const action of actions) {
+    const btn = document.createElement('button');
+    btn.className = 'cmdbtn';
+    btn.dataset.modeAction = action;
+    btn.innerHTML = `<b>${labels[action][0]}</b><span style="font-size:11px;opacity:.85">${labels[action][1]}</span>`;
+    btn.onclick = () => {
+      send({ t: 'cmd', c: { t: 'modeVote', action, approve: true } });
+      sound.click();
+    };
+    bar.appendChild(btn);
+  }
+}
+
 function updateButtons() {
   const bar = document.getElementById('commands');
   if (gameScreen !== 'playing' || !curSnap) {
@@ -1683,6 +1779,7 @@ function updateButtons() {
   lastBtnSig = sig;
   bar.innerHTML = '';
   const p = me();
+  addModeButtons(bar);
   if (selectedBuilding) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b && b.owner === myId) {
@@ -1692,15 +1789,18 @@ function updateButtons() {
         addBaseDevelopmentButtons(bar, p);
       } else if (b.type === 1) {
         addTrainButton(bar, b, 1, 'Q');
-        addTrainButton(bar, b, 2, 'E');
         addTrainButton(bar, b, 7, 'R');
         addTrainButton(bar, b, 8, 'T');
+        addTrainButton(bar, b, 9, 'Z');
         const info = document.createElement('div');
         info.className = 'hint';
         info.textContent = '💡 Dorfbewohner baut die Kaserne. Graue Buttons = Ressourcen fehlen – erst sammeln: Dorfbewohner auswählen, 👉 oben, dann Ressource antippen.';
         bar.appendChild(info);
       } else if (b.type === 3) {
         addTrainButton(bar, b, 3, 'Q');
+        addTrainButton(bar, b, 10, 'E');
+      } else if (b.type === 24) {
+        addTrainButton(bar, b, 2, 'Q');
         addTrainButton(bar, b, 6, 'E');
       } else if (b.type === 4) {
         addTrainButton(bar, b, 4, 'Q');
@@ -1823,7 +1923,7 @@ function updateSelInfo() {
         (b.queue.length ? `<br>Auftrag: ${b.queue.map((q) => UNIT_DEFS[q[0]].name + ' ' + q[1] + '%').join(', ')}` : '') +
         `<br><span style="opacity:.7">${buildingEffectText(def)}</span>` +
         (b.upgraded && BUILDING_UPGRADE_DEFS[def.key] ? `<br><span style="color:#ffd54a">⭐ ${BUILDING_UPGRADE_DEFS[def.key].name}: ${BUILDING_UPGRADE_DEFS[def.key].description}</span>` : '') +
-        ([0, 1, 3, 4].includes(b.type) ? '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>' : '');
+        ([0, 1, 3, 4, 24].includes(b.type) ? '<br><span style="opacity:.7">Rechtsklick = Sammelpunkt</span>' : '');
       return;
     }
   }
@@ -1832,7 +1932,7 @@ function updateSelInfo() {
       const u = curSnap.units.get([...selectedUnits][0]);
       if (u && u.type !== 0) {
         const def = UNIT_DEFS[u.type];
-        el.innerHTML = `<b>${def.name}</b><br>HP ${Math.ceil(u.hp)}/${u.maxHp}<br>🛡️ ${def.armorName}: ${u.armorLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}<br>⚔️ ${def.damageName}: ${u.damageLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}`;
+        el.innerHTML = `<b>${def.name}</b><br>HP ${Math.ceil(u.hp)}/${u.maxHp}<br>🛡️ ${def.armorName}: ${u.armorLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}<br>⚔️ ${def.damageName}: ${u.damageLevel || 0}/${UNIT_UPGRADE_DEFS.maxLevel}` + (u.shieldLevel ? '<br>🛡️ Schild: aktiv · −20 % Schaden' : '');
         return;
       }
     }
@@ -1922,6 +2022,10 @@ function hitTest(wx, wy) {
       return { kind: 'building', entity: b };
     }
   }
+  for (const treasure of (curSnap.treasures || new Map()).values()) {
+    const d = (treasure.x - wx) * (treasure.x - wx) + (treasure.y - wy) * (treasure.y - wy);
+    if (d < 22 * 22) return { kind: 'treasure', entity: treasure };
+  }
   for (const r of curSnap.resources.values()) {
     const def = RES_DEFS[r.type];
     const d = (r.x - wx) * (r.x - wx) + (r.y - wy) * (r.y - wy);
@@ -1993,7 +2097,7 @@ function issueRightClick(w) {
   if (selectedBuilding && selectedUnits.size === 0) {
     const b = curSnap.buildings.get(selectedBuilding);
     if (b && b.owner === myId) {
-      if (![0, 1, 3, 4].includes(b.type)) {
+      if (![0, 1, 3, 4, 24].includes(b.type)) {
         showError('Dieses Gebäude hat keinen Sammelpunkt.');
         return;
       }
@@ -2005,6 +2109,12 @@ function issueRightClick(w) {
   }
   const ids = [...selectedUnits];
   const myUnits = ids.map((id) => curSnap.units.get(id)).filter(Boolean);
+  if (hit && hit.kind === 'treasure') {
+    send({ t: 'cmd', c: { t: 'collectTreasure', treasureId: hit.entity.id, ids } });
+    pingAt(hit.entity.x, hit.entity.y, '#ffd54a');
+    sound.ready();
+    return;
+  }
   if (hit && (hit.kind === 'unit' || hit.kind === 'building') && hit.entity.owner !== myId && isFriendlyOwner(hit.entity.owner)) {
     showError('🤝 Verbündete können nicht angegriffen werden. Ihr habt gemeinsame Sicht und gewinnt gemeinsam!');
     pingAt(w.x, w.y, '#69f0ae');
@@ -2194,7 +2304,18 @@ function setFormationMode(mode) {
   refreshModeHint();
 }
 
+function rememberBuildType(type) {
+  recentBuildTypes = [type, ...recentBuildTypes.filter((value) => value !== type)].slice(0, 8);
+  try {
+    localStorage.setItem('miniaoe-recent-builds', JSON.stringify(recentBuildTypes));
+  } catch (e) {}
+}
+
 function startPlacement(type) {
+  if (placementMode && placementMode.type === type) {
+    cancelPlacement();
+    return;
+  }
   if (!anyVillagerSelected()) {
     showError('Wähle zuerst Dorfbewohner aus (Tippen oder Drag).');
     return;
@@ -2209,13 +2330,14 @@ function startPlacement(type) {
     showError(`${def.name} wird erst in Stufe ${def.stage} freigeschaltet.`);
     return;
   }
+  if (typeof rememberBuildType === 'function') rememberBuildType(type);
   setCommandMode(false);
   setAddSelectMode(false);
   setBarrageMode(false);
   formationMode = null;
   placementMode = { type, drag: null, grid: true };
   const hint = document.getElementById('ghostHint');
-  const multi = isLineBuildType(type) ? ' Ziehen baut eine Strecke; danach direkt die nächste ziehen. Mausrad/Zwei-Finger-Zoom bleibt aktiv. Kleine Bäume und Büsche werden abgeräumt. Esc beendet.' : type === 5 ? ' Weitere Segmente: einfach weiter klicken/tippen. Tore dürfen sich bündig berühren.' : '';
+  const multi = isLineBuildType(type) ? ' 🔁 Baumodus: Ziehen baut eine Strecke; danach direkt die nächste ziehen. Mausrad/Zwei-Finger-Zoom bleibt aktiv. Kleine Bäume und Büsche werden abgeräumt. Esc oder Befehl nochmal beendet.' : type === 5 ? ' 🔁 Baumodus: Weitere Segmente einfach weiter klicken/tippen. Tore dürfen sich bündig berühren. Esc oder Befehl nochmal beendet.' : def.repeatBuild ? ' 🔁 Baumodus aktiv: Nach jedem Bau bleibt dieser Typ ausgewählt. Esc oder den Bau-Befehl nochmal antippen beendet ihn.' : '';
   const gridHint = ` ▦ 40er-Bauraster: ${buildingGridSize(type)}×${buildingGridSize(type)} Kästchen, immer aktiv und auch außerhalb des Baumodus sichtbar; bündige Nachbarschaft erlaubt.`;
   hint.innerHTML = `🏗️ ${def.name} platzieren: auf die Karte tippen/klicken.${gridHint}${multi} <button id="btnCancelPlace" class="iconbtn" style="width:auto;padding:0 10px;margin-left:10px;vertical-align:middle;">✕ Abbrechen</button>`;
   hint.style.display = 'block';
@@ -2223,7 +2345,7 @@ function startPlacement(type) {
 }
 
 function isLineBuildType(type) {
-  return type === 2 || type === 11;
+  return type === 2 || type === 11 || type === 25 || type === 26;
 }
 
 function lineBuildPoints(a, b) {
@@ -2450,7 +2572,8 @@ function tryPlaceAt(w) {
   }
   send({ t: 'cmd', c: { t: 'build', ids, buildingType: BUILDING_DEFS[type].key, x, y, ...(grid ? { grid: true } : {}) } });
   sound.place();
-  if ((type === 2 || type === 5) && anyVillagerSelected() && canAfford(BUILDING_DEFS[type].cost)) {
+  const repeat = BUILDING_DEFS[type].repeatBuild === true;
+  if ((type === 2 || type === 5 || repeat) && anyVillagerSelected() && (repeat || canAfford(BUILDING_DEFS[type].cost))) {
     return;
   }
   cancelPlacement();
@@ -2906,6 +3029,62 @@ function drawBar(x, y, w, h, frac, color) {
   const f = Math.max(0, Math.min(1, frac));
   ctx.fillStyle = color || (f > 0.5 ? '#69f0ae' : f > 0.25 ? '#ffd54a' : '#ff5252');
   ctx.fillRect(x, y, w * f, h);
+}
+
+function drawTreasures(view, now) {
+  for (const treasure of (view.treasures || new Map()).values()) {
+    const decoration = treasure.kind === 'decoration';
+    const pulse = 1 + Math.sin(now / 240 + treasure.id) * 0.08;
+    ctx.save();
+    ctx.translate(treasure.x, treasure.y);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(2, 10, 18, 6, 0, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = decoration ? '#f48fb1' : '#ffd54a';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23 + Math.sin(now / 300 + treasure.id) * 2, 0, 7);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = decoration ? '#00897b' : '#8d6e63';
+    ctx.fillRect(-15, -7, 30, 18);
+    ctx.strokeStyle = '#4e342e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-15, -7, 30, 18);
+    ctx.fillStyle = decoration ? '#26a69a' : '#a1887f';
+    ctx.beginPath();
+    ctx.moveTo(-15, -7);
+    ctx.quadraticCurveTo(0, -22, 15, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffd54a';
+    ctx.fillRect(-3, -12, 6, 23);
+    ctx.fillRect(-15, 1, 30, 4);
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath();
+    ctx.arc(0, 2, 3, 0, 7);
+    ctx.fill();
+    if (decoration) {
+      for (const dx of [-18, 18]) {
+        ctx.fillStyle = '#f48fb1';
+        for (let i = 0; i < 5; i++) {
+          const angle = i * Math.PI * 2 / 5;
+          ctx.beginPath();
+          ctx.arc(dx + Math.cos(angle) * 4, 8 + Math.sin(angle) * 4, 2.5, 0, 7);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffd54a';
+        ctx.beginPath();
+        ctx.arc(dx, 8, 2.5, 0, 7);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 }
 
 function drawResources(view) {
@@ -3465,6 +3644,113 @@ function drawWell(b, def, color, now) {
   ctx.restore();
 }
 
+function gardenDirections(b, def, view) {
+  const directions = new Set();
+  if (view && view.buildings) {
+    for (const other of view.buildings.values()) {
+      if (other.id === b.id || (other.type !== 25 && other.type !== 26) || other.progress >= 0) continue;
+      const dx = other.x - b.x;
+      const dy = other.y - b.y;
+      if (Math.abs(dy) < 2 && Math.abs(Math.abs(dx) - def.w) < 2) directions.add(dx < 0 ? 'left' : 'right');
+      else if (Math.abs(dx) < 2 && Math.abs(Math.abs(dy) - def.h) < 2) directions.add(dy < 0 ? 'up' : 'down');
+    }
+  }
+  return directions;
+}
+
+function drawGardenConnector(b, def, color, view) {
+  const hedge = b.type === 25;
+  const directions = gardenDirections(b, def, view);
+  const x = b.x - def.w / 2;
+  const y = b.y - def.h / 2;
+  const segments = directions.size > 0 ? [...directions] : ['left'];
+  const full = directions.size <= 1;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const direction of segments) {
+    const horizontal = direction === 'left' || direction === 'right' || directions.size === 0;
+    const sx = full ? (horizontal ? x : b.x) : b.x;
+    const sy = full ? (horizontal ? b.y : y) : b.y;
+    const ex = full ? (horizontal ? x + def.w : b.x) : direction === 'left' ? x : direction === 'right' ? x + def.w : b.x;
+    const ey = full ? (horizontal ? b.y : y + def.h) : direction === 'up' ? y : direction === 'down' ? y + def.h : b.y;
+    if (hedge) {
+      ctx.strokeStyle = '#2e7d32';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.strokeStyle = '#66bb6a';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 2);
+      ctx.lineTo(ex, ey - 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const t = (i + 0.5) / 4;
+        const px = sx + (ex - sx) * t + (nodeRand(b.id, i) - 0.5) * 8;
+        const py = sy + (ey - sy) * t + (nodeRand(b.id, i + 10) - 0.5) * 8;
+        ctx.fillStyle = i % 2 ? '#43a047' : '#81c784';
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, 7);
+        ctx.fill();
+      }
+    } else {
+      const offsetX = horizontal ? 0 : 8;
+      const offsetY = horizontal ? 8 : 0;
+      for (const side of [-1, 1]) {
+        ctx.strokeStyle = side < 0 ? '#795548' : '#558b2f';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(sx + offsetX * side, sy + offsetY * side);
+        ctx.lineTo(ex + offsetX * side, ey + offsetY * side);
+        ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          const t = (i + 0.5) / 3;
+          const px = sx + (ex - sx) * t + offsetX * side;
+          const py = sy + (ey - sy) * t + offsetY * side;
+          ctx.fillStyle = (i + b.id) % 2 ? '#f48fb1' : '#ffd54a';
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, 7);
+          ctx.fill();
+          ctx.fillStyle = '#fff8e1';
+          ctx.beginPath();
+          ctx.arc(px, py, 1.2, 0, 7);
+          ctx.fill();
+        }
+      }
+    }
+  }
+  const posts = [];
+  if (directions.size === 0) posts.push({ x: x + 4, y: b.y }, { x: x + def.w - 4, y: b.y });
+  else if (directions.size === 1) {
+    const only = [...directions][0];
+    posts.push({ x: only === 'left' ? x + def.w - 4 : only === 'right' ? x + 4 : b.x, y: only === 'up' ? y + def.h - 4 : only === 'down' ? y + 4 : b.y });
+  } else {
+    const straight = directions.size === 2 && ((directions.has('left') && directions.has('right')) || (directions.has('up') && directions.has('down')));
+    if (!straight) posts.push({ x: b.x, y: b.y });
+    if (!straight) {
+      if (!directions.has('left')) posts.push({ x: x + 4, y: b.y });
+      if (!directions.has('right')) posts.push({ x: x + def.w - 4, y: b.y });
+      if (!directions.has('up')) posts.push({ x: b.x, y: y + 4 });
+      if (!directions.has('down')) posts.push({ x: b.x, y: y + def.h - 4 });
+    }
+  }
+  for (const post of posts) {
+    ctx.fillStyle = hedge ? '#1b5e20' : '#6d4c41';
+    ctx.beginPath();
+    ctx.arc(post.x, post.y, hedge ? 7 : 5, 0, 7);
+    ctx.fill();
+    if (!hedge) {
+      ctx.fillStyle = '#f48fb1';
+      ctx.beginPath();
+      ctx.arc(post.x, post.y - 5, 3, 0, 7);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawWall(b, def, color, view) {
   const x = b.x - def.w / 2;
   const y = b.y - def.h / 2;
@@ -3546,7 +3832,7 @@ function buildingGroundRect(b, def) {
 }
 
 function drawBuildingGround(b, def, color, view) {
-  if (b.type === 2 || b.type === 5 || b.type === 11) return;
+  if (b.type === 2 || b.type === 5 || b.type === 11 || b.type === 25 || b.type === 26) return;
   const owner = view && view.players ? view.players.get(b.owner) : null;
   const style = roadStyleForStage(owner && owner.stage ? owner.stage : 1);
   const rect = buildingGroundRect(b, def);
@@ -4055,6 +4341,33 @@ function drawBuildings(view, now) {
       ctx.lineTo(b.x + 10, y + def.h * 0.61);
       ctx.stroke();
       drawFlag(x + def.w - 5, y + 4, color, now, b.id);
+    } else if (b.type === 24) {
+      drawHouse(b, def, color, '#4e342e');
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 2;
+      for (const radius of [12, 8, 3]) {
+        ctx.beginPath();
+        ctx.arc(b.x, y + def.h * 0.62, radius, 0, 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffd54a';
+      ctx.beginPath();
+      ctx.arc(b.x, y + def.h * 0.62, 2.5, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#8d6e63';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x + 13, y + def.h * 0.55, 13, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 13, y + def.h * 0.55 - 13);
+      ctx.lineTo(x + 13, y + def.h * 0.55 + 13);
+      ctx.stroke();
+      drawFlag(x + def.w - 5, y + 4, color, now, b.id);
+    } else if (b.type === 25 || b.type === 26) {
+      drawGardenConnector(b, def, color, view);
     } else if (b.type === 2) {
       drawWall(b, def, color, view);
     } else if (b.type === 3) {
@@ -4419,7 +4732,7 @@ function drawUnits(view, now) {
     const owner = view.players.get(u.owner);
     const color = owner ? owner.color : '#999999';
     const r = def.radius;
-    const goldenHorseArmor = (u.type === 3 || u.type === 6) && u.armorLevel >= UNIT_UPGRADE_DEFS.maxLevel;
+    const goldenHorseArmor = (u.type === 3 || u.type === 6 || u.type === 10) && u.armorLevel >= UNIT_UPGRADE_DEFS.maxLevel;
     const bob = u.state === 1 ? Math.sin(now / 90 + u.id) * 1.5 : 0;
     const x = u.x;
     const y = u.y + bob;
@@ -4470,13 +4783,23 @@ function drawUnits(view, now) {
       ctx.fillStyle = color;
       ctx.fillRect(x - r * 0.18, y - r * 0.35, r * 0.36, r * 0.95);
       drawUnitHead(x, y - r * 0.8, r * 0.43, '#90a4ae');
-      ctx.fillStyle = shade(color, -15);
+      ctx.fillStyle = u.shieldLevel ? '#ffd54a' : shade(color, -15);
       ctx.beginPath();
       ctx.ellipse(x - r * 0.85, y + r * 0.05, r * 0.48, r * 0.68, 0, 0, 7);
       ctx.fill();
-      ctx.strokeStyle = '#cfd8dc';
+      ctx.strokeStyle = u.shieldLevel ? '#fff3b0' : '#cfd8dc';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      if (u.shieldLevel) {
+        ctx.strokeStyle = '#fff8e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.85, y - r * 0.35);
+        ctx.lineTo(x - r * 0.85, y + r * 0.45);
+        ctx.moveTo(x - r * 1.15, y + r * 0.05);
+        ctx.lineTo(x - r * 0.55, y + r * 0.05);
+        ctx.stroke();
+      }
       ctx.strokeStyle = '#eceff1';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -4489,6 +4812,35 @@ function drawUnits(view, now) {
       ctx.moveTo(x + r * 0.35, y + r * 0.05);
       ctx.lineTo(x + r * 0.85, y + r * 0.35);
       ctx.stroke();
+    } else if (u.type === 9) {
+      drawUnitLegs(x, y, r, '#263238');
+      ctx.fillStyle = '#546e7a';
+      ctx.fillRect(x - r * 0.6, y - r * 0.35, r * 1.2, r * 1.05);
+      ctx.strokeRect(x - r * 0.6, y - r * 0.35, r * 1.2, r * 1.05);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - r * 0.6, y - r * 0.35, r * 1.2, r * 0.28);
+      drawUnitHead(x, y - r * 0.82, r * 0.44, '#607d8b');
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.75, y + r * 0.65);
+      ctx.lineTo(x + r * 1.35, y - r * 1.65);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd54a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + r * 0.15, y - r * 0.25);
+      ctx.lineTo(x + r * 0.85, y + r * 0.15);
+      ctx.moveTo(x - r * 0.25, y + r * 0.25);
+      ctx.lineTo(x + r * 0.35, y + r * 0.75);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd54a';
+      ctx.beginPath();
+      ctx.moveTo(x + r * 1.35, y - r * 1.85);
+      ctx.lineTo(x + r * 1.65, y - r * 1.35);
+      ctx.lineTo(x + r * 1.05, y - r * 1.45);
+      ctx.closePath();
+      ctx.fill();
     } else if (u.type === 2) {
       drawUnitLegs(x, y, r);
       ctx.fillStyle = color;
@@ -4513,7 +4865,7 @@ function drawUnits(view, now) {
       ctx.moveTo(x + r * 0.25, y);
       ctx.lineTo(x + r * 1.55, y);
       ctx.stroke();
-    } else if (u.type === 3 || u.type === 6) {
+    } else if (u.type === 3 || u.type === 6 || u.type === 10) {
       const step = u.state === 1 ? Math.sin(now / 85 + u.id) * 2 : 0;
       ctx.strokeStyle = '#5d4037';
       ctx.lineWidth = 2.5;
@@ -4581,6 +4933,27 @@ function drawUnits(view, now) {
         ctx.moveTo(x - r * 1.25, y - r * 1.1);
         ctx.lineTo(x + r * 1.15, y - r * 1.1);
         ctx.stroke();
+      } else if (u.type === 10) {
+        ctx.strokeStyle = '#6d4c41';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + r * 0.25, y + r * 0.35);
+        ctx.lineTo(x + r * 1.75, y - r * 1.85);
+        ctx.stroke();
+        ctx.fillStyle = '#eceff1';
+        ctx.beginPath();
+        ctx.moveTo(x + r * 1.75, y - r * 2.05);
+        ctx.lineTo(x + r * 2.05, y - r * 1.45);
+        ctx.lineTo(x + r * 1.45, y - r * 1.65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.35, y - r * 1.85);
+        ctx.lineTo(x - r * 0.75, y - r * 2.35);
+        ctx.lineTo(x + r * 0.05, y - r * 1.95);
+        ctx.closePath();
+        ctx.fill();
       }
     } else if (u.type === 7) {
       drawUnitLegs(x, y, r, '#37474f');
@@ -4588,13 +4961,23 @@ function drawUnits(view, now) {
       ctx.fillRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
       ctx.strokeRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.95);
       drawUnitHead(x, y - r * 0.8, r * 0.43, '#90a4ae');
-      ctx.fillStyle = shade(color, -15);
+      ctx.fillStyle = u.shieldLevel ? '#ffd54a' : shade(color, -15);
       ctx.beginPath();
       ctx.ellipse(x - r * 0.85, y + r * 0.05, r * 0.48, r * 0.68, 0, 0, 7);
       ctx.fill();
-      ctx.strokeStyle = '#cfd8dc';
+      ctx.strokeStyle = u.shieldLevel ? '#fff3b0' : '#cfd8dc';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      if (u.shieldLevel) {
+        ctx.strokeStyle = '#fff8e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.85, y - r * 0.35);
+        ctx.lineTo(x - r * 0.85, y + r * 0.45);
+        ctx.moveTo(x - r * 1.15, y + r * 0.05);
+        ctx.lineTo(x - r * 0.55, y + r * 0.05);
+        ctx.stroke();
+      }
       ctx.strokeStyle = '#6d4c41';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -4989,6 +5372,12 @@ function drawMinimap(view) {
       }
     }
   }
+  for (const treasure of (view.treasures || new Map()).values()) {
+    mmCtx.fillStyle = treasure.kind === 'decoration' ? '#f48fb1' : '#ffd54a';
+    mmCtx.beginPath();
+    mmCtx.arc(treasure.x * k, treasure.y * k, 2.2, 0, 7);
+    mmCtx.fill();
+  }
   const vw = viewW / camera.zoom;
   const vh = viewH / camera.zoom;
   mmCtx.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -5024,6 +5413,7 @@ function render(now) {
   drawUnits(view, now);
   drawFx(now);
   drawFog(view);
+  drawTreasures(view, now);
   drawBarrageGhost();
   drawPlacementGhost();
   drawDeployGhost();

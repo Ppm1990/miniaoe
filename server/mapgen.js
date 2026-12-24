@@ -236,4 +236,55 @@ function generateForests(game, spawns) {
   }
 }
 
-module.exports = { getSpawnPoints, generateResources, generateBaseResources };
+function treasurePositionValid(game, x, y, spawns) {
+  if (x < 60 || y < 60 || x > game.mapSize - 60 || y > game.mapSize - 60) return false;
+  if (spawns.some((s) => dist2(x, y, s.x, s.y) < 360 * 360)) return false;
+  for (const r of game.resources.values()) {
+    if (dist2(x, y, r.x, r.y) < (r.radius + 34) ** 2) return false;
+  }
+  for (const b of game.buildings.values()) {
+    const rect = {
+      x: b.x - (b.gridSize || 1) * GRID_CELL_SIZE / 2,
+      y: b.y - (b.gridSize || 1) * GRID_CELL_SIZE / 2,
+      w: (b.gridSize || 1) * GRID_CELL_SIZE,
+      h: (b.gridSize || 1) * GRID_CELL_SIZE,
+    };
+    const cx = clamp(x, rect.x, rect.x + rect.w);
+    const cy = clamp(y, rect.y, rect.y + rect.h);
+    if (dist2(x, y, cx, cy) < 34 * 34) return false;
+  }
+  for (const t of game.treasures.values()) {
+    if (dist2(x, y, t.x, t.y) < 90 * 90) return false;
+  }
+  return true;
+}
+
+function placeTreasure(game, kind, spawns) {
+  for (let tries = 0; tries < 800; tries++) {
+    const x = 70 + rand(game) * (game.mapSize - 140);
+    const y = 70 + rand(game) * (game.mapSize - 140);
+    if (!treasurePositionValid(game, x, y, spawns)) continue;
+    const treasure = { id: game.nextId++, kind, x, y, foundBy: [] };
+    game.treasures.set(treasure.id, treasure);
+    return treasure;
+  }
+  return null;
+}
+
+function treasureSpawns(game, spawns) {
+  if (spawns) return spawns;
+  return [...game.players.values()].map((p) => p.baseId && game.buildings.get(p.baseId)).filter(Boolean);
+}
+
+function generateTreasures(game, spawns) {
+  if (!game.treasures) game.treasures = new Map();
+  const count = Math.max(0, Number(game.config.treasureCount != null ? game.config.treasureCount : 8) || 0);
+  for (let i = 0; i < count; i++) placeTreasure(game, i % 4 === 3 ? 'decoration' : 'resource', treasureSpawns(game, spawns));
+}
+
+function respawnTreasure(game, kind = 'resource') {
+  if (!game.treasures) game.treasures = new Map();
+  return placeTreasure(game, kind, treasureSpawns(game));
+}
+
+module.exports = { getSpawnPoints, generateResources, generateBaseResources, generateTreasures, respawnTreasure };
